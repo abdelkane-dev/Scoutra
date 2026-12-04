@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listStages, memberNames } from '@scoutra/crm';
+import { listStages, memberNames, sumToNumber } from '@scoutra/crm';
 import { and, desc, eq, isNotNull, schema, sql, withTenant } from '@scoutra/db';
 import { actorOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
@@ -36,7 +36,7 @@ export const GET = apiRoute({ action: 'pipeline:read' }, async ({ req, ctx }) =>
       .select({
         stage: p.stageKey,
         n: sql<number>`count(*)::int`,
-        value: sql<number>`coalesce(sum(${p.valueAmount}), 0)::int`,
+        value: sql<string>`coalesce(sum(${p.valueAmount}), 0)::text`,
       })
       .from(p)
       .where(scope)
@@ -65,7 +65,7 @@ export const GET = apiRoute({ action: 'pipeline:read' }, async ({ req, ctx }) =>
         label: { fr: s.labelFr, en: s.labelEn },
         kind: s.kind,
         count: t?.n ?? 0,
-        value: t?.value ?? 0,
+        value: sumToNumber(t?.value),
         items: rows.map((r) => ({
           ...r,
           ownerName: r.ownerUserId ? (names.get(r.ownerUserId)?.name ?? null) : null,

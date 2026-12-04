@@ -3,6 +3,14 @@
  * = + - @ tabulation ou retour chariot est préfixée d'une apostrophe ; guillemets doublés ;
  * séparateur virgule, fin de ligne CRLF, BOM UTF-8 pour Excel.
  */
+/** Téléphone E.164 (+ puis chiffres) et nombre négatif simple : pas des formules, laissés tels quels. */
+const SAFE_SIGNED = /^(\+\d{6,15}|-\d+(\.\d+)?)$/;
+
+function needsFormulaGuard(s: string): boolean {
+  if (SAFE_SIGNED.test(s)) return false;
+  return /^[=+\-@\t\r]/.test(s);
+}
+
 export function csvCell(v: unknown): string {
   if (v === null || v === undefined) return '';
   let s =
@@ -13,7 +21,7 @@ export function csvCell(v: unknown): string {
         : v instanceof Date
           ? v.toISOString()
           : JSON.stringify(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (needsFormulaGuard(s)) s = `'${s}`;
   return /[",\r\n']/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
