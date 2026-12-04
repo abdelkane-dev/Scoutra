@@ -34,4 +34,15 @@
 - [ ] Assignation, clés API client, actions sur messages, prestataire de paiement, expiration planifiée des crédits
 - [ ] Crawl4AI derrière un proxy de sortie filtrant
 - [x] Revue sécurité de l'étape 2 : 20 constats traités (12 et 18 partiels), 291 tests
-- [ ] Interface branchée sur l'API (en cours, frontend-dev)
+- [x] Interface branchée sur l'API : tous les écrans réels, démo retirée de l'app, 4 tests e2e
+
+## Étape 3 — Fonctions CRM et mise en production (04/12/2026)
+- [x] Routes serveur de tous les écrans (prospects, pipeline, messages, tâches, séquences, automatisations, signaux, rapports, conformité, clés API, exports, support, facturation en lecture)
+- [x] Revues sécurité étape 2 et CRM : constats hauts et moyens corrigés (317 tests)
+- [x] Envoi d'emails (Resend), accès Internet du worker, guide docs/DEPLOIEMENT.md
+- [ ] Prestataire de paiement par carte (structure juridique requise)
+- [ ] Contrats (CGU/CGV, licence, DPA, confidentialité) + validation juridique des règles pays
+- [ ] Proxy de sortie filtrant + Crawl4AI ; purge par durée de conservation
+- [ ] Constats bas restants (docs/securite/revue-crm.md 7-20, revue-etape2 12/18)
+- [ ] Jetons d'API publics, connecteurs CRM tiers, export xlsx, notifications email
+- [ ] Vérifier la CI GitHub (dépôt renommé Scoutra : accès à rattacher à la session)

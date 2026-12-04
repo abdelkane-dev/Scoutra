@@ -20,3 +20,6 @@ next-env.d.ts
 basemind.toml
 .claude/settings.local.json
 CLAUDE.local.md
+test-results/
+playwright-report/
+apps/web/e2e/.auth/

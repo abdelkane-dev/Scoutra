@@ -7,3 +7,5 @@ PROGRESS.md
 CLAUDE.md
 CLAUDE.local.md
 **/AGENTS.md
+**/e2e/.auth/
+**/test-results/
