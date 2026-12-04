@@ -23,7 +23,6 @@ import {
   DropdownMenuTrigger,
   Input,
   cn,
-  toast,
 } from '@scoutra/ui';
 import { useT } from '@/lib/i18n/client';
 
@@ -70,6 +69,7 @@ export function DataTable<T>({
   caption,
   emptyLabel,
   toolbarExtra,
+  onSaveView,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -84,6 +84,8 @@ export function DataTable<T>({
   caption: string;
   emptyLabel?: string;
   toolbarExtra?: React.ReactNode;
+  /** Enregistre la vue courante (recherche + filtres) ; masqué si absent. */
+  onSaveView?: (state: { q: string; filters: Record<string, string[]> }) => void;
 }) {
   const t = useT();
   const [view, setView] = React.useState(views[0]?.id ?? '');
@@ -155,13 +157,17 @@ export function DataTable<T>({
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={false}
-                onCheckedChange={() => toast(t('app.common.viewSaved'))}
-              >
-                {t('app.common.saveView')}
-              </DropdownMenuCheckboxItem>
+              {onSaveView ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={false}
+                    onCheckedChange={() => onSaveView({ q, filters })}
+                  >
+                    {t('app.common.saveView')}
+                  </DropdownMenuCheckboxItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}

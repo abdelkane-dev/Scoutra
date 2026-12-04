@@ -184,3 +184,51 @@ export interface ApiCampaignList {
   items: ApiCampaign[];
   nextOffset: number | null;
 }
+
+export interface ApiProspectRow extends ApiProspectItem {
+  stage: string;
+  qualification: 'unqualified' | 'qualified' | 'disqualified';
+  valueAmount: number | null;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  emailStatus: 'valid' | 'risky' | 'invalid' | 'none';
+}
+export interface ApiActivity {
+  id: string;
+  type: string;
+  payload: Record<string, unknown>;
+  actorUserId: string | null;
+  actorName: string | null;
+  at: string;
+}
+export interface ApiList {
+  id: string;
+  name: string;
+  size: number;
+  createdBy: string;
+  createdAt: string;
+}
+export interface ApiView {
+  id: string;
+  name: string;
+  filters: Record<string, unknown>;
+  shared: boolean;
+  mine: boolean;
+}
+export interface ApiSequence {
+  id: string;
+  name: string;
+  status: string;
+  steps: {
+    day: number;
+    channel: string;
+    kind: 'task' | 'draft';
+    title: string;
+    template?: string;
+  }[];
+  enrolled: number;
+  active: number;
+  replyRate: number;
+  createdBy: string;
+  createdAt: string;
+}
