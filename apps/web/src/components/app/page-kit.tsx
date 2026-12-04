@@ -25,7 +25,7 @@ export function AppHeader({
   meta,
   actions,
   tabs,
-  demo = true,
+  demo = false,
   extraCrumbs = [],
 }: {
   t: Translator;
