@@ -9,4 +9,5 @@ export * from './searches';
 export * from './reports';
 export * from './compliance';
 export * from './csv';
+export * from './exports';
 export * from './numbers';

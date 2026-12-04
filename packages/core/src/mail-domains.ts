@@ -1,0 +1,80 @@
+/**
+ * Noms de domaine pour les oppositions : normalisation unique (minuscules, sans « www. »,
+ * sans point final), domaine d'une adresse email, chaîne domaine + parents, et détection des
+ * messageries grand public (une opposition par domaine ne doit jamais viser gmail.com & co :
+ * elle supprimerait les contacts de tiers).
+ */
+export function normalizeDomainName(input: string | undefined | null): string | undefined {
+  if (!input) return undefined;
+  let s = input.trim().toLowerCase();
+  if (!s) return undefined;
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[/?#]/)[0]!;
+  s = s
+    .replace(/^[^@]*@/, '')
+    .replace(/:\d+$/, '')
+    .replace(/\.$/, '')
+    .replace(/^www\./, '');
+  if (s.length > 253 || !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(s)) return undefined;
+  return s;
+}
+
+/** Domaine normalisé d'une adresse email (undefined si l'adresse n'en a pas). */
+export function emailDomain(email: string | undefined | null): string | undefined {
+  if (!email) return undefined;
+  const at = email.lastIndexOf('@');
+  return at < 0 ? undefined : normalizeDomainName(email.slice(at + 1));
+}
+
+/** `a.b.example.com` → [`a.b.example.com`, `b.example.com`, `example.com`] (jamais le TLD seul). */
+export function domainChain(domain: string): string[] {
+  const labels = domain.split('.');
+  const out: string[] = [];
+  for (let i = 0; i <= labels.length - 2; i++) out.push(labels.slice(i).join('.'));
+  return out;
+}
+
+const FREE_MAIL_EXACT = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'ymail.com',
+  'rocketmail.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'proton.me',
+  'protonmail.com',
+  'protonmail.ch',
+  'pm.me',
+  'aol.com',
+  'aim.com',
+  'mail.com',
+  'zohomail.com',
+  'tutanota.com',
+  'tuta.io',
+  'fastmail.com',
+  'web.de',
+  't-online.de',
+  'orange.fr',
+  'wanadoo.fr',
+  'free.fr',
+  'sfr.fr',
+  'laposte.net',
+  'qq.com',
+  '163.com',
+  '126.com',
+  'mail.ru',
+]);
+/** Marques déclinées par pays (yahoo.fr, hotmail.co.uk, gmx.de, outlook.sn…). */
+const FREE_MAIL_BRANDS = new Set(['yahoo', 'hotmail', 'outlook', 'live', 'gmx', 'yandex']);
+const SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'ac']);
+
+export function isFreeMailDomain(domain: string): boolean {
+  const d = normalizeDomainName(domain);
+  if (!d) return false;
+  const labels = d.split('.');
+  for (const c of domainChain(d)) if (FREE_MAIL_EXACT.has(c)) return true;
+  const n = labels.length;
+  const reg = SECOND_LEVEL.has(labels[n - 2]!) && n >= 3 ? labels[n - 3]! : labels[n - 2]!;
+  return FREE_MAIL_BRANDS.has(reg);
+}

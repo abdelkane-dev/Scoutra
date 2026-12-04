@@ -1,5 +1,6 @@
 import { AppError } from '@scoutra/core';
-import { asc, eq, schema, type Transaction } from '@scoutra/db';
+import { asc, eq, schema, sql, type and, type Transaction } from '@scoutra/db';
+import { sumToNumber } from './numbers';
 
 export const DEFAULT_STAGES = [
   { key: 'new', labelFr: 'Nouveau', labelEn: 'New', kind: 'open' },
@@ -66,4 +67,25 @@ export async function replaceStages(
       });
   }
   return listStages(tx, orgId);
+}
+
+/**
+ * Totaux par étape (nombre et valeur). La somme est calculée en bigint puis lue en texte :
+ * un cast `::int` débordait au-delà de 2 147 483 647 et faisait échouer la route (revue point 1).
+ */
+export async function pipelineTotals(
+  tx: Transaction,
+  scope: ReturnType<typeof and>,
+): Promise<{ stage: string; n: number; value: number }[]> {
+  const p = schema.prospects;
+  const rows = await tx
+    .select({
+      stage: p.stageKey,
+      n: sql<number>`count(*)::int`,
+      value: sql<string>`coalesce(sum(${p.valueAmount}), 0)::bigint::text`,
+    })
+    .from(p)
+    .where(scope)
+    .groupBy(p.stageKey);
+  return rows.map((r) => ({ stage: r.stage, n: r.n, value: sumToNumber(r.value) }));
 }

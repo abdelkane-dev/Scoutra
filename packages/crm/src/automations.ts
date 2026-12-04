@@ -88,11 +88,12 @@ export async function runAutomations(
       .select({
         id: schema.prospects.id,
         owner: schema.prospects.ownerUserId,
-        name: schema.prospects.displayName,
+        status: schema.prospects.status,
       })
       .from(schema.prospects)
       .where(eq(schema.prospects.id, e.prospectId));
-    if (!p) continue;
+    // Prospect en opposition ou rejeté : aucune automatisation ne s'exécute dessus.
+    if (!p || p.status === 'suppressed' || p.status === 'rejected') continue;
     if (r.action === 'move_stage') {
       await tx
         .update(schema.prospects)
@@ -119,7 +120,8 @@ export async function runAutomations(
         await tx.insert(schema.notifications).values({
           organizationId: orgId,
           userId,
-          title: `${r.name} : ${p.name}`.slice(0, 200),
+          // Pas de nom de prospect dans le titre : l'effacement n'a rien à anonymiser (lien conservé).
+          title: r.name.slice(0, 200),
           link: `/prospects/${p.id}`,
         });
     }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { legalFooter, type ComplianceDecision } from '@scoutra/compliance';
+import { legalFooter, rulesetsFor, type ComplianceDecision } from '@scoutra/compliance';
 import { AppError } from '@scoutra/core';
-import { and, eq, schema, sql, type Transaction } from '@scoutra/db';
+import { and, eq, inArray, schema, sql, type Transaction } from '@scoutra/db';
 import { logActivity } from './activity';
 import type { Actor } from './prospects';
 
@@ -35,6 +35,27 @@ export type SequenceStep = z.infer<typeof sequenceStepSchema>;
 
 const DAY = 86_400_000;
 
+/** Prospect en opposition ou rejeté : aucune séquence (inscription refusée, relances arrêtées). */
+export function isOpposed(status: string): boolean {
+  return status === 'suppressed' || status === 'rejected';
+}
+
+/**
+ * Nombre maximal de relances email : celui de la décision du garde-fou si présent, sinon le plus
+ * strict des jeux de règles du pays du prospect.
+ */
+function maxEmailFollowUps(
+  decisions: (ComplianceDecision & { outcome: string })[],
+  country: string,
+): number {
+  const fromDecisions = decisions
+    .filter((d) => d.channel === 'email')
+    .map((d) => d.conditions?.maxFollowUps)
+    .filter((n): n is number => typeof n === 'number');
+  if (fromDecisions.length) return Math.min(...fromDecisions);
+  return Math.min(...rulesetsFor(country).sets.map((r) => r.maxFollowUps));
+}
+
 export async function enroll(
   tx: Transaction,
   actor: Actor,
@@ -43,6 +64,12 @@ export async function enroll(
 ): Promise<boolean> {
   const [seq] = await tx.select().from(schema.sequences).where(eq(schema.sequences.id, sequenceId));
   if (!seq || seq.status !== 'active') throw new AppError('conflict', 'séquence inactive');
+  const [target] = await tx
+    .select({ status: schema.prospects.status })
+    .from(schema.prospects)
+    .where(eq(schema.prospects.id, prospectId));
+  if (!target) throw new AppError('not_found');
+  if (isOpposed(target.status)) throw new AppError('conflict', 'prospect en opposition ou rejeté');
   const steps = seq.steps as SequenceStep[];
   const rows = await tx
     .insert(schema.sequenceEnrollments)
@@ -89,6 +116,13 @@ export async function runEnrollmentStep(
     .where(eq(schema.sequences.id, e.sequenceId));
   const [p] = await tx.select().from(schema.prospects).where(eq(schema.prospects.id, e.prospectId));
   if (!seq || !p) return 'skipped';
+  if (isOpposed(p.status)) {
+    await tx
+      .update(schema.sequenceEnrollments)
+      .set({ status: 'stopped', nextRunAt: null })
+      .where(eq(schema.sequenceEnrollments.id, e.id));
+    return 'skipped';
+  }
   if (seq.status !== 'active') {
     await tx
       .update(schema.sequenceEnrollments)
@@ -104,6 +138,21 @@ export async function runEnrollmentStep(
       .set({ status: 'completed', nextRunAt: null })
       .where(eq(schema.sequenceEnrollments.id, e.id));
     return 'skipped';
+  }
+  // Plafond de relances email de la juridiction : au-delà, la séquence s'arrête (aucune étape email).
+  if (step.channel === 'email') {
+    const sent = steps.slice(0, e.stepIndex).filter((x) => x.channel === 'email').length;
+    const cap = maxEmailFollowUps(
+      (p.channelDecisions ?? []) as (ComplianceDecision & { outcome: string })[],
+      p.countryCode,
+    );
+    if (sent >= cap) {
+      await tx
+        .update(schema.sequenceEnrollments)
+        .set({ status: 'stopped', nextRunAt: null })
+        .where(eq(schema.sequenceEnrollments.id, e.id));
+      return 'skipped';
+    }
   }
   const decisions = (p.channelDecisions ?? []) as (ComplianceDecision & { outcome: string })[];
   const emailOk = decisions.find(
@@ -180,4 +229,20 @@ export async function dueEnrollments(db: {
     organizationId: r.organization_id,
     enrollmentId: r.enrollment_id,
   }));
+}
+
+/** Arrête (status « stopped », plus d'étape planifiée) les inscriptions actives des prospects. */
+export async function stopSequencesFor(tx: Transaction, prospectIds: string[]): Promise<number> {
+  if (!prospectIds.length) return 0;
+  const rows = await tx
+    .update(schema.sequenceEnrollments)
+    .set({ status: 'stopped', nextRunAt: null })
+    .where(
+      and(
+        inArray(schema.sequenceEnrollments.prospectId, prospectIds),
+        eq(schema.sequenceEnrollments.status, 'active'),
+      ),
+    )
+    .returning({ id: schema.sequenceEnrollments.id });
+  return rows.length;
 }

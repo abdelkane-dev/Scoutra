@@ -362,5 +362,44 @@ describe.skipIf(!info.available)(
       const after = await withTenant(h.app.db, A, (tx) => getCreditBalance(tx, A.orgId));
       expect(after).toBe(before - c.consumedMc);
     });
+
+    it('revue point 3 : opposition par domaine appliquée au domaine de chaque email collecté', async () => {
+      const { insertContact } = await import('../src/campaign/search');
+      const { addSuppression } = await import('@scoutra/crm');
+      const [pr] = await withTenant(h.app.db, A, (tx) =>
+        tx
+          .insert(schema.prospects)
+          .values({
+            organizationId: A.orgId,
+            kind: 'company',
+            prospectingModel: 'b2b',
+            displayName: 'Opposée SARL',
+            countryCode: 'SN',
+            dedupeKey: `opp-${A.orgId}`,
+          })
+          .returning({ id: schema.prospects.id }),
+      );
+      await withTenant(h.app.db, A, (tx) =>
+        addSuppression(
+          tx,
+          { orgId: A.orgId, userId: A.userId, hashKey: deps.hashKey, canManageDomains: true },
+          { kind: 'domain', value: 'https://www.Oppose.example/', reason: 'opt_out' },
+        ),
+      );
+      const src = { code: 't', legalBasis: 'legitimate_interest', country: 'SN' };
+      const put = (value: string) =>
+        withTenant(h.app.db, A, (tx) =>
+          insertContact(deps, tx, {
+            orgId: A.orgId,
+            prospectId: pr!.id,
+            channel: 'email',
+            value,
+            source: src,
+          }),
+        );
+      expect(await put('Contact@OPPOSE.example')).toBeNull();
+      expect(await put('x@mail.oppose.example')).toBeNull();
+      expect(await put('x@autre.example')).not.toBeNull();
+    });
   },
 );

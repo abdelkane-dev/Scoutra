@@ -5,7 +5,8 @@ import {
   sanitizeCandidateUrls,
   type RawCandidate,
 } from '@scoutra/connectors';
-import { isIndividualKind } from '@scoutra/core';
+import { isDomainSuppressed } from '@scoutra/crm';
+import { emailDomain, isIndividualKind } from '@scoutra/core';
 import { encryptSecret, keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import {
   and,
@@ -56,6 +57,12 @@ export async function insertContact(
       ),
     );
   if (blocked) return null;
+  // Opposition par domaine : domaine de l'adresse (et domaines parents), pas seulement l'empreinte entière.
+  if (
+    o.channel === 'email' &&
+    (await isDomainSuppressed(tx, deps.hashKey, [emailDomain(normalized)]))
+  )
+    return null;
   const [row] = await tx
     .insert(schema.contacts)
     .values({
@@ -223,21 +230,16 @@ export async function handleSearch(
       : new Set<string>();
     let duplicates = 0;
     for (const g of groups) {
-      // Domaine en opposition (liste de suppression) : jamais recollecté.
-      if (g.primary.websiteDomain) {
-        const [blocked] = await tx
-          .select({ id: schema.suppressionList.id })
-          .from(schema.suppressionList)
-          .where(
-            eq(
-              schema.suppressionList.valueHash,
-              keyedHash(g.primary.websiteDomain, deps.hashKey, 'domain'),
-            ),
-          );
-        if (blocked) {
-          duplicates++;
-          continue;
-        }
+      // Domaine en opposition : domaine normalisé de CHAQUE site du groupe et de CHAQUE email
+      // collecté (sous-domaines inclus), en plus de l'empreinte de l'email entier (insertContact).
+      const domains = [
+        ...g.sources.map((x) => x.websiteDomain),
+        g.primary.websiteDomain,
+        ...(isIndividualKind(g.primary.kind) ? [] : g.primary.emails.map((e) => emailDomain(e))),
+      ];
+      if (await isDomainSuppressed(tx, deps.hashKey, domains)) {
+        duplicates++;
+        continue;
       }
       if (existing.has(g.key)) {
         duplicates++;

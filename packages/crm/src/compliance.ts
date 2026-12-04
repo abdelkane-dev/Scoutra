@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { AppError, isIndividualKind } from '@scoutra/core';
+import {
+  AppError,
+  domainChain,
+  isFreeMailDomain,
+  isIndividualKind,
+  normalizeDomainName,
+} from '@scoutra/core';
 import { keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import { and, eq, inArray, schema, sql, writeAudit, type Transaction } from '@scoutra/db';
+import { stopSequencesFor } from './sequences';
 
 /**
  * Conformité : oppositions (liste de suppression, empreintes seulement) et demandes des
@@ -28,14 +35,14 @@ export function maskHint(kind: 'email' | 'phone' | 'domain', v: string): string 
 /** Valeur normalisée + empreinte (même calcul que l'insertion des contacts). */
 export function subjectHash(kind: 'email' | 'phone' | 'domain', value: string, hashKey: Buffer) {
   if (kind === 'domain') {
-    const d = value
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, '')
-      .replace(/^www\./, '')
-      .split('/')[0]!;
-    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
+    const d = normalizeDomainName(value);
+    if (!d)
       throw new AppError('invalid_input', 'domaine', [{ path: 'value', code: 'invalid_domain' }]);
+    // Messagerie grand public : une opposition par domaine supprimerait les contacts de tiers.
+    if (isFreeMailDomain(d))
+      throw new AppError('invalid_input', 'domaine de messagerie grand public', [
+        { path: 'value', code: 'webmail_domain' },
+      ]);
     return { normalized: d, hash: keyedHash(d, hashKey, 'domain'), channel: 'email' as const };
   }
   const normalized = normalizeContactValue(kind, value);
@@ -52,9 +59,11 @@ export function subjectHash(kind: 'email' | 'phone' | 'domain', value: string, h
  */
 export async function addSuppression(
   tx: Transaction,
-  o: { orgId: string; userId: string; hashKey: Buffer },
+  o: { orgId: string; userId: string; hashKey: Buffer; canManageDomains: boolean },
   i: z.infer<typeof suppressionInputSchema>,
 ) {
+  // Un domaine entier touche les contacts de tous les membres : réservé à compliance:manage (2FA).
+  if (i.kind === 'domain' && !o.canManageDomains) throw new AppError('forbidden');
   const s = subjectHash(i.kind, i.value, o.hashKey);
   const [row] = await tx
     .insert(schema.suppressionList)
@@ -72,6 +81,7 @@ export async function addSuppression(
     .returning();
   let contactsDeleted = 0;
   let prospectsSuppressed = 0;
+  const affected: string[] = [];
   if (i.kind === 'domain') {
     const rows = await tx
       .update(schema.prospects)
@@ -79,6 +89,7 @@ export async function addSuppression(
       .where(eq(schema.prospects.websiteDomain, s.normalized))
       .returning({ id: schema.prospects.id });
     prospectsSuppressed = rows.length;
+    affected.push(...rows.map((r) => r.id));
     if (rows.length)
       contactsDeleted = (
         await tx
@@ -92,13 +103,15 @@ export async function addSuppression(
           .returning({ id: schema.contacts.id })
       ).length;
   } else {
-    contactsDeleted = (
-      await tx
-        .delete(schema.contacts)
-        .where(and(eq(schema.contacts.valueHash, s.hash), eq(schema.contacts.channel, i.kind)))
-        .returning({ id: schema.contacts.id })
-    ).length;
+    const gone = await tx
+      .delete(schema.contacts)
+      .where(and(eq(schema.contacts.valueHash, s.hash), eq(schema.contacts.channel, i.kind)))
+      .returning({ id: schema.contacts.id, prospectId: schema.contacts.prospectId });
+    contactsDeleted = gone.length;
+    affected.push(...new Set(gone.map((g) => g.prospectId)));
   }
+  // Séquences en cours des prospects concernés : arrêtées (plus aucune relance planifiée).
+  const sequencesStopped = await stopSequencesFor(tx, affected);
   await writeAudit(tx, {
     orgId: o.orgId,
     actorType: 'user',
@@ -106,9 +119,37 @@ export async function addSuppression(
     action: 'compliance.suppression_added',
     targetType: 'suppression',
     targetId: row?.id ?? 'existing',
-    metadata: { kind: i.kind, reason: i.reason, contactsDeleted, prospectsSuppressed },
+    metadata: {
+      kind: i.kind,
+      reason: i.reason,
+      contactsDeleted,
+      prospectsSuppressed,
+      sequencesStopped,
+    },
   });
-  return { id: row?.id ?? null, duplicate: !row, contactsDeleted, prospectsSuppressed };
+  // Destruction de données : journal dédié (qui, combien, quels prospects), sans valeur personnelle.
+  if (contactsDeleted > 0)
+    await writeAudit(tx, {
+      orgId: o.orgId,
+      actorType: 'user',
+      actorUserId: o.userId,
+      action: 'compliance.contacts_destroyed',
+      targetType: 'suppression',
+      targetId: row?.id ?? 'existing',
+      metadata: {
+        kind: i.kind,
+        reason: i.reason,
+        contactsDeleted,
+        prospectIds: affected.slice(0, 200),
+      },
+    });
+  return {
+    id: row?.id ?? null,
+    duplicate: !row,
+    contactsDeleted,
+    prospectsSuppressed,
+    sequencesStopped,
+  };
 }
 
 export const dsrInputSchema = z
@@ -188,13 +229,21 @@ export async function processRequest(
         .from(schema.prospects)
         .where(inArray(schema.prospects.id, prospectIds));
       const ids = persons.filter((p) => isIndividualKind(p.kind)).map((p) => p.id);
-      if (ids.length)
+      if (ids.length) {
+        // Notifications liées (titre/lien désignant le prospect) : supprimées avec lui.
+        await tx.delete(schema.notifications).where(
+          inArray(
+            schema.notifications.link,
+            ids.map((x) => `/prospects/${x}`),
+          ),
+        );
         prospectsDeleted = (
           await tx
             .delete(schema.prospects)
             .where(inArray(schema.prospects.id, ids))
             .returning({ id: schema.prospects.id })
         ).length;
+      }
     }
     await tx
       .insert(schema.suppressionList)
@@ -225,4 +274,27 @@ export async function processRequest(
     metadata: result,
   });
   return after!;
+}
+
+/**
+ * Vrai si l'un des domaines (ou l'un de leurs domaines parents) est en opposition. Domaines
+ * normalisés (minuscules, sans www.) ; comparaison par empreinte comme à l'ajout.
+ */
+export async function isDomainSuppressed(
+  tx: Transaction,
+  hashKey: Buffer,
+  domains: Iterable<string | null | undefined>,
+): Promise<boolean> {
+  const hashes = new Set<string>();
+  for (const raw of domains) {
+    const d = normalizeDomainName(raw);
+    if (d) for (const c of domainChain(d)) hashes.add(keyedHash(c, hashKey, 'domain'));
+  }
+  if (!hashes.size) return false;
+  const [hit] = await tx
+    .select({ id: schema.suppressionList.id })
+    .from(schema.suppressionList)
+    .where(inArray(schema.suppressionList.valueHash, [...hashes]))
+    .limit(1);
+  return !!hit;
 }
