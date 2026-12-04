@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { pageKit, AppHeader, NotAllowed } from '@/components/app/page-kit';
 import { PageBody } from '@/components/app/page-header';
-import { messages } from '@scoutra/i18n';
 import { ComplianceView } from '@/components/app/admin-views';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const { ctx, t, allowed, locale } = await pageKit();
+  const { ctx, t, allowed } = await pageKit();
   if (!allowed(['compliance:read']))
     return <NotAllowed t={t} ctx={ctx} title="insight.compliance.title" />;
   return (
@@ -25,7 +24,7 @@ export default async function Page() {
       />
       <PageBody>
         <Suspense>
-          <ComplianceView marketing={messages[locale].marketing.compliance} />
+          <ComplianceView />
         </Suspense>
       </PageBody>
     </>

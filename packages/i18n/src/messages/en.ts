@@ -1808,6 +1808,14 @@ export const en: Messages = {
     week: 'Week of {date}',
     from: 'From',
     perStage: '{n} prospects',
+    suppErrors: {
+      webmail_domain:
+        'Public email domains (gmail.com, outlook.com…) cannot be blocked entirely: add the exact address.',
+      forbidden:
+        'Blocking an entire domain is reserved for admins, with two-factor authentication.',
+    },
+    noGoals:
+      'Per-member goals cannot be configured yet: here are the real results for the last 30 days.',
     recent: 'Recent campaigns',
   },
   // </ui:crm>

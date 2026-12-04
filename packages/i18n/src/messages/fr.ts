@@ -1835,6 +1835,14 @@ export const fr = {
     week: 'Semaine du {date}',
     from: 'Du',
     perStage: '{n} prospects',
+    suppErrors: {
+      webmail_domain:
+        'Les domaines de messagerie grand public (gmail.com, outlook.com…) ne peuvent pas être bloqués en entier : ajoutez l’adresse précise.',
+      forbidden:
+        'L’opposition sur un domaine entier est réservée aux administrateurs, avec la double authentification.',
+    },
+    noGoals:
+      'Les objectifs par membre ne sont pas encore configurables : voici les résultats réels des 30 derniers jours.',
     recent: 'Campagnes récentes',
   },
   // </ui:crm>
