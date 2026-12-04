@@ -118,3 +118,69 @@ export interface ApiCredits {
     maxProspectsPerCampaign: number;
   };
 }
+
+export interface ApiReports {
+  range: { days: number; since: string };
+  scope: 'team' | 'own';
+  funnel: { stage: string; label: { fr: string; en: string }; n: number }[];
+  channels: { channel: string; sent: number; replied: number; rate: number }[];
+  countries: { cc: string; n: number }[];
+  weekly: { week: string; delivered: number; meetings: number }[];
+  credits: { day: string; used: number }[];
+  members?: { userId: string; name: string; prospects: number; meetings: number; won: number }[];
+}
+export interface ApiTask {
+  id: string;
+  title: string;
+  kind: string;
+  status: 'open' | 'done' | 'cancelled';
+  source: string;
+  dueAt: string | null;
+  endAt: string | null;
+  overdue: boolean;
+  prospectId: string | null;
+  prospectName: string | null;
+  assigneeUserId: string | null;
+  assigneeName: string | null;
+  createdAt: string;
+}
+export interface ApiSignal {
+  id: string;
+  type: string;
+  prospectId: string;
+  prospectName: string;
+  countryCode: string | null;
+  score: number | null;
+  text: string;
+  source: string;
+  url: string | null;
+  at: string;
+}
+export interface ApiStage {
+  key: string;
+  label: { fr: string; en: string };
+  kind: 'open' | 'won' | 'lost';
+  position?: number;
+}
+export interface ApiPipeline {
+  stages: (ApiStage & {
+    count: number;
+    value: number;
+    items: {
+      id: string;
+      displayName: string;
+      countryCode: string | null;
+      city: string | null;
+      score: number | null;
+      ownerUserId: string | null;
+      ownerName: string | null;
+      valueAmount: number | null;
+      qualification: string;
+      stageChangedAt: string | null;
+    }[];
+  })[];
+}
+export interface ApiCampaignList {
+  items: ApiCampaign[];
+  nextOffset: number | null;
+}
