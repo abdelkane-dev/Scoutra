@@ -51,7 +51,7 @@ import {
   toast,
 } from '@scoutra/ui';
 import type { MessageKey } from '@scoutra/i18n';
-import { useFormat, useT } from '@/lib/i18n/client';
+import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { authClient, authErrorCode } from '@/lib/auth-client';
 import { apiSend } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
@@ -440,13 +440,13 @@ export function TeamView() {
 /* ---------------- Intégrations : sources, IA, clés des fournisseurs ---------------- */
 interface Integration {
   code: string;
-  name: string;
+  name: string | { fr: string; en: string };
   role: string;
   status: 'ready' | 'missing_key' | 'not_configured';
-  requiresKey: boolean;
+  requiresKey: string | boolean | null;
   legalStatus: string;
   costTier: string;
-  countries: string[] | 'all';
+  countries: string[] | string;
   dataLicense: string | null;
   legalNotes: string | null;
 }
@@ -461,6 +461,7 @@ interface ApiKey {
 }
 export function IntegrationsView() {
   const t = useT();
+  const locale = useLocale();
   const fmt = useFormat();
   const { can, needs2fa } = usePerm();
   const onError = useActionError();
@@ -511,14 +512,18 @@ export function IntegrationsView() {
               >
                 <div className="min-w-0">
                   <p className="truncate text-label-14 font-semibold">
-                    {i.name}{' '}
+                    {typeof i.name === 'string' ? i.name : i.name[locale]}{' '}
                     <code className="ml-1 text-label-12 font-normal text-ink-3">{i.code}</code>
                   </p>
                   <p className="truncate text-label-12 font-normal text-ink-3">
                     {[
                       i.role,
                       i.dataLicense,
-                      Array.isArray(i.countries) ? i.countries.join(', ') : t('app.common.world'),
+                      Array.isArray(i.countries)
+                        ? i.countries.join(', ')
+                        : i.countries === 'WORLD'
+                          ? t('app.common.world')
+                          : i.countries,
                     ]
                       .filter(Boolean)
                       .join(', ')}

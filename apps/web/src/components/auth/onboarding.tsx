@@ -29,7 +29,10 @@ export function Onboarding({
   const [accountType, setAccountType] = React.useState('');
   const [picked, setPicked] = React.useState<string[]>([]);
   const [website, setWebsite] = React.useState('');
-  const countries = React.useMemo(() => countryOptions(locale), [locale]);
+  // Noms de pays calculés côté navigateur uniquement (les données ICU du serveur et du
+  // navigateur diffèrent, ce qui casserait l'hydratation).
+  const [countries, setCountries] = React.useState<{ code: string; name: string }[]>([]);
+  React.useEffect(() => setCountries(countryOptions(locale)), [locale]);
 
   return (
     <div className="grid gap-6">
