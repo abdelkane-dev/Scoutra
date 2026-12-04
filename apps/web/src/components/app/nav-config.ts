@@ -61,7 +61,6 @@ export const PRIMARY: NavItem[] = [
     icon: Inbox,
     perm: ['message:read'],
     key: 'm',
-    count: 2,
   },
   {
     id: 'tasks',
@@ -70,7 +69,6 @@ export const PRIMARY: NavItem[] = [
     icon: ListChecks,
     perm: ['task:read'],
     key: 't',
-    count: 4,
   },
 ];
 
@@ -101,7 +99,6 @@ export const SECTIONS: NavSection[] = [
         icon: Radio,
         perm: ['signal:read'],
         key: 'i',
-        count: 3,
       },
       {
         id: 'campaigns',

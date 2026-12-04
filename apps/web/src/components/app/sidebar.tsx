@@ -31,10 +31,10 @@ import {
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { authClient } from '@/lib/auth-client';
 import { setLocaleCookie } from '@/lib/locale-cookie';
-import { DEMO_CREDITS } from '@/lib/demo/workspace';
 import { useCredits } from '@/lib/use-credits';
 import { HELP, PRIMARY, SECTIONS, type NavItem } from './nav-config';
 import { useApp, usePerm } from './app-provider';
+import { Notifications } from './notifications';
 
 const STORAGE = 'scoutra.sidebar.collapsed';
 
@@ -124,15 +124,11 @@ export function Sidebar({
       return next;
     });
 
-  // Solde réel (GET /api/credits) si disponible, sinon démonstration.
+  // Solde réel (GET /api/credits) ; rien d'affiché tant qu'il n'est pas chargé.
   const real = useCredits(app.mode === 'saas');
-  const demoTotal = DEMO_CREDITS.granted + DEMO_CREDITS.rollover + DEMO_CREDITS.packs;
-  const left = real?.balance ?? demoTotal - DEMO_CREDITS.used;
-  const total =
-    real?.balance !== undefined
-      ? Math.max(real.plan?.monthlyCredits ?? 0, real.balance, 1)
-      : demoTotal;
-  const used = Math.max(0, total - left);
+  const left = real?.balance ?? null;
+  const total = left !== null ? Math.max(real?.plan?.monthlyCredits ?? 0, left, 1) : 1;
+  const used = left !== null ? Math.max(0, total - left) : 0;
   const initials = app.org.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -191,17 +187,20 @@ export function Sidebar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="mb-2 flex h-8 items-center gap-2 rounded-sm border border-line bg-surface px-2 text-left text-label-13 font-normal text-ink-3 hover:border-line-strong max-lg:h-10"
-      >
-        <Search className="size-4" strokeWidth={1.75} aria-hidden />
-        <span className="flex-1 truncate whitespace-nowrap">
-          {t('app.shell.searchPlaceholder')}
-        </span>
-        <Kbd aria-hidden>⌘K</Kbd>
-      </button>
+      <div className="mb-2 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm border border-line bg-surface px-2 text-left text-label-13 font-normal text-ink-3 hover:border-line-strong max-lg:h-10"
+        >
+          <Search className="size-4" strokeWidth={1.75} aria-hidden />
+          <span className="flex-1 truncate whitespace-nowrap">
+            {t('app.shell.searchPlaceholder')}
+          </span>
+          <Kbd aria-hidden>⌘K</Kbd>
+        </button>
+        <Notifications />
+      </div>
 
       <nav
         aria-label={t('app.nav.main')}
@@ -276,7 +275,7 @@ export function Sidebar({
           <span className="flex justify-between text-[12.5px] text-ink-2">
             <span>{t('app.shell.credits')}</span>
             <b className="font-semibold text-ink tnum">
-              {t('app.shell.creditsLeft', { n: fmt.n(left) })}
+              {left === null ? '—' : t('app.shell.creditsLeft', { n: fmt.n(left) })}
             </b>
           </span>
           <span className="block h-1 overflow-hidden rounded-[2px] bg-sunken" aria-hidden>

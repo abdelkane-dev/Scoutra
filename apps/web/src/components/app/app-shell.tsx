@@ -38,7 +38,8 @@ import { MotionConfig } from 'motion/react';
 import type { MessageKey } from '@scoutra/i18n';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { setLocaleCookie } from '@/lib/locale-cookie';
-import { DEMO_PROSPECTS } from '@/lib/demo/prospects';
+import { useApi } from '@/lib/use-api';
+import type { ApiProspectItem } from '@/lib/api-types';
 import { Logo } from '@/components/brand/logo';
 import { ALL_ITEMS } from './nav-config';
 import { Sidebar } from './sidebar';
@@ -67,6 +68,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [help, setHelp] = React.useState(false);
   const [mobileNav, setMobileNav] = React.useState(false);
   const items = ALL_ITEMS.filter((i) => visible(i.perm));
+  // Prospects récents réels, chargés à l'ouverture de la palette.
+  const recent = useApi<{ items: ApiProspectItem[] }>(
+    palette && visible(['prospect:read'])
+      ? '/api/prospects?delivered=true&sort=recent&limit=8'
+      : null,
+  );
 
   // Raccourcis : ⌘K / Ctrl+K, « ? », et « G puis lettre » (façon Linear).
   React.useEffect(() => {
@@ -265,15 +272,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <CommandSeparator />
                 <CommandGroup heading={t('app.shell.recentProspects')}>
-                  {DEMO_PROSPECTS.slice(0, 8).map((p) => (
+                  {(recent.data?.items ?? []).map((p) => (
                     <CommandItem
                       key={p.id}
-                      value={`${p.person} ${p.org}`}
+                      value={`${p.displayName} ${p.city ?? ''} ${p.id}`}
                       onSelect={() => go(`/prospects?open=${p.id}`)}
                     >
-                      <span className="font-medium text-ink">{p.person}</span>
-                      <span className="truncate text-ink-3">{p.org}</span>
-                      <span className="ml-auto text-label-12 text-ink-3 tnum">{p.score}</span>
+                      <span className="font-medium text-ink">{p.displayName}</span>
+                      <span className="truncate text-ink-3">{p.city}</span>
+                      <span className="ml-auto text-label-12 text-ink-3 tnum">{p.score ?? ''}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

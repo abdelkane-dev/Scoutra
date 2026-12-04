@@ -22,6 +22,8 @@ import {
   Status,
   cn,
   toast,
+  SkeletonRows,
+  EmptyState,
 } from '@scoutra/ui';
 import type { Locale, MessageKey } from '@scoutra/i18n';
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
@@ -29,7 +31,8 @@ import { authClient } from '@/lib/auth-client';
 import { saveOrganizationProfile } from '@/lib/onboarding';
 import { setLocaleCookie } from '@/lib/locale-cookie';
 import { CREDIT_PACKS, PLANS, ROLLOVER_SHARE, WRITING_SURCHARGE } from '@/lib/pricing';
-import { DEMO_CREDITS, DEMO_INVOICES } from '@/lib/demo/workspace';
+import { useApi } from '@/lib/use-api';
+import { safeHref } from '@/lib/safe-url';
 import { useAuthErrorMessage, PasswordInput } from '@/components/auth/form-bits';
 import { useApp, usePerm } from './app-provider';
 
@@ -419,25 +422,91 @@ export function SecuritySettings() {
   );
 }
 
+interface BillingOverview {
+  mode: 'saas' | 'license';
+  provider: string | null;
+  subscription: {
+    plan: string;
+    status: string;
+    seats: number;
+    periodStart: string;
+    periodEnd: string;
+    renewsOn: string | null;
+  } | null;
+  plan: {
+    code: string;
+    priceUsdMonthly: number;
+    monthlyCredits: number;
+    seatsIncluded: number;
+    extraSeatPriceUsd: number;
+  } | null;
+  credits: {
+    balance: number;
+    plan: number;
+    rollover: number;
+    packs: number;
+    trial: number;
+    nextExpiry: string | null;
+  } | null;
+  paymentMethod: { brand: string; last4: string; expMonth: number; expYear: number } | null;
+  invoices: { id: string; date: string; amountUsd: number; status: string; url?: string }[];
+  catalog?: { packs: { code: string; credits: number; priceUsd: number }[] };
+}
+
+/** Facturation réelle (GET /api/billing/overview). Sans prestataire : état vide honnête. */
 export function BillingSettings() {
   const t = useT();
-  const locale = useLocale();
   const fmt = useFormat();
-  const { can } = usePerm();
-  const manage = can('billing:manage');
-  const total = DEMO_CREDITS.granted + DEMO_CREDITS.rollover + DEMO_CREDITS.packs;
-  const left = total - DEMO_CREDITS.used;
-  const extra = DEMO_CREDITS.seats - PLANS.pipeline.usersIncluded;
-  const monthly = PLANS.pipeline.priceUsd + extra * PLANS.pipeline.extraSeat.priceUsd;
-  const parts = [
-    [t('prefs.billing.granted'), DEMO_CREDITS.granted, 'bg-ink'],
-    [t('prefs.billing.rollover'), DEMO_CREDITS.rollover, 'bg-ink-3'],
-    [t('prefs.billing.packs'), DEMO_CREDITS.packs, 'bg-line-strong'],
-  ] as const;
+  const b = useApi<BillingOverview>('/api/billing/overview');
+  if (b.loading)
+    return (
+      <Panel>
+        <SkeletonRows rows={4} />
+      </Panel>
+    );
+  if (b.error || !b.data)
+    return (
+      <Panel>
+        <EmptyState
+          title={t('crm.loadError')}
+          action={<Button onClick={b.reload}>{t('crm.retry')}</Button>}
+        />
+      </Panel>
+    );
+  const d = b.data;
+  if (d.mode === 'license') return <LicenseSettings />;
+  const c = d.credits;
+  const parts = c
+    ? (
+        [
+          [t('prefs.billing.granted'), c.plan, 'bg-ink'],
+          [t('prefs.billing.rollover'), c.rollover, 'bg-ink-3'],
+          [t('prefs.billing.packs'), c.packs, 'bg-line-strong'],
+          [t('crm.trial'), c.trial, 'bg-accent'],
+        ] as const
+      ).filter((x) => x[1] > 0)
+    : [];
+  const packs =
+    d.catalog?.packs ??
+    CREDIT_PACKS.map((p) => ({
+      code: String(p.credits),
+      credits: p.credits,
+      priceUsd: p.priceUsd,
+    }));
   return (
     <div className="grid gap-4">
-      {!manage ? (
-        <p className="text-label-13 font-normal text-ink-3">{t('prefs.billing.readOnly')}</p>
+      {!d.provider ? (
+        <div className="flex items-start gap-3 rounded-lg border border-dashed border-line-strong bg-surface px-4 py-3">
+          <CreditCard
+            className="mt-0.5 size-5 shrink-0 text-ink-3"
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          <div>
+            <p className="text-label-14 font-semibold">{t('crm.paymentSoon')}</p>
+            <p className="text-copy-14 text-ink-2">{t('crm.paymentSoonBody')}</p>
+          </div>
+        </div>
       ) : null}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel>
@@ -450,41 +519,28 @@ export function BillingSettings() {
             </div>
           </PanelHeader>
           <div className="grid gap-4 p-4">
-            <div className="flex flex-wrap items-end gap-6">
-              <p>
-                <span className="block text-label-13 text-ink-3">{t('prefs.billing.left')}</span>
-                <span className="text-[32px] font-semibold leading-9 tracking-[-0.03em] tnum">
-                  {fmt.n(left)}
-                </span>
-              </p>
-              <p>
-                <span className="block text-label-13 text-ink-3">{t('prefs.billing.used')}</span>
-                <span className="text-[20px] font-semibold leading-7 tnum">
-                  {fmt.n(DEMO_CREDITS.used)}
-                </span>
-              </p>
-            </div>
-            <div className="grid gap-2">
-              <div
-                className="flex h-2.5 overflow-hidden rounded-[2px] bg-sunken"
-                role="img"
-                aria-label={`${fmt.n(DEMO_CREDITS.used)} / ${fmt.n(total)}`}
-              >
-                <span
-                  className="h-full bg-accent"
-                  style={{ width: `${(DEMO_CREDITS.used / total) * 100}%` }}
-                />
-              </div>
-              <ul className="grid gap-1 text-label-13 sm:grid-cols-3">
-                {parts.map(([l, v, c]) => (
+            <p>
+              <span className="block text-label-13 text-ink-3">{t('prefs.billing.left')}</span>
+              <span className="text-[32px] font-semibold leading-9 tracking-[-0.03em] tnum">
+                {fmt.n(c?.balance ?? 0)}
+              </span>
+            </p>
+            {parts.length ? (
+              <ul className="grid gap-1 text-label-13 sm:grid-cols-2">
+                {parts.map(([l, v, cl]) => (
                   <li key={l} className="flex items-center gap-2">
-                    <i className={cn('size-2 rounded-[2px]', c)} aria-hidden />
+                    <i className={cn('size-2 rounded-[2px]', cl)} aria-hidden />
                     <span className="text-ink-2">{l}</span>
                     <b className="ml-auto font-semibold tnum sm:ml-0">{fmt.n(v)}</b>
                   </li>
                 ))}
               </ul>
-            </div>
+            ) : null}
+            {c?.nextExpiry ? (
+              <p className="text-label-12 font-normal text-ink-3">
+                {t('crm.nextExpiry', { date: new Date(c.nextExpiry).toLocaleDateString(fmt.tag) })}
+              </p>
+            ) : null}
             <p className="text-label-12 font-normal text-ink-3">
               {t('prefs.billing.rolloverRule', { pct: fmt.pct(ROLLOVER_SHARE) })}
             </p>
@@ -492,17 +548,12 @@ export function BillingSettings() {
           <div className="border-t border-line p-4">
             <p className="mb-2 text-label-14 font-semibold">{t('prefs.billing.buyPacks')}</p>
             <ul className="divide-y divide-line rounded-md border border-line">
-              {CREDIT_PACKS.map((p) => (
-                <li key={p.credits} className="flex items-center gap-3 px-3 py-2.5">
+              {packs.map((p) => (
+                <li key={p.code} className="flex items-center gap-3 px-3 py-2.5">
                   <span className="flex-1 text-copy-14">
                     {t('prefs.billing.packLine', { credits: fmt.n(p.credits) })}
                   </span>
                   <span className="text-label-14 font-semibold tnum">{fmt.money(p.priceUsd)}</span>
-                  {manage ? (
-                    <Button size="sm" onClick={() => toast(t('prefs.billing.bought'))}>
-                      {t('prefs.billing.buy')}
-                    </Button>
-                  ) : null}
                 </li>
               ))}
             </ul>
@@ -518,34 +569,43 @@ export function BillingSettings() {
           <Panel>
             <PanelHeader>
               <PanelTitle>{t('prefs.billing.plan')}</PanelTitle>
-              <Badge tone="ink" className="ml-auto">
-                {t('prefs.billing.planName')}
-              </Badge>
+              {d.plan ? (
+                <Badge tone="ink" className="ml-auto">
+                  {d.plan.code}
+                </Badge>
+              ) : null}
             </PanelHeader>
             <div className="grid gap-1 p-4 text-copy-14">
-              <p className="text-[24px] font-semibold leading-8 tnum">
-                {fmt.money(monthly)}
-                <span className="ml-1 text-label-13 font-normal text-ink-3">
-                  {t('app.common.perMonth')}
-                </span>
-              </p>
-              <p className="text-ink-2">
-                {t('prefs.billing.seats', {
-                  n: DEMO_CREDITS.seats,
-                  included: PLANS.pipeline.usersIncluded,
-                })}
-              </p>
-              <p className="text-ink-3">
-                {t('prefs.billing.renews', {
-                  date: new Date(DEMO_CREDITS.renewsOn).toLocaleDateString(fmt.tag, {
-                    day: 'numeric',
-                    month: 'long',
-                  }),
-                })}
-              </p>
-              {manage ? (
-                <Button className="mt-3 justify-self-start">{t('prefs.billing.change')}</Button>
+              {d.plan ? (
+                <p className="text-[24px] font-semibold leading-8 tnum">
+                  {fmt.money(d.plan.priceUsdMonthly)}
+                  <span className="ml-1 text-label-13 font-normal text-ink-3">
+                    {t('app.common.perMonth')}
+                  </span>
+                </p>
               ) : null}
+              {d.subscription ? (
+                <>
+                  <p className="text-ink-2">
+                    {t('prefs.billing.seats', {
+                      n: d.subscription.seats,
+                      included: d.plan?.seatsIncluded ?? 0,
+                    })}
+                  </p>
+                  {d.subscription.renewsOn ? (
+                    <p className="text-ink-3">
+                      {t('prefs.billing.renews', {
+                        date: new Date(d.subscription.renewsOn).toLocaleDateString(fmt.tag, {
+                          day: 'numeric',
+                          month: 'long',
+                        }),
+                      })}
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-ink-3">{t('crm.noSubscription')}</p>
+              )}
             </div>
           </Panel>
           <Panel>
@@ -556,20 +616,19 @@ export function BillingSettings() {
               <p className="text-label-12 font-normal text-ink-3">
                 {t('prefs.billing.paymentLede')}
               </p>
-              <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2.5">
-                <CreditCard className="size-5 text-ink-2" strokeWidth={1.75} aria-hidden />
-                <div className="flex-1">
-                  <p className="text-label-14">{t('prefs.billing.card')}</p>
-                  <p className="text-label-12 font-normal text-ink-3">
-                    {t('prefs.billing.cardExp')}
+              {d.paymentMethod ? (
+                <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2.5">
+                  <CreditCard className="size-5 text-ink-2" strokeWidth={1.75} aria-hidden />
+                  <p className="text-label-14">
+                    {d.paymentMethod.brand} •••• {d.paymentMethod.last4}{' '}
+                    <span className="text-label-12 font-normal text-ink-3">
+                      {String(d.paymentMethod.expMonth).padStart(2, '0')}/{d.paymentMethod.expYear}
+                    </span>
                   </p>
                 </div>
-              </div>
-              {manage ? (
-                <Button size="sm" className="justify-self-start">
-                  {t('prefs.billing.updateCard')}
-                </Button>
-              ) : null}
+              ) : (
+                <p className="text-copy-14 text-ink-3">{t('crm.paymentSoon')}</p>
+              )}
             </div>
           </Panel>
         </div>
@@ -578,50 +637,42 @@ export function BillingSettings() {
         <PanelHeader>
           <PanelTitle>{t('prefs.billing.invoices')}</PanelTitle>
         </PanelHeader>
-        <table className="w-full text-copy-14">
-          <thead className="bg-sunken text-left text-label-13 text-ink-3">
-            <tr className="h-9">
-              <th scope="col" className="pl-4 font-medium">
-                {t('prefs.billing.colInvoice')}
-              </th>
-              <th scope="col" className="px-3 font-medium">
-                {t('prefs.billing.colDate')}
-              </th>
-              <th scope="col" className="px-3 text-right font-medium">
-                {t('prefs.billing.colAmount')}
-              </th>
-              <th scope="col" className="px-3 font-medium max-sm:hidden">
-                {t('prefs.billing.colStatus')}
-              </th>
-              <th scope="col" className="pr-4">
-                <span className="sr-only">PDF</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {DEMO_INVOICES.map((i) => (
-              <tr key={i.id} className="h-11 border-t border-line">
-                <th scope="row" className="pl-4 text-left font-medium tnum">
-                  {i.id}
-                </th>
-                <td className="px-3 text-ink-2">{i.date[locale]}</td>
-                <td className="px-3 text-right tnum">{fmt.money(i.amount)}</td>
-                <td className="px-3 max-sm:hidden">
-                  <Status tone="ok">{t('prefs.billing.paid')}</Status>
-                </td>
-                <td className="pr-4 text-right">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`${t('prefs.billing.download')} ${i.id}`}
-                  >
-                    <Download aria-hidden strokeWidth={1.75} />
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {!d.invoices.length ? (
+          <p className="px-4 py-4 text-copy-14 text-ink-3">{t('crm.noInvoices')}</p>
+        ) : (
+          <table className="w-full text-copy-14">
+            <tbody>
+              {d.invoices.map((i) => {
+                const href = safeHref(i.url);
+                return (
+                  <tr key={i.id} className="h-11 border-t border-line first:border-0">
+                    <th scope="row" className="pl-4 text-left font-medium tnum">
+                      {i.id}
+                    </th>
+                    <td className="px-3 text-ink-2">
+                      {new Date(i.date).toLocaleDateString(fmt.tag)}
+                    </td>
+                    <td className="px-3 text-right tnum">{fmt.money(i.amountUsd)}</td>
+                    <td className="pr-4 text-right">
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent-text hover:underline"
+                        >
+                          <Download className="inline size-4" aria-hidden strokeWidth={1.75} /> PDF
+                        </a>
+                      ) : (
+                        i.status
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </Panel>
     </div>
   );
