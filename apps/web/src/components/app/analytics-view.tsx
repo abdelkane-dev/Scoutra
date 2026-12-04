@@ -15,10 +15,10 @@ import {
 } from 'recharts';
 import { Table2, BarChart3 } from 'lucide-react';
 import { Avatar, Button, Panel, Segmented, cn } from '@scoutra/ui';
-import { useFormat, useT } from '@/lib/i18n/client';
-import { DEMO_REPORTS } from '@/lib/demo/workspace';
-import { DEMO_MEMBERS } from '@/lib/demo/team';
-import { useApp, usePerm } from './app-provider';
+import { useFormat, useLocale, useT } from '@/lib/i18n/client';
+import { useApi } from '@/lib/use-api';
+import type { ApiReports } from '@/lib/api-types';
+import { usePerm } from './app-provider';
 
 const INK3 = '#6a707c';
 const LINE = '#e4e6ea';
@@ -120,18 +120,36 @@ function SimpleTable({ head, rows }: { head: [string, string]; rows: [string, st
 export function AnalyticsView() {
   const t = useT();
   const fmt = useFormat();
-  const { org } = useApp();
   const { can } = usePerm();
   const [range, setRange] = React.useState<'7' | '30' | '90'>('90');
-  const funnel = DEMO_REPORTS.funnel.map((f) => ({
-    name: t(`app.stages.${f.stage as 'new'}`),
+  const reports = useApi<ApiReports>(`/api/reports?range=${range}d`);
+  const locale = useLocale();
+  const rep: ApiReports = reports.data ?? {
+    range: { days: 0, since: '' },
+    scope: 'own',
+    funnel: [],
+    channels: [],
+    countries: [],
+    weekly: [],
+    credits: [],
+  };
+  const weekly = rep.weekly.map((w) => ({
+    ...w,
+    w: new Date(w.week).toLocaleDateString(fmt.tag, { day: '2-digit', month: '2-digit' }),
+  }));
+  const creditsSeries = rep.credits.map((c) => ({
+    ...c,
+    d: new Date(c.day).toLocaleDateString(fmt.tag, { day: '2-digit', month: '2-digit' }),
+  }));
+  const funnel = rep.funnel.map((f) => ({
+    name: f.label[locale],
     value: f.n,
     key: f.stage,
   }));
-  const channels = [...DEMO_REPORTS.channels]
+  const channels = [...rep.channels]
     .sort((a, b) => b.rate - a.rate)
     .map((c) => ({ name: t(`app.channels.${c.channel as 'email'}`), value: c.rate }));
-  const countries = DEMO_REPORTS.countries.map((c) => ({ name: fmt.country(c.cc), value: c.n }));
+  const countries = rep.countries.map((c) => ({ name: fmt.country(c.cc), value: c.n }));
   const barProps = {
     barSize: 10,
     radius: [0, 4, 4, 0] as [number, number, number, number],
@@ -192,10 +210,21 @@ export function AnalyticsView() {
           ]}
         />
       </div>
+      {reports.error ? (
+        <p className="rounded-md bg-bad-soft px-3 py-2 text-copy-14 text-bad">
+          {t('crm.loadError')}
+        </p>
+      ) : null}
+      {reports.data && !rep.funnel.some((f) => f.n) && !rep.weekly.some((w) => w.delivered) ? (
+        <div className="rounded-lg border border-dashed border-line-strong bg-surface px-4 py-3">
+          <p className="text-label-14 font-semibold">{t('crm.empty.reports')}</p>
+          <p className="text-copy-14 text-ink-2">{t('crm.empty.reportsBody')}</p>
+        </div>
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard
-          title={t('insight.analytics.funnelTitle')}
-          sub={t('insight.analytics.funnelSub')}
+          title={t('insight.analytics.funnelSub')}
+          sub={t(`insight.analytics.d${range}`)}
           table={
             <SimpleTable
               head={[t('insight.analytics.stage'), t('insight.analytics.prospects')]}
@@ -210,8 +239,8 @@ export function AnalyticsView() {
           )}
         </ChartCard>
         <ChartCard
-          title={t('insight.analytics.channelTitle')}
-          sub={t('insight.analytics.channelSub')}
+          title={t('insight.analytics.channelSub')}
+          sub={t(`insight.analytics.d${range}`)}
           table={
             <SimpleTable
               head={[t('app.common.channel'), t('insight.analytics.rate')]}
@@ -226,20 +255,17 @@ export function AnalyticsView() {
           )}
         </ChartCard>
         <ChartCard
-          title={t('insight.analytics.weeklyTitle')}
-          sub={t('insight.analytics.weeklySub')}
+          title={t('insight.analytics.weeklySub')}
+          sub={t(`insight.analytics.d${range}`)}
           table={
             <SimpleTable
               head={[t('insight.analytics.week'), t('insight.analytics.delivered')]}
-              rows={DEMO_REPORTS.weekly.map((w) => [w.w, fmt.n(w.delivered)])}
+              rows={weekly.map((w) => [w.w, fmt.n(w.delivered)])}
             />
           }
         >
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart
-              data={DEMO_REPORTS.weekly}
-              margin={{ top: 8, right: 16, bottom: 0, left: -12 }}
-            >
+            <LineChart data={weekly} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
               <CartesianGrid vertical={false} stroke={LINE} />
               <XAxis
                 dataKey="w"
@@ -263,8 +289,8 @@ export function AnalyticsView() {
           </ResponsiveContainer>
         </ChartCard>
         <ChartCard
-          title={t('insight.analytics.countryTitle')}
-          sub={t('insight.analytics.countrySub')}
+          title={t('insight.analytics.countrySub')}
+          sub={t(`insight.analytics.d${range}`)}
           table={
             <SimpleTable
               head={[t('insight.analytics.country'), t('insight.analytics.prospects')]}
@@ -280,20 +306,17 @@ export function AnalyticsView() {
         </ChartCard>
         <ChartCard
           className="lg:col-span-2"
-          title={t('insight.analytics.creditsTitle')}
-          sub={t('insight.analytics.creditsSub')}
+          title={t('insight.analytics.creditsSub')}
+          sub={t(`insight.analytics.d${range}`)}
           table={
             <SimpleTable
               head={[t('insight.analytics.day'), t('insight.analytics.credits')]}
-              rows={DEMO_REPORTS.credits.map((c) => [c.d, fmt.n(c.used)])}
+              rows={creditsSeries.map((c) => [c.d, fmt.n(c.used)])}
             />
           }
         >
           <ResponsiveContainer width="100%" height={180}>
-            <LineChart
-              data={DEMO_REPORTS.credits}
-              margin={{ top: 8, right: 16, bottom: 0, left: -4 }}
-            >
+            <LineChart data={creditsSeries} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
               <CartesianGrid vertical={false} stroke={LINE} />
               <XAxis dataKey="d" tick={tick} axisLine={{ stroke: LINE }} tickLine={false} />
               <YAxis tick={tick} axisLine={false} tickLine={false} width={48} />
@@ -337,41 +360,17 @@ export function AnalyticsView() {
               </tr>
             </thead>
             <tbody>
-              {DEMO_MEMBERS.filter(
-                (m) =>
-                  m.goalMeetings &&
-                  (can('report:read_team') ||
-                    (org.dataScope === 'own' && m.name === 'Sofia Rossi')),
-              ).map((m) => (
-                <tr key={m.id} className="h-11 border-t border-line">
+              {(rep.members ?? []).map((m) => (
+                <tr key={m.userId} className="h-11 border-t border-line">
                   <th scope="row" className="pl-4 text-left font-medium">
                     <span className="inline-flex items-center gap-2">
                       <Avatar name={m.name} size="sm" />
                       {m.name}
                     </span>
                   </th>
-                  <td className="text-right tnum">{m.prospectsMonth}</td>
-                  <td className="px-3">
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        className="block h-1.5 w-24 overflow-hidden rounded-[2px] bg-sunken"
-                        aria-hidden
-                      >
-                        <span
-                          className="block h-full origin-left bg-accent"
-                          style={{
-                            transform: `scaleX(${Math.min(1, m.meetingsMonth / m.goalMeetings)})`,
-                          }}
-                        />
-                      </span>
-                      <span className="text-label-12 text-ink-2 tnum">
-                        {t('insight.team.of', { n: m.meetingsMonth, goal: m.goalMeetings })}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="pr-4 text-right tnum">
-                    {t('insight.team.of', { n: m.wonMonth, goal: m.goalWon })}
-                  </td>
+                  <td className="text-right tnum">{m.prospects}</td>
+                  <td className="px-3 tnum">{m.meetings}</td>
+                  <td className="pr-4 text-right tnum">{m.won}</td>
                 </tr>
               ))}
             </tbody>
