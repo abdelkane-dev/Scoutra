@@ -3,6 +3,7 @@ import { desc, schema, withTenant } from '@scoutra/db';
 import { cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
+import { requireOrgAccess } from '@/server/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,16 +32,24 @@ export const GET = apiRoute({ action: 'compliance:read' }, async ({ ctx }) => {
 
 /**
  * Ajout d'une opposition (tout commercial peut enregistrer une demande de désinscription) :
- * coordonnées correspondantes supprimées, domaine entier possible, jamais recollecté.
+ * coordonnées correspondantes supprimées, jamais recollecté. Un domaine entier exige
+ * `compliance:manage` (admin + 2FA) et exclut les messageries grand public.
  */
 export const POST = apiRoute(
   { action: 'prospect:write', body: suppressionInputSchema },
   async ({ body, ctx }) => {
+    // Domaine entier : action sensible (rôle admin + 2FA), contrôlée comme compliance:manage.
+    if (body.kind === 'domain') await requireOrgAccess('compliance:manage');
     const db = await appDb();
     const r = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
       addSuppression(
         tx,
-        { orgId: ctx.orgId, userId: ctx.user.id, hashKey: cryptoKeys().hashKey },
+        {
+          orgId: ctx.orgId,
+          userId: ctx.user.id,
+          hashKey: cryptoKeys().hashKey,
+          canManageDomains: body.kind === 'domain',
+        },
         body,
       ),
     );

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { eq, schema, withTenant } from '@scoutra/db';
+import { eq, inArray, schema, withTenant } from '@scoutra/db';
 import {
   bulkAction,
   enroll,
@@ -605,7 +605,7 @@ describe.skipIf(!info.available)('CRM : oppositions et effacement en cascade', (
       const r = await T((tx) =>
         addSuppression(
           tx,
-          { orgId: O.orgId, userId: O.userId, hashKey },
+          { orgId: O.orgId, userId: O.userId, hashKey, canManageDomains: true },
           { kind: 'domain', value: 'https://www.acme.example/x', reason: 'opt_out' },
         ),
       );
@@ -616,11 +616,249 @@ describe.skipIf(!info.available)('CRM : oppositions et effacement en cascade', (
         T((tx) =>
           addSuppression(
             tx,
-            { orgId: O.orgId, userId: O.userId, hashKey },
+            { orgId: O.orgId, userId: O.userId, hashKey, canManageDomains: false },
             { kind: 'email', value: 'pas-un-email', reason: 'opt_out' },
           ),
         ),
       ).rejects.toMatchObject({ code: 'invalid_input' });
+    } finally {
+      await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
+    }
+  });
+});
+
+describe.skipIf(!info.available)('revue sécurité CRM : oppositions, séquences, effacement', () => {
+  it('domaine : webmail refusé, droit requis, audit ; séquences arrêtées ; export ; notifications', async () => {
+    const h = handles(info);
+    const {
+      addSuppression,
+      createRequest,
+      processRequest,
+      isDomainSuppressed,
+      enroll,
+      runEnrollmentStep,
+      runAutomations,
+      notSuppressed,
+      exportLogFilters,
+      pipelineTotals,
+    } = await import('../src');
+    const { randomBytes } = await import('node:crypto');
+    const hashKey = randomBytes(32);
+    try {
+      const O = await seedOrgAndOwner(h.auth, 'revue');
+      const T = <R>(fn: Parameters<typeof withTenant<R>>[2]) => withTenant(h.app.db, O, fn);
+      const actor: Actor = { orgId: O.orgId, userId: O.userId, ownerOnly: null, canAssign: true };
+      const o = (canManageDomains: boolean) => ({ ...O, hashKey, canManageDomains });
+      const mk = (n: string, extra: Partial<typeof schema.prospects.$inferInsert> = {}) => ({
+        organizationId: O.orgId,
+        kind: 'company',
+        prospectingModel: 'b2b',
+        displayName: `Revue ${n}`,
+        countryCode: 'FR',
+        dedupeKey: `rev-${n}-${O.orgId}`,
+        ...extra,
+      });
+      const [acme, other, person, bad] = await T((tx) =>
+        tx
+          .insert(schema.prospects)
+          .values([
+            mk('acme', { websiteDomain: 'acme.example' }),
+            mk('autre', { websiteDomain: 'autre.example' }),
+            mk('personne', { kind: 'person', prospectingModel: 'b2c' }),
+            mk('rejete', { status: 'rejected' }),
+          ])
+          .returning(),
+      );
+      // Point 1 : somme de valeurs > 2^31 sans débordement.
+      await T((tx) =>
+        tx
+          .update(schema.prospects)
+          .set({ valueAmount: 2_000_000_000 })
+          .where(inArray(schema.prospects.id, [acme!.id, other!.id, person!.id])),
+      );
+      const totals = await T((tx) => pipelineTotals(tx, undefined));
+      expect(totals.find((t) => t.stage === 'new')).toMatchObject({ n: 4, value: 6_000_000_000 });
+      await T((tx) => tx.update(schema.prospects).set({ valueAmount: null }));
+
+      // Point 2 : domaine réservé au droit compliance:manage ; webmails refusés ; audit.
+      await expect(
+        T((tx) =>
+          addSuppression(tx, o(false), {
+            kind: 'domain',
+            value: 'acme.example',
+            reason: 'opt_out',
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      for (const d of [
+        'gmail.com',
+        'Yahoo.fr',
+        'outlook.com',
+        'hotmail.co.uk',
+        'icloud.com',
+        'proton.me',
+        'gmx.de',
+        'live.com',
+        'aol.com',
+      ])
+        await expect(
+          T((tx) => addSuppression(tx, o(true), { kind: 'domain', value: d, reason: 'opt_out' })),
+        ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      // Point 4 : séquence active arrêtée par l'opposition ; inscription refusée ensuite.
+      const [seq] = await T((tx) =>
+        tx
+          .insert(schema.sequences)
+          .values({
+            organizationId: O.orgId,
+            name: 'S',
+            steps: [
+              { day: 0, channel: 'email', kind: 'task', title: 'E1' },
+              { day: 0, channel: 'email', kind: 'task', title: 'E2' },
+              { day: 0, channel: 'email', kind: 'task', title: 'E3' },
+              { day: 0, channel: 'email', kind: 'task', title: 'E4' },
+            ],
+          })
+          .returning(),
+      );
+      await expect(T((tx) => enroll(tx, actor, seq!.id, bad!.id))).rejects.toMatchObject({
+        code: 'conflict',
+      });
+      expect(await T((tx) => enroll(tx, actor, seq!.id, acme!.id))).toBe(true);
+      expect(await T((tx) => enroll(tx, actor, seq!.id, other!.id))).toBe(true);
+      // Point 4 : plafond maxFollowUps (décision du prospect : 1 relance email).
+      await T((tx) =>
+        tx
+          .update(schema.prospects)
+          .set({
+            channelDecisions: [
+              { channel: 'email', outcome: 'allow', conditions: { maxFollowUps: 1 } },
+            ],
+          })
+          .where(eq(schema.prospects.id, other!.id)),
+      );
+      const enr = await T((tx) => tx.select().from(schema.sequenceEnrollments));
+      const eOther = enr.find((e) => e.prospectId === other!.id)!;
+      const eAcme = enr.find((e) => e.prospectId === acme!.id)!;
+      expect(await T((tx) => runEnrollmentStep(tx, O.orgId, eOther.id))).toBe('done');
+      expect(await T((tx) => runEnrollmentStep(tx, O.orgId, eOther.id))).toBe('skipped');
+      const [capped] = await T((tx) =>
+        tx
+          .select()
+          .from(schema.sequenceEnrollments)
+          .where(eq(schema.sequenceEnrollments.id, eOther.id)),
+      );
+      expect(capped!.status).toBe('stopped');
+      expect(await T((tx) => tx.select().from(schema.tasks))).toHaveLength(1);
+
+      // Domaine en opposition : prospects du domaine, contacts, inscriptions actives.
+      await T((tx) =>
+        tx.insert(schema.contacts).values({
+          organizationId: O.orgId,
+          prospectId: acme!.id,
+          channel: 'email',
+          valueEncrypted: {},
+          valueHash: 'h-acme',
+        }),
+      );
+      const r = await T((tx) =>
+        addSuppression(tx, o(true), {
+          kind: 'domain',
+          value: 'https://WWW.Acme.example/',
+          reason: 'opt_out',
+        }),
+      );
+      expect(r).toMatchObject({ prospectsSuppressed: 1, contactsDeleted: 1, sequencesStopped: 1 });
+      const [stopped] = await T((tx) =>
+        tx
+          .select()
+          .from(schema.sequenceEnrollments)
+          .where(eq(schema.sequenceEnrollments.id, eAcme.id)),
+      );
+      expect(stopped!.status).toBe('stopped');
+      await expect(T((tx) => enroll(tx, actor, seq!.id, acme!.id))).rejects.toMatchObject({
+        code: 'conflict',
+      });
+      await T(async (tx) => {
+        const audit = await tx.select().from(schema.auditLog);
+        const d = audit.find((a) => a.action === 'compliance.contacts_destroyed');
+        expect(d).toBeDefined();
+        expect(d!.actorUserId).toBe(O.userId);
+        expect(d!.metadata).toMatchObject({ kind: 'domain', contactsDeleted: 1 });
+        // Point 3 : domaine normalisé, sous-domaines inclus.
+        expect(await isDomainSuppressed(tx, hashKey, ['WWW.acme.example'])).toBe(true);
+        expect(await isDomainSuppressed(tx, hashKey, ['mail.acme.example'])).toBe(true);
+        expect(await isDomainSuppressed(tx, hashKey, ['autre.example', undefined])).toBe(false);
+        // Point 4 : export sans prospects en opposition.
+        const ids = (await tx.select().from(schema.prospects).where(notSuppressed())).map(
+          (p) => p.id,
+        );
+        expect(ids).not.toContain(acme!.id);
+        expect(ids).toContain(other!.id);
+        expect(exportLogFilters({ q: 'Jean Dupont', minScore: 10 })).toEqual({ minScore: 10 });
+      });
+
+      // Point 4 : automatisation sans effet sur un prospect opposé.
+      await T((tx) =>
+        tx.insert(schema.automations).values({
+          organizationId: O.orgId,
+          name: 'Alerte',
+          trigger: 'replied',
+          action: 'notify',
+          actionArg: 'owner',
+        }),
+      );
+      expect(
+        await T((tx) => runAutomations(tx, O.orgId, { type: 'replied', prospectId: acme!.id })),
+      ).toBe(0);
+
+      // Point 5 : effacement → notifications du prospect supprimées, titre sans nom.
+      await T((tx) =>
+        tx
+          .update(schema.prospects)
+          .set({ ownerUserId: O.userId })
+          .where(eq(schema.prospects.id, person!.id)),
+      );
+      await T((tx) =>
+        tx.insert(schema.contacts).values({
+          organizationId: O.orgId,
+          prospectId: person!.id,
+          channel: 'email',
+          valueEncrypted: {},
+          valueHash: 'h-personne',
+        }),
+      );
+      expect(
+        await T((tx) => runAutomations(tx, O.orgId, { type: 'replied', prospectId: person!.id })),
+      ).toBe(1);
+      const notifs = await T((tx) => tx.select().from(schema.notifications));
+      expect(notifs).toHaveLength(1);
+      expect(notifs[0]!.title).toBe('Alerte');
+      expect(notifs[0]!.title).not.toContain('Revue');
+      await T((tx) =>
+        tx.insert(schema.notifications).values({
+          organizationId: O.orgId,
+          userId: O.userId,
+          title: 'Ancienne : Revue personne',
+          link: `/prospects/${person!.id}`,
+        }),
+      );
+      const { hash } = (await import('../src')).subjectHash('email', 'x@y.example', hashKey);
+      await T((tx) =>
+        tx
+          .update(schema.contacts)
+          .set({ valueHash: hash })
+          .where(eq(schema.contacts.prospectId, person!.id)),
+      );
+      const req = await T((tx) =>
+        createRequest(
+          tx,
+          { orgId: O.orgId, hashKey },
+          { type: 'erasure', kind: 'email', value: 'x@y.example' },
+        ),
+      );
+      await T((tx) => processRequest(tx, O, req.id));
+      expect(await T((tx) => tx.select().from(schema.notifications))).toHaveLength(0);
     } finally {
       await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
     }

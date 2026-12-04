@@ -9,3 +9,4 @@ export { ConcurrencySlots, SlidingWindowLimiter } from './rate-limit';
 export * from './profile';
 export * from './target';
 export * from './named-person';
+export * from './mail-domains';

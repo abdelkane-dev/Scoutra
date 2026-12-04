@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { listStages, memberNames, sumToNumber } from '@scoutra/crm';
-import { and, desc, eq, isNotNull, schema, sql, withTenant } from '@scoutra/db';
+import { listStages, memberNames, pipelineTotals } from '@scoutra/crm';
+import { and, desc, eq, isNotNull, schema, withTenant } from '@scoutra/db';
 import { actorOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -32,15 +32,7 @@ export const GET = apiRoute({ action: 'pipeline:read' }, async ({ req, ctx }) =>
       actor.ownerOnly ? eq(p.ownerUserId, actor.ownerOnly) : undefined,
       q.ownerUserId ? eq(p.ownerUserId, q.ownerUserId) : undefined,
     );
-    const totals = await tx
-      .select({
-        stage: p.stageKey,
-        n: sql<number>`count(*)::int`,
-        value: sql<string>`coalesce(sum(${p.valueAmount}), 0)::text`,
-      })
-      .from(p)
-      .where(scope)
-      .groupBy(p.stageKey);
+    const totals = await pipelineTotals(tx, scope);
     const columns = [];
     for (const s of stages) {
       const rows = await tx
@@ -65,7 +57,7 @@ export const GET = apiRoute({ action: 'pipeline:read' }, async ({ req, ctx }) =>
         label: { fr: s.labelFr, en: s.labelEn },
         kind: s.kind,
         count: t?.n ?? 0,
-        value: sumToNumber(t?.value),
+        value: t?.value ?? 0,
         items: rows.map((r) => ({
           ...r,
           ownerName: r.ownerUserId ? (names.get(r.ownerUserId)?.name ?? null) : null,

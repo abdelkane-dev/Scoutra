@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
 import { allowedChannelsOf, canDisclose } from '@scoutra/agents';
-import { memberNames, prospectWhere, savedFiltersSchema, toCsv } from '@scoutra/crm';
+import {
+  exportLogFilters,
+  memberNames,
+  notSuppressed,
+  prospectWhere,
+  savedFiltersSchema,
+  toCsv,
+} from '@scoutra/crm';
 import { and, desc, eq, inArray, schema, sql, withTenant, writeAudit } from '@scoutra/db';
 import { actorOf, cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
@@ -36,7 +43,8 @@ export const GET = apiRoute({ action: 'prospect:export' }, async ({ ctx }) => {
 
 /**
  * Export CSV des prospects LIVRÉS correspondant aux critères (5 000 lignes au plus). Formules
- * neutralisées ; coordonnées seulement pour les canaux autorisés par le garde-fou ; journalisé.
+ * neutralisées ; coordonnées seulement pour les canaux autorisés par le garde-fou ; prospects en opposition exclus ;
+ * journalisé (sans le texte de recherche libre).
  */
 export const POST = apiRoute(
   {
@@ -63,6 +71,7 @@ export const POST = apiRoute(
         .where(
           and(
             prospectWhere(actor, body.filters),
+            notSuppressed(),
             body.listId
               ? inArray(
                   p.id,
@@ -147,7 +156,7 @@ export const POST = apiRoute(
           format: 'csv',
           rows: data.length,
           filters: {
-            ...body.filters,
+            ...exportLogFilters(body.filters),
             listId: body.listId ?? null,
             includeContacts: body.includeContacts,
           },
