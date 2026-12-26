@@ -70,6 +70,10 @@ export const TENANT_TABLES = [
   'missions',
   'mission_runs',
   'today_actions',
+  'data_tables',
+  'table_columns',
+  'table_rows',
+  'table_cells',
 ] as const;
 export * from './playbooks';
 export * from './wallet';

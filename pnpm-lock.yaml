@@ -429,6 +429,9 @@ importers:
       '@scoutra/agents':
         specifier: workspace:*
         version: link:../agents
+      '@scoutra/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@scoutra/auth':
         specifier: workspace:*
         version: link:../auth

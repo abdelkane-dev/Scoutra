@@ -1,10 +1,11 @@
 /** Tâches de la plateforme : livraisons de webhooks et enrichissements en masse. */
 import { dueMissions, dueWebhookDeliveries } from '@scoutra/db';
-import { deliverWebhook, runBulkBatch, runMission } from '@scoutra/platform';
+import { deliverWebhook, runBulkBatch, runMission, runTableBatch } from '@scoutra/platform';
 import {
   Deferred,
   bulkRunJob,
   missionRunJob,
+  tableRunJob,
   publishTenantJob,
   webhookDeliverJob,
   workTenant,
@@ -30,6 +31,14 @@ export async function registerPlatformWorkers(
   await workTenant(boss, db, missionRunJob, (p) =>
     runMission({ db, boss, mode }, p.organizationId, p.missionId),
   );
+  await workTenant(boss, db, tableRunJob, async (p) => {
+    const r = await runTableBatch(
+      { db, mode, keyring, hashKey, llm: deps.llm },
+      p.organizationId,
+      p.columnId,
+    );
+    return r === 'more' ? new Deferred(1) : r;
+  });
   let running = false;
   const tick = async () => {
     if (running) return;

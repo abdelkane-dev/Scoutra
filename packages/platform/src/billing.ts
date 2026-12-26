@@ -22,6 +22,8 @@ export type Mode = 'saas' | 'license';
 export const COSTS_MC = {
   indexRecord: 100,
   enrichedCompany: 1 * MILLICREDITS_PER_CREDIT,
+  /** Colonne IA : par cellule réussie. */
+  aiCell: 200,
 } as const;
 
 /** Refus immédiat (402) avant un travail coûteux si le solde ne couvre pas `amountMc`. */

@@ -884,3 +884,22 @@ ne voit que ses missions et prospects.
   que la file contient 3 fois `perRun` prospects non traités. Détection quotidienne (06:00 UTC) :
   ne pas écrire « temps réel ».
 - API publique : `GET/POST /missions`, `GET /missions/:id`, `GET /today`.
+
+## Tables d'enrichissement (lot 8)
+
+- `GET /api/tables` (`prospect:read`) → `{items:[{id,name,rowCount,columns,updatedAt}]}`.
+- `POST /api/tables {name, source:{type:"prospects"|"list"|"mission", id?}}` (`prospect:write`) →
+  `201` ; 2 000 lignes et 50 tables au plus.
+- `GET /api/tables/:id?limit=200&offset=0` → `{id,name,rowCount,columns:[{id,name,kind,config}],
+  rows:[{id,cells:{<columnId>:{value,state,source,cost}}}]}`. États : `empty, queued, running,
+  done, not_found, error, unverified`.
+- `POST /api/tables/:id/columns {name, kind:"field"|"cascade"|"ai"|"formula", config}` :
+  `field` (champ déduit du nom ou `config.field` : name, country, city, website, email, phone,
+  score, category) et `formula` (`"{Nom} à {ville}"`) sont gratuits et calculés à la lecture ;
+  `cascade` (`providers` : `scoutra_index` 0,1 crédit, `website` 1 crédit, arrêt au premier
+  résultat ; la valeur cherchée suit le nom de la colonne : email, téléphone ou site) ; `ai`
+  (`prompt`, 0,2 crédit par réponse).
+- `POST /api/tables/:id/estimate {columnId}` → `{cells,low:0,high}` (plafond annoncé) ;
+  `POST /api/tables/:id/run {columnId, limit?, batchSize?}` → `202 {queued}`. Pas de résultat = pas
+  de débit ; solde épuisé : cellules restantes en `error` (`source: "insufficient_credits"`).
+  Coordonnées trouvées : `unverified` tant qu'elles ne sont pas vérifiées.

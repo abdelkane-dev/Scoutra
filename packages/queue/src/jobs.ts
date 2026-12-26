@@ -104,7 +104,15 @@ export const missionRunJob = defineJob({
   queue: { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 120 },
 });
 
+/** Un lot de cellules d'une colonne de table (se replanifie tant qu'il en reste). */
+export const tableRunJob = defineJob({
+  name: 'table.run',
+  schema: tracked.extend({ columnId: z.uuid() }).strict(),
+  queue: { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 600 },
+});
+
 export const ALL_JOBS = [
+  tableRunJob,
   missionRunJob,
   webhookDeliverJob,
   bulkRunJob,

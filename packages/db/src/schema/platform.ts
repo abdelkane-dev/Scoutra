@@ -299,3 +299,99 @@ export const todayActions = pgTable(
     ),
   ],
 );
+
+/** Tables d'enrichissement : une ligne par prospect, une colonne par enrichissement. */
+export const dataTables = pgTable(
+  'data_tables',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    source: jsonb('source').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('data_tables_org_id_unique').on(t.organizationId, t.id),
+    index('data_tables_org_idx').on(t.organizationId, t.createdAt),
+  ],
+);
+
+export const tableColumns = pgTable(
+  'table_columns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    tableId: uuid('table_id').notNull(),
+    name: varchar('name', { length: 80 }).notNull(),
+    kind: varchar('kind', { length: 10 }).notNull(),
+    config: jsonb('config').notNull().default({}),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    unique('table_columns_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'table_columns_table_fk',
+      columns: [t.organizationId, t.tableId],
+      foreignColumns: [dataTables.organizationId, dataTables.id],
+    }).onDelete('cascade'),
+    check('table_columns_kind_valid', sql`${t.kind} in ('field', 'cascade', 'ai', 'formula')`),
+  ],
+);
+
+export const tableRows = pgTable(
+  'table_rows',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    tableId: uuid('table_id').notNull(),
+    prospectId: uuid('prospect_id').notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    unique('table_rows_org_id_unique').on(t.organizationId, t.id),
+    index('table_rows_table_idx').on(t.organizationId, t.tableId, t.position),
+    foreignKey({
+      name: 'table_rows_table_fk',
+      columns: [t.organizationId, t.tableId],
+      foreignColumns: [dataTables.organizationId, dataTables.id],
+    }).onDelete('cascade'),
+    // Effacement d'un prospect : ses lignes et leurs valeurs partent avec.
+    foreignKey({
+      name: 'table_rows_prospect_fk',
+      columns: [t.organizationId, t.prospectId],
+      foreignColumns: [prospects.organizationId, prospects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const tableCells = pgTable(
+  'table_cells',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    rowId: uuid('row_id').notNull(),
+    columnId: uuid('column_id').notNull(),
+    state: varchar('state', { length: 12 }).notNull().default('queued'),
+    /** Valeur chiffrée par enveloppe (coordonnées possibles). */
+    value: jsonb('value'),
+    source: varchar('source', { length: 60 }),
+    costMc: bigint('cost_mc', { mode: 'number' }).notNull().default(0),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('table_cells_unique').on(t.organizationId, t.rowId, t.columnId),
+    index('table_cells_column_idx').on(t.organizationId, t.columnId, t.state),
+    foreignKey({
+      name: 'table_cells_row_fk',
+      columns: [t.organizationId, t.rowId],
+      foreignColumns: [tableRows.organizationId, tableRows.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'table_cells_column_fk',
+      columns: [t.organizationId, t.columnId],
+      foreignColumns: [tableColumns.organizationId, tableColumns.id],
+    }).onDelete('cascade'),
+  ],
+);
