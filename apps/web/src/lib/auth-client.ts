@@ -53,8 +53,4 @@ export function authErrorCode(err: AuthErrorLike): string {
 }
 
 /** N'accepte qu'un chemin interne comme destination après connexion (pas de redirection ouverte). */
-export function safeNext(next: string | null | undefined, fallback = '/home'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
-    return fallback;
-  return next;
-}
+export { safeNext } from './safe-next';
