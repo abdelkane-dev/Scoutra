@@ -204,6 +204,13 @@
       "when": 1798320284168,
       "tag": "0028_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798322311587,
+      "tag": "0029_credits_spend_scope",
+      "breakpoints": true
     }
   ]
 }

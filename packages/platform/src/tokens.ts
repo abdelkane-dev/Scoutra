@@ -28,6 +28,7 @@ export const API_SCOPES = [
   'suppressions:write',
   'webhooks:manage',
   'usage:read',
+  'credits:spend',
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 

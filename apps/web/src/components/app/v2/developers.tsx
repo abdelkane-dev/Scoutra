@@ -68,6 +68,7 @@ const SCOPES = [
   'suppressions:write',
   'webhooks:manage',
   'usage:read',
+  'credits:spend',
 ] as const;
 const EVENTS = [
   'prospect.delivered',

@@ -778,7 +778,13 @@ Spécification OpenAPI 3.1 sans authentification : `GET /api/public/v1/openapi.j
 - **Authentification** : `Authorization: Bearer sk_live_…`. La clé agit au nom de son créateur
   (rôle relu à chaque appel) ; créateur retiré, clé révoquée ou expirée : `401`.
 - **Portées** : `index:read`, `prospects:read`, `prospects:write`, `missions:read`,
-  `missions:write`, `lists:write`, `suppressions:write`, `webhooks:manage`, `usage:read`.
+  `missions:write`, `lists:write`, `suppressions:write`, `webhooks:manage`, `usage:read`, `credits:spend`.
+- **Dépense** : toute opération payante exige `credits:spend` EN PLUS de sa portée
+  (`POST /index/search`, `/companies/enrich`, `/bulk/enrich`, `/campaigns/:id/launch`,
+  `/missions` ; outils MCP correspondants). Sans elle : `403 forbidden` avec
+  `error.requiredScope: "credits:spend"`, aucun débit. `POST /campaigns` (estimation seule),
+  comptage et aperçu restent gratuits. Les clés créées avant la migration 0029 avec `index:read`
+  ou `missions:write` l'ont reçue.
 - **Débit** : limite par clé (60/min par défaut, 600 au plus) ; `x-ratelimit-limit`, `429` +
   `retry-after`.
 - **Idempotence** : `Idempotency-Key` sur les `POST` (réponse rejouée 24 h,
@@ -793,10 +799,11 @@ Spécification OpenAPI 3.1 sans authentification : `GET /api/public/v1/openapi.j
 | Méthode et chemin | Portée |
 | --- | --- |
 | `GET /usage` | usage:read |
-| `GET /index/count`, `GET /index/preview`, `POST /index/search {filters,limit,cursor}` | index:read |
-| `POST /companies/enrich {domain \| name+country, deep}` | index:read |
-| `POST /bulk/enrich {items[≤2000], deep}` → 202, `GET /bulk/:id`, `GET /bulk/:id/results` | index:read |
-| `POST /campaigns`, `POST /campaigns/:id/launch`, `…/cancel` | missions:write |
+| `GET /index/count`, `GET /index/preview`, `POST /index/search {filters,limit,cursor}` | index:read (recherche : + credits:spend) |
+| `POST /companies/enrich {domain \| name+country, deep}` | index:read + credits:spend |
+| `POST /bulk/enrich {items[≤2000], deep}` → 202, `GET /bulk/:id`, `GET /bulk/:id/results` | index:read (envoi : + credits:spend) |
+| `POST /campaigns`, `POST /campaigns/:id/launch`, `…/cancel` | missions:write (lancement : + credits:spend) |
+| `POST /missions` | missions:write + credits:spend |
 | `GET /campaigns`, `GET /campaigns/:id` | missions:read |
 | `GET /prospects`, `GET /prospects/:id`, `GET /signals`, `GET /lists` | prospects:read |
 | `PATCH /prospects/:id` | prospects:write |
@@ -854,7 +861,8 @@ export function verify(secret, headers, rawBody) {
   SDK officiel `@modelcontextprotocol/server` (Apache-2.0). Outils selon les portées :
   `search_index`, `get_company`, `enrich`, `create_campaign`, `launch_campaign`, `get_prospects`,
   `get_signals`, `check_contact_rules`, `draft_message`, `add_suppression`, `create_mission`,
-  `list_today`. Aucun outil d'envoi.
+  `list_today`. Aucun outil d'envoi. Sans `credits:spend`, les outils payants ne sont pas annoncés
+  et `search_index` reste limité à l'aperçu gratuit.
 - API publique : `GET/POST /webhooks`, `DELETE /webhooks/:id` (portée `webhooks:manage`).
 - n8n : `packages/n8n-nodes-scoutra`, modèles dans `docs/integrations/n8n/`.
 

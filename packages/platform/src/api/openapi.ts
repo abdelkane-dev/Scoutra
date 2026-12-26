@@ -37,6 +37,7 @@ export function openApiDocument(baseUrl: string) {
       summary: r.summary,
       tags: [r.path.split('/')[1]],
       'x-scope': r.scope,
+      ...(r.spends ? { 'x-spends-credits': true, 'x-extra-scope': 'credits:spend' } : {}),
       parameters,
       ...(r.body
         ? {

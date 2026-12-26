@@ -74,9 +74,19 @@ export async function authenticate(
   };
 }
 
-export function authorize(caller: Caller, r: Pick<Route, 'scope' | 'action'>): void {
+/** Portée manquante d'un refus, pour dire au client laquelle demander. */
+export const requiredScope = (err: unknown): string | undefined =>
+  isAppError(err) && err.code === 'forbidden'
+    ? (err.details as { requiredScope?: string } | undefined)?.requiredScope
+    : undefined;
+
+export function authorize(caller: Caller, r: Pick<Route, 'scope' | 'action' | 'spends'>): void {
   if (r.scope && !caller.scopes.includes(r.scope))
-    throw new AppError('forbidden', `portée ${r.scope} requise`);
+    throw new AppError('forbidden', `portée ${r.scope} requise`, { requiredScope: r.scope });
+  if (r.spends && !caller.scopes.includes('credits:spend'))
+    throw new AppError('forbidden', 'portée credits:spend requise (opération payante)', {
+      requiredScope: 'credits:spend',
+    });
   const d = decideAccess({
     role: caller.role,
     action: r.action,
@@ -323,11 +333,15 @@ export async function handlePublicRequest(
     const app = isAppError(err) ? err : null;
     if (!app) console.error('[api publique] erreur :', err instanceof Error ? err.message : '');
     const code = app?.code ?? 'internal';
+    const scope = requiredScope(app);
     return respond(
       {
         error: {
           code,
-          message: t(locale, `errors.${code}` as MessageKey),
+          message: scope
+            ? `${t(locale, `errors.${code}` as MessageKey)} (${scope})`
+            : t(locale, `errors.${code}` as MessageKey),
+          ...(scope ? { requiredScope: scope } : {}),
           requestId,
           ...(app?.code === 'invalid_input' && app.details ? { issues: app.details } : {}),
         },

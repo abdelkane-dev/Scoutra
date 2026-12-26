@@ -523,6 +523,7 @@ export const v2En: Widen<typeof v2Fr> = {
         suppressions_write: 'Add suppressions',
         webhooks_manage: 'Manage webhooks',
         usage_read: 'Read usage',
+        credits_spend: 'Spend credits (paid searches, enrichment, launches)',
       },
     },
     usage: {
@@ -648,7 +649,7 @@ export const v2En: Widen<typeof v2Fr> = {
       selfHosted:
         'On self-hosted n8n the node installs today. Verification by n8n for n8n Cloud is in progress.',
       credentials:
-        'Then create “Scoutra API” credentials: an API key (scopes usage:read, index:read, then as each flow needs) and your Scoutra address.',
+        'Then create “Scoutra API” credentials: an API key (scopes usage:read, index:read, credits:spend for paid searches, then as each flow needs) and your Scoutra address.',
       templates: 'Templates to import',
       download: 'Download JSON',
       downloaded: 'Template downloaded',

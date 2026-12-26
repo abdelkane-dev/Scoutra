@@ -538,6 +538,7 @@ export const v2Fr = {
         suppressions_write: 'Ajouter des oppositions',
         webhooks_manage: 'Gérer les webhooks',
         usage_read: 'Lire l’usage',
+        credits_spend: 'Dépenser des crédits (recherches payantes, enrichissement, lancements)',
       },
     },
     usage: {
@@ -665,7 +666,7 @@ export const v2Fr = {
       selfHosted:
         'Sur n8n auto-hébergé, le nœud s’installe dès maintenant. La vérification par n8n pour n8n Cloud est en cours.',
       credentials:
-        'Créez ensuite des identifiants « Scoutra API » : une clé d’API (portées usage:read, index:read, puis selon les flux) et l’adresse de votre Scoutra.',
+        'Créez ensuite des identifiants « Scoutra API » : une clé d’API (portées usage:read, index:read, credits:spend pour les recherches payantes, puis selon les flux) et l’adresse de votre Scoutra.',
       templates: 'Modèles à importer',
       download: 'Télécharger le JSON',
       downloaded: 'Modèle téléchargé',

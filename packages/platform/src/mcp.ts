@@ -11,7 +11,14 @@ import { outputProspects, prospectWhere, suppressionInputSchema } from '@scoutra
 import { and, eq, schema, withTenant } from '@scoutra/db';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { authenticate, authorize, readBody, recordCall, takeRate } from './api/handler';
+import {
+  authenticate,
+  authorize,
+  readBody,
+  recordCall,
+  requiredScope,
+  takeRate,
+} from './api/handler';
 import { ROUTES, actorFor } from './api/routes';
 import type { Caller, PlatformDeps, Result, Route } from './api/types';
 import { campaignInputSchema } from './campaigns';
@@ -32,6 +39,7 @@ export interface McpTool {
   readOnly: boolean;
   scope: Route['scope'];
   action: Route['action'];
+  spends?: boolean;
   run: (deps: PlatformDeps, caller: Caller, args: never) => Promise<Result>;
 }
 
@@ -54,6 +62,8 @@ function viaRoute(
 ) {
   return (deps: PlatformDeps, caller: Caller, args: Record<string, unknown>) => {
     const r = routeFor(method, path);
+    // Portées de la route réellement appelée (un aperçu gratuit et une recherche payante diffèrent).
+    authorize(caller, r);
     const m = map(args);
     const parse = (s: z.ZodType | undefined, v: unknown) => (s ? s.parse(v ?? {}) : undefined);
     return r.handler({
@@ -70,7 +80,7 @@ function viaRoute(
 
 const spec = (method: Route['method'], path: string) => {
   const r = routeFor(method, path);
-  return { scope: r.scope, action: r.action };
+  return { scope: r.scope, action: r.action, spends: r.spends };
 };
 
 export const MCP_TOOLS: McpTool[] = [
@@ -78,7 +88,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: 'search_index',
     title: 'Search companies',
     description:
-      'Search the worldwide company index by country, activity, city. detail="preview" is free (masked contacts); "full" costs 0.1 credit per company.',
+      'Search the worldwide company index by country, activity, city. detail="preview" is free (masked contacts); "full" costs 0.1 credit per company and needs the credits:spend scope.',
     input: z.object({
       country: isoCountrySchema.describe('ISO 3166-1 alpha-2 code, e.g. SN'),
       q: z.string().min(2).max(100).optional().describe('Activity or name, e.g. "bakery"'),
@@ -89,7 +99,8 @@ export const MCP_TOOLS: McpTool[] = [
       cursor: z.string().max(300).optional(),
     }),
     readOnly: false,
-    ...spec('POST', '/index/search'),
+    // L'aperçu est gratuit ; detail="full" exige en plus credits:spend (vérifié à l'appel).
+    ...spec('GET', '/index/preview'),
     run: (deps, caller, { detail, limit, cursor, ...filters }) =>
       detail === 'full'
         ? viaRoute('POST', '/index/search', () => ({ body: { filters, limit, cursor } }))(
@@ -367,11 +378,20 @@ function serverFor(deps: PlatformDeps, caller: Caller): McpServer {
             () => undefined,
           );
           const code = isAppError(err) ? err.code : 'internal';
+          // Portée manquante : le client doit savoir laquelle demander.
+          const scope = requiredScope(err);
           if (!isAppError(err))
             console.error('[mcp] erreur :', err instanceof Error ? err.message : '');
           return {
             isError: true,
-            content: [{ type: 'text' as const, text: JSON.stringify({ error: { code } }) }],
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify({
+                  error: { code, ...(scope ? { requiredScope: scope } : {}) },
+                }),
+              },
+            ],
           };
         }
       },

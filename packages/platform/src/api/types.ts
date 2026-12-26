@@ -57,6 +57,8 @@ export interface Route {
   /** `null` : accessible à toute clé valide. */
   scope: ApiScope | null;
   action: Action;
+  /** Dépense des crédits : la portée `credits:spend` est exigée en plus (revue B5). */
+  spends?: boolean;
   summary: string;
   query?: z.ZodType;
   body?: z.ZodType;

@@ -72,6 +72,7 @@ describe.skipIf(!info.available)('API publique, clés, bulk et webhooks', () => 
     'suppressions:write',
     'webhooks:manage',
     'usage:read',
+    'credits:spend',
   ];
 
   beforeAll(async () => {

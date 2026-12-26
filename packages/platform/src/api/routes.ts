@@ -217,6 +217,7 @@ export const ROUTES: Route[] = [
     path: '/index/search',
     scope: 'index:read',
     action: 'prospect:read',
+    spends: true,
     summary: 'Fiches complètes de l’index (0,1 crédit par fiche rendue)',
     body: indexSearchSchema,
     handler: async ({ deps, caller, body, requestId }) => {
@@ -264,6 +265,7 @@ export const ROUTES: Route[] = [
     path: '/companies/enrich',
     scope: 'index:read',
     action: 'prospect:read',
+    spends: true,
     summary: 'Enrichit une entreprise (0,1 crédit ; 1 si coordonnées trouvées sur son site)',
     body: enrichInputSchema,
     handler: async ({ deps, caller, body, requestId }) => {
@@ -309,6 +311,7 @@ export const ROUTES: Route[] = [
     path: '/bulk/enrich',
     scope: 'index:read',
     action: 'prospect:write',
+    spends: true,
     summary: `Enrichissement en masse asynchrone (${MAX_BULK_ITEMS} lignes au plus)`,
     body: bulkInputSchema,
     handler: async ({ deps, caller, body }) => {
@@ -425,6 +428,7 @@ export const ROUTES: Route[] = [
     path: '/campaigns/:id/launch',
     scope: 'missions:write',
     action: 'campaign:write',
+    spends: true,
     summary: 'Lance une recherche en attente de confirmation (réserve les crédits)',
     body: z.object({ budgetCredits: z.int().min(1).max(1_000_000).optional() }).strict(),
     handler: async ({ deps, caller, params, body }) => {
@@ -477,6 +481,7 @@ export const ROUTES: Route[] = [
     path: '/missions',
     scope: 'missions:write',
     action: 'campaign:write',
+    spends: true,
     summary: 'Crée une mission (premier passage immédiat, plafond de crédits obligatoire)',
     body: missionInputSchema,
     handler: async ({ deps, caller, body }) =>
