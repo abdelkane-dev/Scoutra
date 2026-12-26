@@ -946,3 +946,12 @@ Variables : `GOOGLE_OAUTH_CLIENT_ID|SECRET`, `MICROSOFT_OAUTH_CLIENT_ID|SECRET|T
   adresses jetables refusées (`disposable_email`), mots de passe compromis refusés
   (`PASSWORD_COMPROMISED`), 5 inscriptions par heure et par IP.
 - Aucun prestataire de paiement n'est branché : ces offres ne sont pas encore achetables.
+
+## Coach et modèles (lot 2, serveur)
+
+- `POST /api/coach/suggest {profile?, trade?, offer, audience?, website?, city?, countries[]}`
+  (`campaign:read`, gratuit, déterministe) → `{suggestions:[{id,title,reason,playbook,channel,
+  firstMessage,countries,target}]}` (3). `target` est une requête d'index, à renvoyer telle quelle à
+  `POST /api/index/preview` (`{target, countries?, city?, limit?}`) et à `POST /api/missions`.
+- `GET /api/templates` → `{items:[{id,trade,title,offer,description,countries,channel,objective}]}`
+  (30 modèles « métier × cible »).

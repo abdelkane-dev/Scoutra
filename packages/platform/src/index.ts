@@ -16,3 +16,5 @@ export * from './today';
 export * from './tables';
 export * from './mail-provider';
 export * from './mail';
+export * from './templates';
+export * from './coach';
