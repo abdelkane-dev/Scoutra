@@ -37,3 +37,7 @@
 - 26/12/2026 — Conservation : livrés supprimés après la durée la plus courte (pays du prospect et de l'organisation) depuis la livraison ou la dernière réponse ; écartés après 90 jours.
 - 26/12/2026 — Emails de notification désactivés par défaut, compteurs seulement, adresses vérifiées uniquement.
 - 26/12/2026 — XLSX écrit avec node:zlib (aucune dépendance ajoutée, donc aucun risque d'approvisionnement).
+- 26/12/2026 — Design v2 « Instrument de terrain » (docs/design/v2/charte.md) remplace docs/design/guidelines.md : rail de 6 espaces + panneau, barre de commande ⌘K, thèmes clair/sombre (cookie scoutra_theme, rendu serveur), accueils par rôle, journal d'agents ; orange #FF5B1F conservé, Mona Sans élargie pour les titres.
+- 26/12/2026 — Console opérateur (/operator, /api/operator/*) : rôle plateforme + session validée par TOTP (mfaVerifiedAt) ; octroi plafonné à 200 000 crédits/24 h par opérateur, jamais pour sa propre organisation.
+- 26/12/2026 — Sécurité : compte 2FA → session uniquement par mot de passe + code (Google refusé), liaison implicite désactivée, « appareil de confiance » désactivé, sessions révoquées à l'activation de la 2FA.
+- 26/12/2026 — Purge par rétention toutes les 6 h ; notifications email optionnelles (désactivées par défaut) ; export XLSX sans dépendance.

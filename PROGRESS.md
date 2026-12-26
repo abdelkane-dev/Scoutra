@@ -57,3 +57,10 @@
 - [ ] 2FA non appliquée aux connexions Google (la console la contourne en refusant ces comptes ;
   les actions sensibles des organisations restent à traiter)
 
+
+## Étape 4 — Design v2 et console opérateur (26/12/2026)
+- [x] Recherche tendances + charte v2 (docs/design/v2/)
+- [x] Design system, coquille, landing, auth, accueils par rôle, console opérateur, toutes les pages sur la nouvelle coquille
+- [x] Console opérateur (serveur), constats bas, purge, notifications email, export XLSX
+- [x] Revue sécurité opérateur : C1/H1 (2FA via Google) et autres corrigés, 336 tests
+- [ ] Passe 2 design : disposition interne écran par écran, états vides illustrés, données de démo locales pour les captures (en cours)

@@ -1,3 +1,5 @@
+> Remplacé par docs/design/v2/charte.md (26/12/2026).
+
 # Scoutra — charte d'usage (v2, 22/11/2026)
 
 Règles concrètes et vérifiables. Elles s'appliquent aux maquettes (`docs/maquettes/`) et serviront de base aux jetons Tailwind/shadcn de l'app. Références : `docs/design/references.md` (Attio pour l'app, Stripe pour la landing, Linear pour la rigueur).
