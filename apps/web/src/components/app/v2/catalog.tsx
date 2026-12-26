@@ -131,7 +131,9 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
     setBusy(true);
     const r = await apiSend<{ url: string }>(V2.mailboxConnect(provider), 'POST', {});
     setBusy(false);
-    const url = r.data ? safeHref(r.data.url) : null;
+    const href = r.data ? safeHref(r.data.url) : null;
+    // Écran de consentement du fournisseur : HTTPS uniquement.
+    const url = href?.startsWith('https://') ? href : null;
     if (!url) return toast(r.error?.message || t('v2.na.error', { code: r.error?.code ?? 'url' }));
     // Redirection vers l'écran de consentement du fournisseur (adresse https validée).
     window.location.assign(url);
