@@ -65,3 +65,14 @@
 - [x] Revue sécurité opérateur : C1/H1 (2FA via Google) et autres corrigés, 336 tests
 - [x] Passes 2 et 3 design : composition propre à chaque écran, 30 états vides illustrés, seed-dev local, étiquette d'essai exacte, étape réelle sur la fiche
 - [ ] Conformité : règles par pays par région et filtre du journal d'audit ; santé par source dans Intégrations ; 2FA des autres membres dans Équipe (API à exposer)
+
+## Concept v2 — serveur (26/12/2026)
+
+Livrés : lots 0, 1, 2 (serveur), 3, 4, 5, 6, 7, 8, 9 et correctifs de l'audit
+(`docs/securite/audit-complet.md` : H1, M1 à M7, B4, B5, B7 à B11, B13 à B15). Contrat :
+`docs/api.md`. Migrations 0017 à 0027. Vérifié dans l'application locale sur des données Overture
+réelles (SN, CI) : mission, file du jour, API publique, MCP, export.
+
+Reste : importer ML et FR ; tester OAuth Gmail/Outlook et le nœud n8n avec de vrais comptes ;
+prestataire de paiement ; audit de sécurité des nouveaux lots ; B1 (`safeNext`, côté interface),
+B2, B3, B6, B12, B16, B17.

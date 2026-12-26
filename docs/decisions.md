@@ -47,3 +47,7 @@
   3. Structure juridique en cours de création par le porteur (documents à venir) ; dossiers de vérification d'apps (Google, Microsoft, Meta) préparés, déposés dès réception.
   4. Index Overture = cœur de la donnée ; Google Places limité à ce que sa politique autorise (place_id, rafraîchi à la demande).
   5. Offres API : 249 $/mois (15 000 crédits) et 749 $/mois (50 000 crédits) ; offre gratuite limitée (50 crédits/mois, 1 utilisateur, fonctions de base) en P1.
+- 26/12/2026 — Droits de redistribution par source : OSM (ODbL) et moteurs de recherche hors API, webhooks et MCP ; Brave et Google Places exclus des recherches enregistrées.
+- 26/12/2026 — Export Google Sheets avec la portée `drive.file` (plus étroite que `spreadsheets`) ; aucune lecture de boîte mail.
+- 26/12/2026 — MCP : SDK officiel `@modelcontextprotocol/server` (Apache-2.0, deux dépendances) plutôt que l'ancien paquet `sdk` (MIT, dépendances lourdes). Nœud n8n hors espace de travail pour ne pas installer `n8n-workflow`.
+- 26/12/2026 — Offre gratuite : après l'essai, sans API ni MCP ; un pack payé donne les limites « research ».

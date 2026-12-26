@@ -86,6 +86,14 @@ export const POST = apiRoute(
       const mode = c
         ? await campaignCostMode(tx, getEnv().SCOUTRA_MODE, c, new Date())
         : await currentCostMode(tx, getEnv().SCOUTRA_MODE, new Date());
+      // Recherche d'une mission : son objectif n'est pas l'offre de l'expéditeur.
+      const [run] = m.campaignId
+        ? await tx
+            .select({ id: schema.missionRuns.id })
+            .from(schema.missionRuns)
+            .where(eq(schema.missionRuns.campaignId, m.campaignId))
+            .limit(1)
+        : [];
       const decision = m.complianceDecision as ComplianceDecision;
       if (decision.outcome === 'deny') throw new AppError('forbidden', 'canal refusé');
       // Réservation AVANT l'appel à l'IA : des demandes simultanées ne dépassent pas le plafond.
@@ -104,7 +112,7 @@ export const POST = apiRoute(
           createdBy: ctx.user.id,
         })
         .returning({ id: schema.messages.id });
-      return { m, p: p!, org: org!, c, mode, reservedId: reserved!.id };
+      return { m, p: p!, org: org!, c, fromMission: !!run, mode, reservedId: reserved!.id };
     });
     const decision = prep.m.complianceDecision as ComplianceDecision;
     const attrs = (prep.p.attributes ?? {}) as Record<string, unknown>;
@@ -116,7 +124,7 @@ export const POST = apiRoute(
       decision,
       sender: {
         name: prep.org.name,
-        offer: (prep.c?.promptText ?? '').slice(0, 600),
+        offer: prep.fromMission ? '' : (prep.c?.promptText ?? '').slice(0, 600),
         tone: body.tone,
         linkDomains: prep.org.websiteDomain ? [prep.org.websiteDomain] : [],
       },

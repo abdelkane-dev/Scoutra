@@ -78,6 +78,14 @@ export async function handleProcess(
       pr,
       spec: await latestSpec(tx, c.id),
       org: await loadOrg(tx),
+      // Mission : son objectif décrit la CIBLE, pas l'offre de l'expéditeur.
+      fromMission: !!(
+        await tx
+          .select({ id: schema.missionRuns.id })
+          .from(schema.missionRuns)
+          .where(eq(schema.missionRuns.campaignId, c.id))
+          .limit(1)
+      ).length,
       plan: await planFor(tx, deps.now()),
     };
   });
@@ -360,7 +368,7 @@ export async function handleProcess(
       decision: best.decision,
       sender: {
         name: org.name,
-        offer: c.promptText.slice(0, 600),
+        offer: loaded.fromMission ? '' : c.promptText.slice(0, 600),
         linkDomains: org.websiteDomain ? [org.websiteDomain] : [],
       },
       prospect: {
