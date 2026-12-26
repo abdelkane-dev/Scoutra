@@ -41,3 +41,9 @@
 - 26/12/2026 — Console opérateur (/operator, /api/operator/*) : rôle plateforme + session validée par TOTP (mfaVerifiedAt) ; octroi plafonné à 200 000 crédits/24 h par opérateur, jamais pour sa propre organisation.
 - 26/12/2026 — Sécurité : compte 2FA → session uniquement par mot de passe + code (Google refusé), liaison implicite désactivée, « appareil de confiance » désactivé, sessions révoquées à l'activation de la 2FA.
 - 26/12/2026 — Purge par rétention toutes les 6 h ; notifications email optionnelles (désactivées par défaut) ; export XLSX sans dépendance.
+- 26/12/2026 — Concept v2 adopté (docs/concept/v2.md). Décisions laissées à l'équipe par le porteur :
+  1. Envoi d'email VALIDÉ un par un par l'utilisateur, depuis SA boîte Gmail/Outlook (OAuth), jamais en masse automatique ; règles pays appliquées (particulier sans consentement = refusé) ; plafonds quotidiens et désinscription.
+  2. Inscription publique ouverte, avec anti-abus (email vérifié, limites, essai limité à la 1re organisation, refus des domaines jetables).
+  3. Structure juridique en cours de création par le porteur (documents à venir) ; dossiers de vérification d'apps (Google, Microsoft, Meta) préparés, déposés dès réception.
+  4. Index Overture = cœur de la donnée ; Google Places limité à ce que sa politique autorise (place_id, rafraîchi à la demande).
+  5. Offres API : 249 $/mois (15 000 crédits) et 749 $/mois (50 000 crédits) ; offre gratuite limitée (50 crédits/mois, 1 utilisateur, fonctions de base) en P1.
