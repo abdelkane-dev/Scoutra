@@ -49,7 +49,7 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
   if (!s) redirect('/login');
   if (!s.session.activeOrganizationId) redirect('/onboarding');
   const env = getEnv();
-  const user = toUser(s.user);
+  const user = toUser(s.user, s.session);
   let ctx: Awaited<ReturnType<typeof requireOrgAccess>>;
   try {
     ctx = await requireOrgAccess('org:read');

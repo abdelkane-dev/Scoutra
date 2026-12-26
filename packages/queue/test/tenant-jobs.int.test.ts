@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { schema, withTenant } from '@scoutra/db';
+import { eq, schema, withTenant } from '@scoutra/db';
 import {
   campaignFinalizeJob,
   sequenceStepJob,
@@ -110,6 +110,25 @@ describe.skipIf(!info.available)('tâches métier suivies sous RLS (tenant_jobs)
     });
     expect(runs).toBe(2);
     expect(await rows()).toHaveLength(1);
+  });
+
+  it('organisation suspendue : le gestionnaire ne s’exécute pas, la tâche attend', async () => {
+    const C = await seedOrgAndOwner(h.auth, 'tj-susp');
+    await h.migrator.db
+      .update(schema.organizations)
+      .set({ suspendedAt: new Date() })
+      .where(eq(schema.organizations.id, C.orgId));
+    const before = seen.length;
+    const id = await publishTenantJob(boss, h.app.db, campaignFinalizeJob, {
+      organizationId: C.orgId,
+      campaignId: campaignA,
+    });
+    const j = await waitFor(async () => {
+      const x = await getTenantJob(h.app.db, C.orgId, id);
+      return x && x.status === 'queued' && x.attempts === 1 ? x : null;
+    });
+    expect(j.status).toBe('queued');
+    expect(seen.length).toBe(before);
   });
 
   it('annulation par référence : la tâche planifiée est ignorée', async () => {

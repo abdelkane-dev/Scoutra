@@ -665,3 +665,20 @@ organisation suspendue ni un rôle « facturation ».
 
 Worker : `BETTER_AUTH_URL` (liens), `RESEND_API_KEY`, `SCOUTRA_EMAIL_FROM` ; hors production sans
 clé, les emails s'affichent dans la console.
+
+## Double authentification (revue opérateur, 26/12/2026)
+
+- Un compte avec 2FA n'ouvre une session que par **mot de passe puis code** (TOTP ou secours).
+  Connexion Google, connexion automatique après vérification d'email et tout autre mode sont refusés
+  (`two_factor_required`). Google n'est jamais lié implicitement à un compte existant.
+- Pas d'« appareil de confiance » : le code est demandé à chaque connexion (retirer la case de
+  l'écran de code, elle est sans effet).
+- Actions sensibles (API, actions d'organisation Better Auth, console opérateur) : la session doit
+  avoir vérifié le code (`user.mfaVerified` dans `GET /api/me`) ; sinon `403 two_factor_required`
+  → proposer de se reconnecter.
+- Activer la 2FA, ou être promu opérateur, révoque les sessions déjà ouvertes.
+- Console : octroi refusé pour une organisation dont l'opérateur est membre (`409`), plafond de
+  200 000 crédits par opérateur et par 24 h (`429 quota_exceeded`).
+- Organisation suspendue : les tâches du worker attendent la réactivation ; les invitations ne
+  peuvent être ni acceptées ni annulées.
+- Conservation : une campagne en pause protège ses prospects 30 jours seulement.

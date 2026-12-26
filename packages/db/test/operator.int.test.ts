@@ -37,17 +37,22 @@ describe.skipIf(!info.available)('console opérateur', () => {
   });
 
   it('refuse un utilisateur ordinaire, puis un opérateur sans 2FA ou à connexion sociale', async () => {
-    await expectPgError(operatorOrganizations(h.app.db, T.userId, { limit: 10, offset: 0 }), [
-      '42501',
-    ]);
+    const denied = { code: 'forbidden', status: 403 };
+    await expect(
+      operatorOrganizations(h.app.db, T.userId, { limit: 10, offset: 0 }),
+    ).rejects.toMatchObject(denied);
     const r = await setPlatformOperator(h.migrator.db, opEmail.toUpperCase(), true);
     expect(r?.userId).toBe(op);
-    await expectPgError(operatorOrganizations(h.app.db, op, { limit: 10, offset: 0 }), ['42501']);
+    await expect(
+      operatorOrganizations(h.app.db, op, { limit: 10, offset: 0 }),
+    ).rejects.toMatchObject(denied);
     await h.auth.db.update(s.users).set({ twoFactorEnabled: true }).where(eq(s.users.id, op));
     await h.auth.db
       .insert(s.accounts)
       .values({ id: randomUUID(), userId: op, providerId: 'google', accountId: 'x' });
-    await expectPgError(operatorOrganizations(h.app.db, op, { limit: 10, offset: 0 }), ['42501']);
+    await expect(
+      operatorOrganizations(h.app.db, op, { limit: 10, offset: 0 }),
+    ).rejects.toMatchObject(denied);
     await h.auth.db.delete(s.accounts).where(eq(s.accounts.userId, op));
     const list = await operatorOrganizations(h.app.db, op, {
       q: 'Org operated',
@@ -87,10 +92,9 @@ describe.skipIf(!info.available)('console opérateur', () => {
     };
     expect(await grantOperatorCredits(h.app.db, g)).toEqual({ granted: true, balanceMc: 50_000 });
     expect(await grantOperatorCredits(h.app.db, g)).toEqual({ granted: false, balanceMc: 50_000 });
-    await expectPgError(
+    await expect(
       grantOperatorCredits(h.app.db, { ...g, operatorId: T.userId, requestId: randomUUID() }),
-      ['42501'],
-    );
+    ).rejects.toMatchObject({ code: 'forbidden' });
     const detail = (await operatorOrganization(h.app.db, op, T.orgId)) as {
       credits: { remainingMc: number }[];
       ledger: unknown[];
@@ -102,6 +106,35 @@ describe.skipIf(!info.available)('console opérateur', () => {
     expect(detail.members).toHaveLength(1);
     expect(detail.audit[0]?.action).toBe('operator.credits_granted');
     expect(await operatorOrganization(h.app.db, op, randomUUID())).toBeNull();
+  });
+
+  it('octroi : refus pour sa propre organisation et au-delà du plafond journalier', async () => {
+    const grant = (orgId: string, credits: number) =>
+      grantOperatorCredits(h.app.db, {
+        operatorId: op,
+        orgId,
+        credits,
+        reason: 'test plafond',
+        requestId: randomUUID(),
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    const mine = await seedOrgAndOwner(h.auth, 'own');
+    await h.auth.db
+      .insert(s.members)
+      .values({ organizationId: mine.orgId, userId: op, role: 'admin' });
+    await expect(grant(mine.orgId, 1)).rejects.toMatchObject({ code: 'conflict' });
+    await grant(T.orgId, 100_000);
+    await expect(grant(T.orgId, 100_000)).rejects.toMatchObject({ code: 'quota_exceeded' });
+    const balance = await withTenant(h.app.db, T, (tx) => tx.select().from(s.creditBuckets));
+    expect(balance).toHaveLength(2);
+  });
+
+  it('promotion : les sessions existantes sont révoquées', async () => {
+    await h.auth.db
+      .insert(s.sessions)
+      .values({ userId: op, token: randomUUID(), expiresAt: new Date(Date.now() + 1e6) });
+    await setPlatformOperator(h.migrator.db, opEmail, true);
+    expect(await h.auth.db.select().from(s.sessions).where(eq(s.sessions.userId, op))).toEqual([]);
   });
 
   it('suspend (campagnes en pause, audit) puis réactive ; santé et journal lisibles', async () => {

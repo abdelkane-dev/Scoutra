@@ -16,7 +16,7 @@ export const metadata: Metadata = { robots: { index: false }, title: 'Console op
 export default async function OperatorLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
   if (!s) redirect('/login');
-  const user = toUser(s.user);
+  const user = toUser(s.user, s.session);
   if (!isPlatformOperator(user.platformRole, getEnv().SCOUTRA_MODE)) notFound();
   const locale = await getLocale();
   return (

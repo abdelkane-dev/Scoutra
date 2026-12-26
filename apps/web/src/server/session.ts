@@ -14,6 +14,8 @@ export interface SessionUser {
   name: string;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
+  /** Second facteur vérifié pour la session courante. */
+  mfaVerified: boolean;
   /** Rôle plateforme (console opérateur, mode SaaS). */
   platformRole: string | null;
 }
@@ -44,20 +46,24 @@ export async function requireSession() {
   return s;
 }
 
-export function toUser(u: {
-  id: string;
-  email: string;
-  name: string;
-  emailVerified: boolean;
-  twoFactorEnabled?: boolean | null;
-  platformRole?: string | null;
-}): SessionUser {
+export function toUser(
+  u: {
+    id: string;
+    email: string;
+    name: string;
+    emailVerified: boolean;
+    twoFactorEnabled?: boolean | null;
+    platformRole?: string | null;
+  },
+  session: { mfaVerifiedAt?: Date | string | null },
+): SessionUser {
   return {
     id: u.id,
     email: u.email,
     name: u.name,
     emailVerified: u.emailVerified,
     twoFactorEnabled: !!u.twoFactorEnabled,
+    mfaVerified: !!u.twoFactorEnabled && !!session.mfaVerifiedAt,
     platformRole: u.platformRole ?? null,
   };
 }
@@ -78,7 +84,7 @@ export async function requireOrgAccess(
   const s = await requireSession();
   const orgId = s.session.activeOrganizationId;
   if (!orgId) throw new AppError('forbidden', 'no_active_organization');
-  const user = toUser(s.user);
+  const user = toUser(s.user, s.session);
   const db = await appDb();
 
   const found = await withTenant(db, { orgId, userId: user.id }, async (tx) => {
@@ -109,7 +115,8 @@ export async function requireOrgAccess(
   const decision = decideAccess({
     role: found.role,
     action,
-    twoFactorEnabled: user.twoFactorEnabled,
+    // Une session sans code vérifié ne vaut pas 2FA pour les actions sensibles.
+    twoFactorEnabled: user.mfaVerified,
     enforceTwoFactor: getEnv().SCOUTRA_ENFORCE_ADMIN_2FA,
     licenseStatus: license.status,
   });
@@ -134,8 +141,8 @@ export async function requireOrgAccess(
 export async function requireOperator(): Promise<SessionUser> {
   if (getEnv().SCOUTRA_MODE !== 'saas') throw new AppError('not_found');
   const s = await requireSession();
-  const user = toUser(s.user);
+  const user = toUser(s.user, s.session);
   if (!isPlatformOperator(user.platformRole, 'saas')) throw new AppError('forbidden');
-  if (!user.twoFactorEnabled) throw new AppError('two_factor_required');
+  if (!user.mfaVerified) throw new AppError('two_factor_required');
   return user;
 }

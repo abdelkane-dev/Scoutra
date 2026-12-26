@@ -23,7 +23,7 @@ describe.skipIf(!info.available)('purge par durée de conservation', () => {
     const s = schema;
     const days = retentionDaysFor('FR', 'FR');
     const ago = (d: number) => new Date(Date.now() - d * DAY);
-    const names = ['expire', 'recent', 'repondu', 'ecarte', 'actif'];
+    const names = ['expire', 'recent', 'repondu', 'ecarte', 'actif', 'pause', 'pauseancienne'];
     await withTenant(h.app.db, O, async (tx) => {
       const [running] = await tx
         .insert(s.campaigns)
@@ -36,12 +36,32 @@ describe.skipIf(!info.available)('purge par durée de conservation', () => {
           status: 'running',
         })
         .returning();
+      const paused = async (name: string, since: number) =>
+        (
+          await tx
+            .insert(s.campaigns)
+            .values({
+              organizationId: O.orgId,
+              createdBy: O.userId,
+              name,
+              promptText: 'PME à Lyon',
+              prospectingModel: 'b2b',
+              status: 'paused',
+              updatedAt: ago(since),
+            })
+            .returning()
+        )[0]!.id;
+      const campaignOf: Record<string, string> = {
+        actif: running!.id,
+        pause: await paused('récente', 2),
+        pauseancienne: await paused('ancienne', 90),
+      };
       for (const name of names) {
         const [p] = await tx
           .insert(s.prospects)
           .values({
             organizationId: O.orgId,
-            campaignId: name === 'actif' ? running!.id : null,
+            campaignId: campaignOf[name] ?? null,
             kind: 'company',
             prospectingModel: 'b2b',
             displayName: name,
@@ -74,7 +94,7 @@ describe.skipIf(!info.available)('purge par durée de conservation', () => {
     });
 
     const r = await purgeExpired(h.app.db);
-    expect(r).toMatchObject({ delivered: 1, undelivered: 1, failed: 0 });
+    expect(r).toMatchObject({ delivered: 2, undelivered: 1, failed: 0 });
     const left = await withTenant(h.app.db, O, async (tx) => ({
       prospects: (await tx.select().from(s.prospects)).map((p) => p.displayName).sort(),
       contacts: (await tx.select().from(s.contacts)).length,
@@ -83,8 +103,8 @@ describe.skipIf(!info.available)('purge par durée de conservation', () => {
         .from(s.auditLog)
         .where(eq(s.auditLog.action, 'compliance.retention_purged')),
     }));
-    expect(left.prospects).toEqual(['actif', 'recent', 'repondu']);
-    expect(left.contacts).toBe(3);
+    expect(left.prospects).toEqual(['actif', 'pause', 'recent', 'repondu']);
+    expect(left.contacts).toBe(4);
     expect(left.audit).toHaveLength(1);
     expect(await purgeExpired(h.app.db)).toMatchObject({ delivered: 0, undelivered: 0 });
   });

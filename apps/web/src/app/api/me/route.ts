@@ -16,13 +16,13 @@ export const GET = apiRoute({ public: true }, async () => {
   const s = await getSession();
   if (!s) throw new AppError('unauthenticated');
   const env = getEnv();
-  const user = toUser(s.user);
+  const user = toUser(s.user, s.session);
   let organization: Record<string, unknown> | null = null;
   if (s.session.activeOrganizationId) {
     const ctx = await requireOrgAccess('org:read', { allowSuspended: true });
     const perms = effectivePermissions({
       role: ctx.role,
-      twoFactorEnabled: user.twoFactorEnabled,
+      twoFactorEnabled: user.mfaVerified,
       enforceTwoFactor: env.SCOUTRA_ENFORCE_ADMIN_2FA,
       licenseStatus: ctx.license.status,
     });
@@ -49,6 +49,7 @@ export const GET = apiRoute({ public: true }, async () => {
       name: user.name,
       emailVerified: user.emailVerified,
       twoFactorEnabled: user.twoFactorEnabled,
+      mfaVerified: user.mfaVerified,
       platformRole: isPlatformOperator(user.platformRole, env.SCOUTRA_MODE)
         ? user.platformRole
         : null,

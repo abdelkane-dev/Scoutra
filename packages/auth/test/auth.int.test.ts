@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { loadEnv, webEnvSchema } from '@scoutra/config';
 import { and, createDb, eq, schema, type DbHandle } from '@scoutra/db';
@@ -10,6 +10,7 @@ const password = 'Mot-de-passe-solide-2026';
 
 describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
   let authDb: DbHandle;
+  let migrator: DbHandle;
   let auth: Auth;
   const outbox: EmailMessage[] = [];
   const H: Record<string, Headers> = {};
@@ -26,6 +27,59 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
         .map((c) => c.split(';')[0])
         .join('; '),
     });
+  }
+  const cookiesOf = (res: Response) =>
+    res.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0]!)
+      .filter((c) => !c.endsWith('='))
+      .join('; ');
+  const secrets: Record<string, string> = {};
+  /** Code TOTP (RFC 6238) à partir du secret de l'URI otpauth. */
+  function totp(secret: string): string {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let bits = '';
+    for (const c of secret) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+    const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+    const h = createHmac('sha1', key).update(counter).digest();
+    const n = (h.readUInt32BE(h.at(-1)! & 15) & 0x7fffffff) % 1_000_000;
+    return String(n).padStart(6, '0');
+  }
+  /** Activation réelle de la 2FA : renvoie la session ouverte après le code. */
+  async function enroll2fa(email: string, headers: Headers): Promise<Headers> {
+    const { totpURI } = (await auth.api.enableTwoFactor({ headers, body: { password } })) as {
+      totpURI: string;
+    };
+    secrets[email] = new URL(totpURI).searchParams.get('secret')!;
+    const res = await auth.api.verifyTOTP({
+      headers,
+      body: { code: totp(secrets[email]) },
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+    return new Headers({ cookie: cookiesOf(res) });
+  }
+  const sessionsOf = async (email: string) =>
+    (
+      await authDb.db
+        .select({ s: schema.sessions })
+        .from(schema.sessions)
+        .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+        .where(eq(schema.users.email, email))
+    ).map((r) => r.s);
+  /** Connexion d'un compte 2FA : mot de passe puis code. */
+  async function signIn2fa(email: string, trustDevice = false): Promise<Headers> {
+    const first = await auth.api.signInEmail({ body: { email, password }, asResponse: true });
+    expect(await first.clone().json()).toMatchObject({ twoFactorRedirect: true });
+    const res = await auth.api.verifyTOTP({
+      headers: new Headers({ cookie: cookiesOf(first) }),
+      body: { code: totp(secrets[email]!), trustDevice },
+      asResponse: true,
+    });
+    expect(res.status).toBe(200);
+    return new Headers({ cookie: cookiesOf(res) });
   }
   const setTwoFactor = (email: string, on: boolean) =>
     authDb.db
@@ -59,6 +113,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
 
   beforeAll(async () => {
     authDb = createDb(info.authUrl, { max: 3 });
+    migrator = createDb(info.migratorUrl, { max: 1 });
     const env = loadEnv(webEnvSchema, {
       NODE_ENV: 'test',
       DATABASE_URL: info.appUrl.replace(/:[^:@/]+@/, `:${randomBytes(16).toString('hex')}@`),
@@ -68,16 +123,20 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
       BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
       BETTER_AUTH_URL: BASE,
       SCOUTRA_REQUIRE_EMAIL_VERIFICATION: 'false',
+      GOOGLE_CLIENT_ID: 'client-de-test-local',
+      GOOGLE_CLIENT_SECRET: randomBytes(24).toString('hex'),
     });
     auth = createAuth({
       env,
       authDb: authDb.db,
       email: { send: async (m) => void outbox.push(m) },
+      // Signature du jeton Google simulée ; son contenu (JWT non signé) est lu normalement.
+      googleOverrides: { verifyIdToken: async () => true },
     });
     await authDb.db.delete(schema.users); // amorçage testé sur une table vide
     await authDb.db.delete(schema.rateLimits);
   });
-  afterAll(() => authDb.close());
+  afterAll(() => Promise.all([authDb.close(), migrator.close()]));
 
   it('constat 1 : aucun fournisseur « de confiance » ne contourne email_verified', () => {
     const linking = auth.options.account?.accountLinking as
@@ -140,7 +199,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
         body: { email: 'a@test.invalid', role: 'admin', organizationId: orgId },
       }),
     ).rejects.toThrow(/two_factor_required/);
-    await setTwoFactor('owner@test.invalid', true);
+    H.owner = await enroll2fa('owner@test.invalid', H.owner!);
   });
 
   it('invitation : à usage unique, liée à l’email invité', async () => {
@@ -166,7 +225,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
   describe('constat 2 : routes /organization/* alignées sur la matrice', () => {
     beforeAll(async () => {
       await inviteAndJoin(H.owner!, 'admin@test.invalid', 'admin');
-      await setTwoFactor('admin@test.invalid', true);
+      H['admin@test.invalid'] = await enroll2fa('admin@test.invalid', H['admin@test.invalid']!);
     });
 
     it('un admin ne peut pas inviter un autre admin', async () => {
@@ -223,6 +282,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
         }),
       ).rejects.toThrow(/two_factor_required/);
       await setTwoFactor('admin@test.invalid', true);
+      H['admin@test.invalid'] = await signIn2fa('admin@test.invalid');
     });
 
     it('le propriétaire (avec 2FA) peut changer un rôle', async () => {
@@ -246,7 +306,10 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
     });
 
     it('un manager ne peut ni inviter ni retirer ; un viewer non plus', async () => {
-      await setTwoFactor('manager@test.invalid', true);
+      H['manager@test.invalid'] = await enroll2fa(
+        'manager@test.invalid',
+        H['manager@test.invalid']!,
+      );
       await expect(
         auth.api.createInvitation({
           headers: H['manager@test.invalid'],
@@ -315,6 +378,113 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
     expect(row).toMatchObject({ name: 'Démo SARL', countryCode: 'ML' });
   });
 
+  describe('revue opérateur C1/H1 : aucune session sans second facteur', () => {
+    const email = 'owner@test.invalid';
+    const userId = async (who: string) =>
+      (await authDb.db.select().from(schema.users).where(eq(schema.users.email, who)))[0]!.id;
+    const linkGoogle = async (who: string) =>
+      authDb.db.insert(schema.accounts).values({
+        userId: await userId(who),
+        providerId: 'google',
+        accountId: `g-${who}`,
+      });
+    const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const google = (who: string) =>
+      auth.api.signInSocial({
+        body: {
+          provider: 'google',
+          idToken: {
+            token: `${part({ alg: 'RS256' })}.${part({ sub: `g-${who}`, email: who, email_verified: true, name: 'G' })}.x`,
+          },
+        },
+      });
+
+    it('connexion Google (idToken) refusée pour un compte 2FA, sans session créée', async () => {
+      // Contrôle : un compte SANS 2FA lié à Google se connecte.
+      await linkGoogle('member@test.invalid');
+      await expect(google('member@test.invalid')).resolves.toMatchObject({ redirect: false });
+      // Pas de liaison implicite d'un compte existant.
+      await expect(google(email)).rejects.toThrow(/not linked/);
+      await linkGoogle(email);
+      const before = (await sessionsOf(email)).length;
+      await expect(google(email)).rejects.toThrow();
+      expect(await sessionsOf(email)).toHaveLength(before);
+    });
+
+    it('connexion automatique après vérification d’email refusée pour un compte 2FA', async () => {
+      await authDb.db
+        .update(schema.users)
+        .set({ emailVerified: false })
+        .where(eq(schema.users.email, email));
+      await auth.api.sendVerificationEmail({ body: { email } });
+      const token = new URL(outbox.at(-1)!.url).searchParams.get('token')!;
+      const before = (await sessionsOf(email)).length;
+      await expect(auth.api.verifyEmail({ query: { token } })).rejects.toThrow(
+        /two_factor_required/,
+      );
+      expect(await sessionsOf(email)).toHaveLength(before);
+      await verifyAll();
+    });
+
+    it('mot de passe seul : aucune session ; code : session vérifiée ; pas d’appareil de confiance', async () => {
+      await authDb.db.delete(schema.sessions);
+      await auth.api.signInEmail({ body: { email, password } });
+      expect(await sessionsOf(email)).toHaveLength(0);
+      H.owner = await signIn2fa(email, true);
+      const [s1] = await sessionsOf(email);
+      expect(s1?.mfaVerifiedAt).toBeInstanceOf(Date);
+      // Même en demandant à faire confiance à l'appareil, le code reste exigé ensuite.
+      await signIn2fa(email);
+    });
+
+    it('session sans second facteur vérifié : action sensible refusée', async () => {
+      H.owner = await signIn2fa(email);
+      await authDb.db.update(schema.sessions).set({ mfaVerifiedAt: null });
+      await expect(
+        auth.api.createInvitation({
+          headers: H.owner,
+          body: { email: 'y1@test.invalid', role: 'member', organizationId: orgId },
+        }),
+      ).rejects.toThrow(/two_factor_required/);
+    });
+
+    it('activer la 2FA révoque les sessions ouvertes auparavant', async () => {
+      const who = 'viewer@test.invalid';
+      await signIn(who);
+      const headers = await signIn(who);
+      const old = (await sessionsOf(who)).map((x) => x.id);
+      expect(old.length).toBeGreaterThan(1);
+      await enroll2fa(who, headers);
+      const now = await sessionsOf(who);
+      expect(now).toHaveLength(1);
+      expect(old).not.toContain(now[0]!.id);
+      expect(now[0]!.mfaVerifiedAt).toBeInstanceOf(Date);
+    });
+
+    it('organisation suspendue : invitation impossible à accepter', async () => {
+      await signUp('invite-susp@test.invalid').catch(() => undefined);
+      H.owner = await signIn2fa(email);
+      const inv = await auth.api.createInvitation({
+        headers: H.owner,
+        body: { email: 'invite-susp@test.invalid', role: 'member', organizationId: orgId },
+      });
+      await signUp('invite-susp@test.invalid');
+      await verifyAll();
+      const headers = await signIn('invite-susp@test.invalid');
+      await migrator.db
+        .update(schema.organizations)
+        .set({ suspendedAt: new Date() })
+        .where(eq(schema.organizations.id, orgId));
+      await expect(
+        auth.api.acceptInvitation({ headers, body: { invitationId: inv.id } }),
+      ).rejects.toThrow(/organization_suspended/);
+      await migrator.db
+        .update(schema.organizations)
+        .set({ suspendedAt: null })
+        .where(eq(schema.organizations.id, orgId));
+    });
+  });
+
   const attempt = (email: string, ip: string, origin = BASE) =>
     auth.handler(
       new Request(`${BASE}/api/auth/sign-in/email`, {
@@ -325,6 +495,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
     );
 
   it('limite de tentatives par IP', async () => {
+    await authDb.db.delete(schema.rateLimits);
     const statuses: number[] = [];
     for (let i = 0; i < 7; i++)
       statuses.push((await attempt('owner@test.invalid', '203.0.113.7')).status);

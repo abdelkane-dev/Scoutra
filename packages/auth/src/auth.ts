@@ -19,7 +19,28 @@ import {
 import type { EmailSender } from './email';
 import { hashPassword, verifyPassword } from './password';
 
+/**
+ * Chemins qui peuvent ouvrir une session pour un compte protégé par la 2FA (revue opérateur
+ * C1/H1). TOUT autre chemin est refusé : connexion Google (redirection ou idToken), connexion
+ * automatique après vérification d'email, et tout futur mode (lien magique, impersonation…).
+ * `/sign-in/email` : le plugin 2FA supprime aussitôt la session et exige le code.
+ */
+const TOTP_PATHS = new Set(['/two-factor/verify-totp', '/two-factor/verify-backup-code']);
+const PASSWORD_PATHS = new Set(['/sign-in/email', '/change-password']);
+
+/** Actions de Better Auth sensibles : exigent une session où le second facteur a été vérifié. */
+const SENSITIVE_ORG_PATHS = new Set([
+  '/organization/update',
+  '/organization/delete',
+  '/organization/invite-member',
+  '/organization/cancel-invitation',
+  '/organization/remove-member',
+  '/organization/update-member-role',
+]);
+
 export interface CreateAuthOptions {
+  /** Tests : remplace la vérification du jeton Google. */
+  googleOverrides?: Record<string, unknown>;
   env: WebEnv;
   /** Connexion avec le rôle scoutra_auth (tables d'identité uniquement). */
   authDb: Database;
@@ -37,7 +58,7 @@ function deny(
   throw new APIError('FORBIDDEN', { message });
 }
 
-export function createAuth({ env, authDb, email }: CreateAuthOptions) {
+export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOptions) {
   const production = env.NODE_ENV === 'production';
   const trustedOrigins = [
     env.BETTER_AUTH_URL,
@@ -62,18 +83,53 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
 
   /** Même matrice que les routes métier (access.ts) pour les routes /organization/* de Better Auth. */
   async function authorize(orgId: string, userId: string, action: Action): Promise<OrgRole> {
-    const [org] = await authDb
-      .select({ suspendedAt: schema.organizations.suspendedAt })
-      .from(schema.organizations)
-      .where(eq(schema.organizations.id, orgId))
-      .limit(1);
-    if (org?.suspendedAt) deny('organization_suspended');
+    await assertNotSuspended(orgId);
     const a = await actor(orgId, userId);
     if (!a.role || !can(a.role, action)) deny('forbidden');
     if (env.SCOUTRA_ENFORCE_ADMIN_2FA && requiresTwoFactor(a.role, action) && !a.twoFactor) {
       deny('two_factor_required');
     }
     return a.role;
+  }
+
+  async function assertNotSuspended(orgId: string): Promise<void> {
+    const [org] = await authDb
+      .select({ suspendedAt: schema.organizations.suspendedAt })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, orgId))
+      .limit(1);
+    if (org?.suspendedAt) deny('organization_suspended');
+  }
+
+  /**
+   * Routes /organization/* : organisation non suspendue (y compris accepter, annuler, quitter) et,
+   * pour les actions sensibles d'un compte 2FA, second facteur vérifié sur la session.
+   */
+  async function guardOrganization(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]) {
+    if (!ctx.path.startsWith('/organization/') || ctx.path === '/organization/create') return;
+    const session = await getSessionFromCtx(ctx);
+    if (!session) return; // Better Auth répondra « non authentifié »
+    const body = (ctx.body ?? {}) as { organizationId?: unknown; invitationId?: unknown };
+    if (
+      env.SCOUTRA_ENFORCE_ADMIN_2FA &&
+      SENSITIVE_ORG_PATHS.has(ctx.path) &&
+      (session.user as { twoFactorEnabled?: boolean }).twoFactorEnabled &&
+      !(session.session as { mfaVerifiedAt?: Date | null }).mfaVerifiedAt
+    )
+      deny('two_factor_required');
+    if (ctx.path === '/organization/set-active') return; // voir l'écran « suspendue »
+    let orgId: unknown = body.organizationId ?? session.session.activeOrganizationId;
+    if (typeof body.invitationId === 'string' && /^[0-9a-f-]{36}$/i.test(body.invitationId)) {
+      const [inv] = await authDb
+        .select({ orgId: schema.invitations.organizationId })
+        .from(schema.invitations)
+        .where(eq(schema.invitations.id, body.invitationId))
+        .limit(1);
+      orgId = inv?.orgId ?? orgId;
+    }
+    if (ctx.method === 'GET') return;
+    if (typeof orgId === 'string' && /^[0-9a-f-]{36}$/i.test(orgId))
+      await assertNotSuspended(orgId);
   }
 
   /** Compteur atomique par email (table rate_limits de Better Auth), indépendant de l'IP. */
@@ -192,6 +248,9 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
       expiresIn: 7 * 24 * HOUR,
       updateAge: 24 * HOUR,
       freshAge: 15 * 60,
+      additionalFields: {
+        mfaVerifiedAt: { type: 'date', required: false, input: false },
+      },
     },
     emailAndPassword: {
       enabled: true,
@@ -217,13 +276,24 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
     },
     socialProviders:
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-        ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+        ? {
+            google: {
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+              ...googleOverrides,
+            },
+          }
         : {},
     account: {
       // Liaison Google ↔ compte existant UNIQUEMENT si Google certifie l'email (email_verified)
       // et si l'email local est vérifié. Aucun fournisseur « de confiance » qui contournerait ce
       // contrôle (revue étape 1, constat 1).
-      accountLinking: { enabled: true, requireLocalEmailVerified: true },
+      // Jamais de liaison implicite : lier Google se fait depuis une session déjà ouverte.
+      accountLinking: {
+        enabled: true,
+        requireLocalEmailVerified: true,
+        disableImplicitLinking: true,
+      },
     },
     rateLimit: {
       enabled: true,
@@ -242,6 +312,7 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        await guardOrganization(ctx);
         await guardMemberManagement(ctx);
         if (ctx.path !== '/sign-in/email') return;
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
@@ -251,6 +322,30 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            const path = context?.path ?? '';
+            if (TOTP_PATHS.has(path)) return { data: { mfaVerifiedAt: new Date() } };
+            const [u] = await authDb
+              .select({ twoFactor: schema.users.twoFactorEnabled })
+              .from(schema.users)
+              .where(eq(schema.users.id, session.userId))
+              .limit(1);
+            if (!u?.twoFactor) return { data: { mfaVerifiedAt: null } };
+            if (!PASSWORD_PATHS.has(path)) deny('two_factor_required');
+            // Changement de mot de passe : la nouvelle session garde la vérification de l'actuelle.
+            const current = context?.context.session?.session as
+              { mfaVerifiedAt?: Date | null } | undefined;
+            return {
+              data: {
+                mfaVerifiedAt:
+                  path === '/change-password' ? (current?.mfaVerifiedAt ?? null) : null,
+              },
+            };
+          },
+        },
+      },
       user: {
         create: {
           // Inscription fermée par défaut : seul le PREMIER compte (installation) ou une
@@ -335,7 +430,8 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
             url: `${env.BETTER_AUTH_URL}/invitations/${data.id}`,
           }),
       }),
-      twoFactor({ issuer: 'Scoutra' }),
+      // Pas d'« appareil de confiance » : chaque session d'un compte 2FA passe par le code.
+      twoFactor({ issuer: 'Scoutra', trustDeviceMaxAge: 0 }),
     ],
   });
 }

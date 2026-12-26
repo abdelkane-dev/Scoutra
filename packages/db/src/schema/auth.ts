@@ -87,6 +87,8 @@ export const sessions = pgTable(
     token: text('token').notNull().unique(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
+    /** Second facteur vérifié pour CETTE session (posé seulement après un code TOTP ou de secours). */
+    mfaVerifiedAt: ts('mfa_verified_at'),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),

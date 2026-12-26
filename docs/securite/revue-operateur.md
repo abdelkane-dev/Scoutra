@@ -14,3 +14,11 @@ Date : 26/12/2026 · Lecture seule (security-auditor).
 | B4 | Basse | `api/email/unsubscribe` | Limite globale saturable | Limite par IP |
 
 Conformes : fonctions SECURITY DEFINER, auto-promotion impossible, purge par organisation, désinscription HMAC, XLSX sans formules.
+
+## Suivi (26/12/2026)
+
+- **C1 / H1** : corrigés. Hook `session.create.before` en refus par défaut (variantes couvertes :
+  Google redirection et idToken, `verify-email` avec connexion automatique, tout appel sans chemin
+  connu ; lien magique, passkey, impersonation non activés et refusés de fait), `mfaVerifiedAt`
+  exigé, appareil de confiance désactivé, liaison implicite désactivée, sessions révoquées.
+- **M1, M2, B1, B2, B3, B4** : corrigés, avec tests (B4 sans test dédié).

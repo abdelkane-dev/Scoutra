@@ -26,7 +26,9 @@ export const UNDELIVERED_RETENTION_DAYS = 90;
 const DAY = 86_400_000;
 const BATCH = 500;
 /** Campagnes encore actives : leurs prospects ne sont pas touchés. */
-const ACTIVE = ['interpreting', 'running', 'paused', 'cancelling'] as const;
+const ACTIVE = ['interpreting', 'running', 'cancelling'] as const;
+/** Une pause protège un temps seulement : au-delà, la conservation s'applique (revue, M2). */
+export const PAUSE_PROTECTION_DAYS = 30;
 
 export function retentionDaysFor(recipientCountry: string, senderCountry: string): number {
   return Math.min(
@@ -60,8 +62,10 @@ export async function purgeOrganization(
     .where(eq(schema.organizations.id, orgId));
   if (!org) return { delivered: 0, undelivered: 0 };
   const p = schema.prospects;
+  const pausedSince = new Date(now.getTime() - PAUSE_PROTECTION_DAYS * DAY).toISOString();
   const idle = sql`not exists (select 1 from ${schema.campaigns} c where c.id = ${p.campaignId}
-    and c.status in ${[...ACTIVE]})`;
+    and (c.status in ${[...ACTIVE]}
+      or (c.status = 'paused' and c.updated_at > ${pausedSince}::timestamptz)))`;
 
   const countries = await tx
     .selectDistinct({ country: p.countryCode })

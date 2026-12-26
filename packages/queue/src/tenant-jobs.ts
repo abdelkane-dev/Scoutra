@@ -109,6 +109,8 @@ export class Deferred {
   constructor(readonly seconds: number) {}
 }
 
+const SUSPENDED_RETRY_SECONDS = 300;
+
 export interface TenantJobMeta {
   bossJobId: string;
   trackingId: string;
@@ -146,12 +148,18 @@ export async function workTenant<S extends z.ZodType<TrackedPayload>>(
       if (row.status === 'cancelled' || row.status === 'completed') return { skipped: row.status };
       await markTenantJob(db, p.organizationId, p.trackingId, 'active');
       try {
-        const out = await handler(parsed.data, {
-          bossJobId: j.id,
-          trackingId: p.trackingId,
-          attempt: j.retryCount,
-          signal: j.signal,
-        });
+        // Organisation suspendue : rien ne s'exécute ; la tâche attend la réactivation.
+        const [org] = await withTenant(db, { orgId: p.organizationId }, (tx) =>
+          tx.select({ suspendedAt: schema.organizations.suspendedAt }).from(schema.organizations),
+        );
+        const out = org?.suspendedAt
+          ? new Deferred(SUSPENDED_RETRY_SECONDS)
+          : await handler(parsed.data, {
+              bossJobId: j.id,
+              trackingId: p.trackingId,
+              attempt: j.retryCount,
+              signal: j.signal,
+            });
         if (out instanceof Deferred) {
           const bossId = await boss.send(job.name, parsed.data as object, {
             startAfter: out.seconds,

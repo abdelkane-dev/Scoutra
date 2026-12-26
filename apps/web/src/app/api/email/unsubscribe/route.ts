@@ -4,12 +4,19 @@ import { AppError, SlidingWindowLimiter } from '@scoutra/core';
 import { withTenant } from '@scoutra/db';
 import { cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
+import { getEnv } from '@/server/env';
 import { apiRoute } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
-/** Plafond global : la route est publique (le jeton signé reste la seule autorisation). */
-const limiter = new SlidingWindowLimiter(300, 60_000);
+/**
+ * Limite PAR ADRESSE IP (un abus ne bloque pas les autres) ; le jeton signé reste la seule
+ * autorisation. L'en-tête est celui posé par le reverse proxy de confiance.
+ */
+const limiter = new SlidingWindowLimiter(30, 60_000);
+const clientIp = (req: NextRequest) =>
+  req.headers.get(getEnv().SCOUTRA_CLIENT_IP_HEADER)?.split(',').at(-1)?.trim().slice(0, 64) ||
+  'inconnue';
 
 function page(body: string): Response {
   return new Response(
@@ -19,7 +26,7 @@ function page(body: string): Response {
 }
 
 function target(req: NextRequest) {
-  if (!limiter.take('unsubscribe')) throw new AppError('rate_limited');
+  if (!limiter.take(clientIp(req))) throw new AppError('rate_limited');
   const token = req.nextUrl.searchParams.get('token') ?? '';
   const t = token.length <= 200 ? readUnsubscribeToken(token, cryptoKeys().hashKey) : null;
   if (!t) throw new AppError('not_found');

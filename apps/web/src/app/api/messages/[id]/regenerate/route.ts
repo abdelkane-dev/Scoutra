@@ -69,6 +69,7 @@ export const POST = apiRoute(
     const actor = actorOf(ctx);
     const tenant = { orgId: ctx.orgId, userId: ctx.user.id };
     const prep = await withTenant(db, tenant, async (tx) => {
+      await lockOrgQuotas(tx, ctx.orgId);
       const { m } = await loadVisibleMessage(tx, actor, params.id);
       if (m.status === 'sent_manually' || m.status === 'replied')
         throw new AppError('conflict', 'déjà envoyé');
@@ -84,10 +85,27 @@ export const POST = apiRoute(
       const mode = c
         ? await campaignCostMode(tx, getEnv().SCOUTRA_MODE, c, new Date())
         : await currentCostMode(tx, getEnv().SCOUTRA_MODE, new Date());
-      return { m, p: p!, org: org!, c, mode };
+      const decision = m.complianceDecision as ComplianceDecision;
+      if (decision.outcome === 'deny') throw new AppError('forbidden', 'canal refusé');
+      // Réservation AVANT l'appel à l'IA : des demandes simultanées ne dépassent pas le plafond.
+      const [reserved] = await tx
+        .insert(schema.messages)
+        .values({
+          organizationId: ctx.orgId,
+          prospectId: m.prospectId,
+          campaignId: m.campaignId,
+          channel: m.channel,
+          language: m.language,
+          body: '…',
+          generatedBy: 'template',
+          status: 'discarded',
+          complianceDecision: decision,
+          createdBy: ctx.user.id,
+        })
+        .returning({ id: schema.messages.id });
+      return { m, p: p!, org: org!, c, mode, reservedId: reserved!.id };
     });
     const decision = prep.m.complianceDecision as ComplianceDecision;
-    if (decision.outcome === 'deny') throw new AppError('forbidden', 'canal refusé');
     const attrs = (prep.p.attributes ?? {}) as Record<string, unknown>;
     const client = prep.mode === 'free_only' ? { ...llm(), available: false } : llm();
     const input = {
@@ -115,32 +133,8 @@ export const POST = apiRoute(
       failedUsage = usageOfError(e);
       return draftMessage(input, { ...client, available: false });
     });
-    const created = await withTenant(db, tenant, async (tx) => {
-      // Recontrôle sous verrou : des demandes simultanées ne dépassent pas le plafond.
-      await lockOrgQuotas(tx, ctx.orgId);
-      await assertRegenerationsLeft(tx, prep.m.prospectId);
-      await tx
-        .update(schema.messages)
-        .set({ status: 'discarded' })
-        .where(eq(schema.messages.id, prep.m.id));
-      const [row] = await tx
-        .insert(schema.messages)
-        .values({
-          organizationId: ctx.orgId,
-          prospectId: prep.m.prospectId,
-          campaignId: prep.m.campaignId,
-          channel: prep.m.channel,
-          language: input.language,
-          subject: draft.subject,
-          body: draft.body,
-          footer: draft.footer,
-          quality: input.quality,
-          generatedBy: draft.generatedBy,
-          model: draft.usage?.model,
-          complianceDecision: decision,
-          createdBy: ctx.user.id,
-        })
-        .returning();
+    // Coût enregistré d'abord, dans sa propre transaction : jamais perdu.
+    await withTenant(db, tenant, async (tx) => {
       for (const u of [draft.usage, failedUsage].filter(Boolean))
         await recordUsage(tx, {
           orgId: ctx.orgId,
@@ -152,6 +146,27 @@ export const POST = apiRoute(
           outputTokens: u!.outputTokens,
           costMicroUsd: u!.costMicroUsd,
         });
+    });
+    const created = await withTenant(db, tenant, async (tx) => {
+      await tx
+        .update(schema.messages)
+        .set({ status: 'discarded' })
+        .where(eq(schema.messages.id, prep.m.id));
+      const [row] = await tx
+        .update(schema.messages)
+        .set({
+          language: input.language,
+          subject: draft.subject,
+          body: draft.body,
+          footer: draft.footer,
+          quality: input.quality,
+          generatedBy: draft.generatedBy,
+          model: draft.usage?.model,
+          status: 'draft',
+          createdAt: new Date(),
+        })
+        .where(eq(schema.messages.id, prep.reservedId))
+        .returning();
       return row!;
     });
     return json(

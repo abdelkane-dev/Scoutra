@@ -13,9 +13,16 @@ import { grantCredits, walletBalanceMc } from './wallet';
  */
 type Executor = Pick<Database | Transaction, 'execute'>;
 
+/** Refus « opérateur requis » levé par les fonctions SQL : 403, jamais 500 (revue, B3). */
 async function one<T>(db: Executor, query: ReturnType<typeof sql>): Promise<T> {
-  const res = await db.execute<{ r: T }>(query);
-  return res.rows[0]!.r;
+  try {
+    const res = await db.execute<{ r: T }>(query);
+    return res.rows[0]!.r;
+  } catch (e) {
+    const err = e as { code?: unknown; cause?: { code?: unknown } };
+    if (err.code === '42501' || err.cause?.code === '42501') throw new AppError('forbidden');
+    throw e;
+  }
 }
 
 export function operatorRecord(
@@ -96,6 +103,8 @@ export async function setPlatformOperator(
     );
     const u = res.rows[0];
     if (!u) return null;
+    // Promotion : les sessions ouvertes avant sont révoquées (nouvelle connexion avec code).
+    if (grant) await tx.execute(sql`delete from sessions where user_id = ${u.id}::uuid`);
     const social = await tx.execute<{ n: number }>(
       sql`select count(*)::int as n from accounts where user_id = ${u.id}::uuid and provider_id <> 'credential'`,
     );
@@ -141,6 +150,17 @@ export async function grantOperatorCredits(
       expiresAt: g.expiresAt,
       ref: `operator:${g.requestId}`,
     });
+    // Refus si l'opérateur est membre ou dépasse son plafond journalier : annule l'octroi.
+    if (granted) {
+      const check = await one<'ok' | 'own_organization' | 'daily_cap'>(
+        tx,
+        sql`select app_operator_check_grant(${g.operatorId}::uuid, ${g.orgId}::uuid, ${g.credits}::int) as r`,
+      );
+      if (check === 'own_organization')
+        throw new AppError('conflict', 'organisation de l’opérateur');
+      if (check === 'daily_cap')
+        throw new AppError('quota_exceeded', 'plafond journalier d’octroi');
+    }
     await operatorRecord(tx, g.operatorId, 'credits.granted', g.orgId, {
       credits: g.credits,
       reason: g.reason,
