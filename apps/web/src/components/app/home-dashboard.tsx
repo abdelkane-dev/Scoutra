@@ -300,7 +300,7 @@ function TeamBoard({ reports, loading }: { reports?: ApiReports | null; loading:
       {loading ? (
         <Loading />
       ) : members.length === 0 ? (
-        <EmptyState title={t('ui.home.teamEmpty')} />
+        <p className="px-5 py-6 text-copy-14 text-ink-3">{t('ui.home.teamEmpty')}</p>
       ) : (
         <table className="w-full text-label-13">
           <thead>
