@@ -1,3 +1,4 @@
+import { uiEn } from './ui.en';
 import type { Messages } from '../types';
 
 export const en: Messages = {
@@ -1821,4 +1822,5 @@ export const en: Messages = {
     recent: 'Recent campaigns',
   },
   // </ui:crm>
+  ui: uiEn,
 };

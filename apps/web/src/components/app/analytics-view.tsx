@@ -39,8 +39,8 @@ function TooltipBox({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-sm bg-ink px-2 py-1 text-label-12 text-white shadow-pop">
-      <span className="text-white/70">{label}</span>{' '}
+    <div className="rounded-sm bg-ink px-2 py-1 text-label-12 text-surface shadow-pop">
+      <span className="text-surface/70">{label}</span>{' '}
       <b className="font-semibold tnum">{fmt(payload[0]!.value)}</b>
     </div>
   );

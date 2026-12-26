@@ -18,7 +18,7 @@ export function SheetContent({
   hideClose,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: 'right' | 'left';
+  side?: 'right' | 'left' | 'bottom';
   closeLabel?: string;
   hideClose?: boolean;
 }) {
@@ -27,10 +27,13 @@ export function SheetContent({
       <DialogOverlay />
       <SheetPrimitive.Content
         className={cn(
-          'fixed inset-y-0 z-50 flex w-full flex-col bg-surface text-copy-14 text-ink shadow-pop outline-none',
-          side === 'right'
-            ? 'right-0 max-w-[520px] border-l border-line data-[state=open]:animate-[sc-slide-left_180ms_var(--ease-out-soft)]'
-            : 'left-0 max-w-[300px] border-r border-line data-[state=open]:animate-[sc-slide-right_180ms_var(--ease-out-soft)]',
+          'fixed z-50 flex w-full flex-col bg-surface text-copy-14 text-ink shadow-window outline-none',
+          side === 'right' &&
+            'inset-y-0 right-0 max-w-[520px] border-l border-line data-[state=open]:animate-[sc-slide-left_240ms_var(--ease-out-soft)]',
+          side === 'left' &&
+            'inset-y-0 left-0 max-w-[300px] border-r border-line data-[state=open]:animate-[sc-slide-right_240ms_var(--ease-out-soft)]',
+          side === 'bottom' &&
+            'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-t border-line pb-[env(safe-area-inset-bottom)] data-[state=open]:animate-[sc-rise_240ms_var(--ease-out-soft)]',
           className,
         )}
         {...props}

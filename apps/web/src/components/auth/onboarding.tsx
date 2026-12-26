@@ -46,7 +46,7 @@ export function Onboarding({
             <span
               className={cn(
                 'grid size-5 place-items-center rounded-full text-[11px] tnum',
-                step === s ? 'bg-ink text-white' : 'bg-sunken',
+                step === s ? 'bg-ink text-surface' : 'bg-sunken',
               )}
             >
               {i + 1}
@@ -188,7 +188,7 @@ export function Onboarding({
                 return (
                   <label
                     key={s.code}
-                    className="flex min-h-10 cursor-pointer items-center gap-2.5 bg-surface px-3 text-copy-14 hover:bg-[#fafafb]"
+                    className="flex min-h-10 cursor-pointer items-center gap-2.5 bg-surface px-3 text-copy-14 hover:bg-canvas"
                   >
                     <Checkbox
                       checked={on}

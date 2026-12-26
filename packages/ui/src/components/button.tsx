@@ -16,10 +16,10 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'border-transparent bg-accent text-on-accent hover:bg-accent-hover',
-        ink: 'border-transparent bg-ink text-white hover:bg-[#2a2d36]',
+        ink: 'border-transparent bg-ink text-surface hover:bg-ink/85',
         secondary: 'border-line-strong bg-surface text-ink hover:border-ink-3',
         ghost: 'border-transparent bg-transparent text-ink-2 hover:bg-hover hover:text-ink',
-        danger: 'border-transparent bg-bad text-white hover:bg-[#a91f17]',
+        danger: 'border-transparent bg-bad text-surface hover:bg-bad/90',
         link: 'h-auto border-0 p-0 text-accent-text underline-offset-[3px] hover:underline',
       },
       size: {

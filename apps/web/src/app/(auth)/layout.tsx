@@ -6,7 +6,10 @@ import { AuthShell } from '@/components/auth/auth-shell';
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   return (
-    <I18nProvider locale={locale} messages={pickMessages(locale, ['common', 'auth', 'app', 'crm'])}>
+    <I18nProvider
+      locale={locale}
+      messages={pickMessages(locale, ['common', 'auth', 'app', 'crm', 'ui'])}
+    >
       <AuthShell>{children}</AuthShell>
       <Toaster />
     </I18nProvider>

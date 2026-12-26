@@ -69,7 +69,7 @@ function BulkButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-white/90 hover:bg-white/10 hover:text-white max-sm:h-9"
+      className="inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-surface/90 hover:bg-surface/10 hover:text-surface max-sm:h-9"
     >
       <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
       <span className="max-md:sr-only">{label}</span>

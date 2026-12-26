@@ -1,9 +1,8 @@
 'use client';
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  Menu,
   Search,
   Plus,
   ListChecks,
@@ -12,6 +11,9 @@ import {
   Keyboard,
   ShieldAlert,
   Eye,
+  PanelLeft,
+  SunMoon,
+  MoreHorizontal,
 } from 'lucide-react';
 import {
   CommandDialog,
@@ -30,6 +32,8 @@ import {
   Sheet,
   SheetContent,
   SheetTitle,
+  Tooltip,
+  cn,
   Toaster,
   TooltipProvider,
   Button,
@@ -40,10 +44,23 @@ import { useLocale, useT } from '@/lib/i18n/client';
 import { setLocaleCookie } from '@/lib/locale-cookie';
 import { useApi } from '@/lib/use-api';
 import type { ApiProspectItem } from '@/lib/api-types';
-import { Logo } from '@/components/brand/logo';
+import { LogoMark } from '@/components/brand/logo';
+import { applyTheme, resolvedTheme } from '@/lib/theme';
 import { ALL_ITEMS } from './nav-config';
-import { Sidebar } from './sidebar';
+import {
+  NavLink,
+  Rail,
+  SpacePanel,
+  CreditsMeter,
+  OrgSwitcher,
+  UserMenu,
+  useSpaces,
+} from './sidebar';
+import { spaceForPath, type NavSpace } from './nav-config';
+import { Notifications } from './notifications';
 import { useApp, usePerm } from './app-provider';
+
+const PANEL_KEY = 'scoutra.panel.open';
 
 function isTyping(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null;
@@ -66,7 +83,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { visible } = usePerm();
   const [palette, setPalette] = React.useState(false);
   const [help, setHelp] = React.useState(false);
-  const [mobileNav, setMobileNav] = React.useState(false);
+  const pathname = usePathname();
+  const spaces = useSpaces();
+  const routeSpace = spaceForPath(pathname).id;
+  const [space, setSpace] = React.useState<NavSpace['id']>(routeSpace);
+  const [mobileSpace, setMobileSpace] = React.useState<NavSpace['id'] | null>(null);
+  const [panelOpen, setPanelOpen] = React.useState(true);
+  React.useEffect(() => setSpace(routeSpace), [routeSpace]);
+  React.useEffect(() => {
+    if (window.localStorage.getItem(PANEL_KEY) === '0') setPanelOpen(false);
+  }, []);
+  const togglePanel = React.useCallback(() => {
+    setPanelOpen((o) => {
+      window.localStorage.setItem(PANEL_KEY, o ? '0' : '1');
+      return !o;
+    });
+  }, []);
   const items = ALL_ITEMS.filter((i) => visible(i.perm));
   // Prospects récents réels, chargés à l'ouverture de la palette.
   const recent = useApi<{ items: ApiProspectItem[] }>(
@@ -89,6 +121,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setHelp(true);
         return;
       }
+      if (e.key === '[') {
+        e.preventDefault();
+        togglePanel();
+        return;
+      }
       if (e.key.toLowerCase() === 'g') {
         g = Date.now();
         return;
@@ -104,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [items, router]);
+  }, [items, router, togglePanel]);
 
   const go = (href: string) => {
     setPalette(false);
@@ -121,87 +158,168 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <a className="skip-link" href="#contenu">
           {t('app.shell.skip')}
         </a>
-        <div className="grid min-h-dvh bg-canvas text-copy-14 lg:grid-cols-[232px_minmax(0,1fr)]">
-          <aside className="sticky top-0 hidden h-dvh border-r border-line bg-canvas lg:block">
-            <Sidebar onOpenPalette={() => setPalette(true)} onShowShortcuts={() => setHelp(true)} />
+        <div className="flex min-h-dvh bg-rail text-copy-14">
+          {/* Rail des espaces (bureau) */}
+          <aside className="sticky top-0 hidden h-dvh shrink-0 lg:block">
+            <Rail
+              activeSpace={space}
+              onPickSpace={setSpace}
+              onShowShortcuts={() => setHelp(true)}
+            />
           </aside>
-          <div className="flex min-w-0 flex-col">
-            {/* Barre mobile */}
-            <div className="sticky top-0 z-30 flex h-[52px] items-center gap-2 border-b border-line bg-surface px-3 lg:hidden">
-              <Sheet open={mobileNav} onOpenChange={setMobileNav}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('app.nav.openMenu')}
-                  onClick={() => setMobileNav(true)}
-                >
-                  <Menu strokeWidth={1.75} aria-hidden />
-                </Button>
-                <SheetContent
-                  side="left"
-                  closeLabel={t('app.common.close')}
-                  className="bg-canvas p-0"
-                  hideClose
-                >
-                  <SheetTitle className="sr-only">{t('app.nav.main')}</SheetTitle>
-                  <Sidebar
-                    onNavigate={() => setMobileNav(false)}
-                    onOpenPalette={() => {
-                      setMobileNav(false);
-                      setPalette(true);
-                    }}
-                    onShowShortcuts={() => setHelp(true)}
-                  />
-                </SheetContent>
-              </Sheet>
-              <Link href="/home" aria-label={t('app.nav.home')}>
-                <Logo className="h-[22px]" />
-              </Link>
-              <span className="flex-1" />
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t('app.shell.openPalette')}
-                onClick={() => setPalette(true)}
-              >
-                <Search strokeWidth={1.75} aria-hidden />
-              </Button>
-            </div>
-            {app.rolePreview ? (
-              <div className="flex flex-wrap items-center gap-2 border-b border-line bg-ink px-4 py-1.5 text-label-13 text-white sm:px-6">
-                <Eye className="size-4" strokeWidth={1.75} aria-hidden />
-                {t('app.shell.rolePreview', { role: t(`app.roles.${app.org.role}`) })}
+          {/* Panneau des pages de l'espace (bureau, repliable avec « [ ») */}
+          {panelOpen ? (
+            <aside className="sticky top-0 hidden h-dvh w-[244px] shrink-0 lg:block">
+              <SpacePanel spaceId={space} />
+            </aside>
+          ) : null}
+          <div className="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+            <div className="flex min-h-full min-w-0 flex-1 flex-col bg-canvas lg:overflow-clip lg:rounded-xl lg:border lg:border-line lg:shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              {/* Barre de commande */}
+              <div className="sticky top-0 z-30 flex h-[52px] items-center gap-2 border-b border-line bg-canvas/85 px-3 backdrop-blur-md sm:px-4">
+                <Link href="/home" aria-label={t('app.nav.home')} className="lg:hidden">
+                  <LogoMark className="size-6" />
+                </Link>
+                <Tooltip content={t(panelOpen ? 'ui.shell.hidePanel' : 'ui.shell.showPanel')}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="max-lg:hidden"
+                    aria-label={t(panelOpen ? 'ui.shell.hidePanel' : 'ui.shell.showPanel')}
+                    aria-pressed={panelOpen}
+                    onClick={togglePanel}
+                  >
+                    <PanelLeft strokeWidth={1.75} aria-hidden />
+                  </Button>
+                </Tooltip>
                 <button
                   type="button"
-                  className="ml-auto underline underline-offset-2"
-                  onClick={() => {
-                    document.cookie = 'scoutra_ui_role=; Path=/; Max-Age=0';
-                    router.refresh();
-                  }}
+                  onClick={() => setPalette(true)}
+                  className="group flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-line bg-surface px-3 text-left text-label-13 font-normal text-ink-3 transition-colors hover:border-line-strong sm:max-w-[520px]"
                 >
-                  {t('app.shell.rolePreviewReset')}
+                  <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span className="flex-1 truncate">{t('ui.shell.commandBar')}</span>
+                  <Kbd aria-hidden className="max-sm:hidden">
+                    ⌘K
+                  </Kbd>
                 </button>
+                <span className="flex-1 max-sm:hidden" />
+                <Notifications />
+                {visible(['campaign:write']) ? (
+                  <Link
+                    href="/search"
+                    className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-accent px-3 text-label-14 text-on-accent transition-colors hover:bg-accent-hover max-sm:size-9 max-sm:justify-center max-sm:px-0"
+                    aria-label={t('app.shell.newSearch')}
+                  >
+                    <Plus className="size-4" strokeWidth={2} aria-hidden />
+                    <span className="max-sm:hidden">{t('app.shell.newSearch')}</span>
+                  </Link>
+                ) : null}
               </div>
-            ) : null}
-            {blocked.length ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/25 bg-warn-soft px-4 py-2 text-label-13 text-warn sm:px-6">
-                <ShieldAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                <span className="min-w-0 flex-1">
-                  {t('app.shell.twoFactorBanner', { actions: blocked.join(', ') })}
-                </span>
-                <Link
-                  href="/two-factor/setup?next=/home"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  {t('app.shell.twoFactorCta')}
-                </Link>
-              </div>
-            ) : null}
-            <main id="contenu" className="min-w-0 flex-1">
-              {children}
-            </main>
+              {app.rolePreview ? (
+                <div className="flex flex-wrap items-center gap-2 border-b border-line bg-ink px-4 py-1.5 text-label-13 text-surface sm:px-6">
+                  <Eye className="size-4" strokeWidth={1.75} aria-hidden />
+                  {t('app.shell.rolePreview', { role: t(`app.roles.${app.org.role}`) })}
+                  <button
+                    type="button"
+                    className="ml-auto underline underline-offset-2"
+                    onClick={() => {
+                      document.cookie = 'scoutra_ui_role=; Path=/; Max-Age=0';
+                      router.refresh();
+                    }}
+                  >
+                    {t('app.shell.rolePreviewReset')}
+                  </button>
+                </div>
+              ) : null}
+              {blocked.length ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/25 bg-warn-soft px-4 py-2 text-label-13 text-warn sm:px-6">
+                  <ShieldAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    {t('app.shell.twoFactorBanner', { actions: blocked.join(', ') })}
+                  </span>
+                  <Link
+                    href="/two-factor/setup?next=/home"
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    {t('app.shell.twoFactorCta')}
+                  </Link>
+                </div>
+              ) : null}
+              <main id="contenu" className="min-w-0 flex-1 pb-[84px] lg:pb-0">
+                {children}
+              </main>
+            </div>
           </div>
         </div>
+
+        {/* Barre d'onglets (mobile) : un onglet par espace, les pages s'ouvrent dans une feuille. */}
+        <nav
+          aria-label={t('ui.shell.spaces')}
+          className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+          style={{ gridTemplateColumns: `repeat(${Math.min(spaces.length, 5)}, minmax(0, 1fr))` }}
+        >
+          {spaces.slice(0, 4).map((s) => {
+            const Icon = s.icon;
+            const active = s.id === routeSpace;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setMobileSpace(s.id)}
+                aria-current={active ? 'true' : undefined}
+                className={cn(
+                  'grid h-[60px] place-content-center justify-items-center gap-1 text-[11px] font-medium text-ink-3',
+                  active && 'text-ink',
+                )}
+              >
+                <Icon
+                  className={cn('size-5', active && 'text-accent-text')}
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+                {t(s.label)}
+              </button>
+            );
+          })}
+          {spaces.length > 4 ? (
+            <button
+              type="button"
+              onClick={() => setMobileSpace('org')}
+              className={cn(
+                'grid h-[60px] place-content-center justify-items-center gap-1 text-[11px] font-medium text-ink-3',
+                spaces.slice(4).some((s) => s.id === routeSpace) && 'text-ink',
+              )}
+            >
+              <MoreHorizontal className="size-5" strokeWidth={1.75} aria-hidden />
+              {t('ui.shell.more')}
+            </button>
+          ) : null}
+        </nav>
+        <Sheet open={mobileSpace !== null} onOpenChange={(o) => !o && setMobileSpace(null)}>
+          <SheetContent side="bottom" closeLabel={t('app.common.close')} className="lg:hidden">
+            <SheetTitle className="sr-only">{t('app.nav.main')}</SheetTitle>
+            <div className="grid gap-4 overflow-y-auto px-3 pb-4 pt-3">
+              <span className="mx-auto h-1 w-10 rounded-full bg-line-strong" aria-hidden />
+              <OrgSwitcher />
+              {(mobileSpace === 'org' && spaces.length > 4
+                ? spaces.slice(4)
+                : spaces.filter((s) => s.id === mobileSpace)
+              ).map((s) => (
+                <div key={s.id} className="grid gap-0.5">
+                  <p className="px-2.5 pb-1 text-label-12 text-ink-3">{t(s.label)}</p>
+                  {s.items.map((i) => (
+                    <NavLink key={i.id} item={i} onNavigate={() => setMobileSpace(null)} />
+                  ))}
+                </div>
+              ))}
+              <CreditsMeter onNavigate={() => setMobileSpace(null)} />
+              <div className="border-t border-line pt-2">
+                <UserMenu onShowShortcuts={() => setHelp(true)} />
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         <CommandDialog open={palette} onOpenChange={setPalette} title={t('app.shell.commandTitle')}>
           <CommandInput placeholder={t('app.shell.searchPlaceholder')} />
@@ -235,6 +353,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Languages aria-hidden strokeWidth={1.75} />
                 {t('app.shell.switchLanguage')}
+              </CommandItem>
+              <CommandItem
+                onSelect={() => {
+                  setPalette(false);
+                  applyTheme(resolvedTheme() === 'dark' ? 'light' : 'dark');
+                }}
+              >
+                <SunMoon aria-hidden strokeWidth={1.75} />
+                {t('ui.theme.toggle')}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -299,6 +426,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {[
                 [t('app.shell.openPalette'), ['⌘', 'K']],
                 [t('app.shell.showShortcuts'), ['?']],
+                [t('ui.shell.togglePanel'), ['[']],
                 ...items
                   .filter((i) => i.key)
                   .map((i) => [t(i.label), ['G', i.key!.toUpperCase()]] as const),

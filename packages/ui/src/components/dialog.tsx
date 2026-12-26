@@ -16,7 +16,7 @@ export function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        'fixed inset-0 z-50 bg-[rgba(18,20,26,0.32)] data-[state=open]:animate-[sc-fade-in_180ms_var(--ease-out-soft)]',
+        'fixed inset-0 z-50 bg-[rgba(8,9,12,0.42)] backdrop-blur-[2px] data-[state=open]:animate-[sc-fade-in_180ms_var(--ease-out-soft)]',
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-[12vh] z-50 grid max-h-[80vh] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 gap-4 overflow-y-auto rounded-lg border border-line bg-surface p-5 text-copy-14 text-ink shadow-pop outline-none data-[state=open]:animate-[sc-pop-in_180ms_var(--ease-out-soft)]',
+          'fixed left-1/2 top-[12vh] z-50 grid max-h-[80vh] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 gap-4 overflow-y-auto rounded-xl border border-line bg-surface p-6 text-copy-14 text-ink shadow-window outline-none data-[state=open]:animate-[sc-pop-in_180ms_var(--ease-out-soft)]',
           className,
         )}
         {...props}

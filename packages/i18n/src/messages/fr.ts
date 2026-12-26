@@ -1,3 +1,4 @@
+import { uiFr } from './ui.fr';
 /**
  * Messages français (langue de référence : toutes les clés existent ici).
  * Organisation par espace de noms. L'interface (frontend) ajoute ses propres espaces.
@@ -1848,4 +1849,5 @@ export const fr = {
     recent: 'Campagnes récentes',
   },
   // </ui:crm>
+  ui: uiFr,
 } as const;

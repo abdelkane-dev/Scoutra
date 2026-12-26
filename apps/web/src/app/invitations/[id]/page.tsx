@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, locale, s, { t }] = await Promise.all([params, getLocale(), getSession(), getT()]);
   return (
-    <I18nProvider locale={locale} messages={pickMessages(locale, ['common', 'auth', 'app'])}>
+    <I18nProvider locale={locale} messages={pickMessages(locale, ['common', 'auth', 'app', 'ui'])}>
       <AuthShell>
         <AuthHeading title={t('auth.invitation.title')} />
         <InvitationPanel id={id} signedIn={!!s} />

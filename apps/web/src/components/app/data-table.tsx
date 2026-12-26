@@ -265,17 +265,17 @@ export function DataTable<T>({
       {/* Barre d'actions groupées */}
       {sel.length && bulkActions ? (
         <div
-          className="flex flex-wrap items-center gap-2 border-b border-line bg-ink px-3 py-1.5 text-label-13 text-white"
+          className="flex flex-wrap items-center gap-2 border-b border-line bg-ink px-3 py-1.5 text-label-13 text-surface"
           role="region"
           aria-label={t('app.common.selected', { n: sel.length })}
         >
           <span className="tnum">{t('app.common.selected', { n: sel.length })}</span>
-          <span className="mx-1 h-4 w-px bg-white/20" aria-hidden />
+          <span className="mx-1 h-4 w-px bg-surface/20" aria-hidden />
           {bulkActions(sel, () => setSel([]))}
           <span className="flex-1" />
           <button
             type="button"
-            className="rounded-sm px-2 py-1 text-white/80 hover:bg-white/10 hover:text-white"
+            className="rounded-sm px-2 py-1 text-surface/80 hover:bg-surface/10 hover:text-surface"
             onClick={() => setSel([])}
           >
             {t('app.common.deselect')}
@@ -357,7 +357,7 @@ export function DataTable<T>({
                   data-active={activeId === id}
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   className={cn(
-                    'h-11 border-t border-line transition-colors hover:bg-[#fafafb] data-[state=selected]:bg-accent-soft/60 data-[active=true]:bg-accent-soft data-[active=true]:shadow-[inset_2px_0_0_var(--accent)]',
+                    'h-11 border-t border-line transition-colors hover:bg-canvas data-[state=selected]:bg-accent-soft/60 data-[active=true]:bg-accent-soft data-[active=true]:shadow-[inset_2px_0_0_var(--accent)]',
                     onRowClick && 'cursor-pointer',
                   )}
                 >

@@ -16,7 +16,7 @@ export function Checkbox({
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator className="text-white">
+      <CheckboxPrimitive.Indicator className="text-surface">
         {props.checked === 'indeterminate' ? (
           <Minus className="size-3" strokeWidth={2.5} aria-hidden />
         ) : (

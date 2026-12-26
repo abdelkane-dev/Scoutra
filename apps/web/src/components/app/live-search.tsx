@@ -340,7 +340,7 @@ export function LiveRun({ id, onReset }: { id: string; onReset: () => void }) {
                   <tr
                     key={p.id}
                     onClick={() => setOpen(p.id)}
-                    className="h-12 cursor-pointer border-t border-line first:border-0 hover:bg-[#fafafb]"
+                    className="h-12 cursor-pointer border-t border-line first:border-0 hover:bg-canvas"
                   >
                     <td className="max-w-0 pl-4 pr-3">
                       <b className="block truncate font-semibold">{p.displayName}</b>

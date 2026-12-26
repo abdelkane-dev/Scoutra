@@ -923,7 +923,7 @@ export function InboxView() {
                       setMobileOpen(true);
                     }}
                     aria-current={active?.prospectId === th.prospectId ? 'true' : undefined}
-                    className="grid w-full gap-0.5 px-4 py-3 text-left hover:bg-[#fafafb] aria-[current=true]:bg-accent-soft aria-[current=true]:shadow-[inset_2px_0_0_var(--accent)]"
+                    className="grid w-full gap-0.5 px-4 py-3 text-left hover:bg-canvas aria-[current=true]:bg-accent-soft aria-[current=true]:shadow-[inset_2px_0_0_var(--accent)]"
                   >
                     <span className="flex items-center gap-2">
                       {th.awaitingAction ? (
@@ -980,14 +980,14 @@ export function InboxView() {
                         className={cn(
                           'max-w-[78%] rounded-md px-3 py-2.5 text-copy-14',
                           m.from === 'me'
-                            ? 'justify-self-end bg-ink text-white'
+                            ? 'justify-self-end bg-ink text-surface'
                             : 'border border-line bg-surface',
                         )}
                       >
                         <p
                           className={cn(
                             'mb-1 text-label-12',
-                            m.from === 'me' ? 'text-white/70' : 'text-ink-3',
+                            m.from === 'me' ? 'text-surface/70' : 'text-ink-3',
                           )}
                         >
                           {m.from === 'me' ? t('work.inbox.me') : active.prospectName},{' '}
@@ -1399,7 +1399,7 @@ export function SequencesView() {
                   type="button"
                   onClick={() => setActiveId(s.id)}
                   aria-current={s.id === seq.id ? 'true' : undefined}
-                  className="grid w-full gap-1 px-4 py-3 text-left hover:bg-[#fafafb] aria-[current=true]:bg-accent-soft aria-[current=true]:shadow-[inset_2px_0_0_var(--accent)]"
+                  className="grid w-full gap-1 px-4 py-3 text-left hover:bg-canvas aria-[current=true]:bg-accent-soft aria-[current=true]:shadow-[inset_2px_0_0_var(--accent)]"
                 >
                   <span className="text-label-14 font-semibold">{s.name}</span>
                   <span className="flex gap-3 text-label-12 font-normal text-ink-3 tnum">

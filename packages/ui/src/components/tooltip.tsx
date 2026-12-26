@@ -25,7 +25,7 @@ export function Tooltip({
           side={side}
           sideOffset={6}
           className={cn(
-            'z-50 max-w-64 rounded-sm bg-ink px-2 py-1 text-label-12 text-white shadow-pop data-[state=delayed-open]:animate-[sc-fade-in_120ms_var(--ease-out-soft)]',
+            'z-50 max-w-64 rounded-sm bg-ink px-2 py-1 text-label-12 text-surface shadow-pop data-[state=delayed-open]:animate-[sc-fade-in_120ms_var(--ease-out-soft)]',
             className,
           )}
         >

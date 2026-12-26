@@ -12,7 +12,7 @@ export const badgeVariants = cva(
         neutral: 'bg-sunken text-ink-2',
         outline: 'border border-line bg-surface text-ink-2',
         accent: 'bg-accent-soft text-accent-text',
-        ink: 'bg-ink text-white',
+        ink: 'bg-ink text-surface',
       },
     },
     defaultVariants: { tone: 'neutral' },
@@ -148,7 +148,7 @@ export function Avatar({
     <span
       aria-hidden
       className={cn(
-        'grid shrink-0 place-items-center rounded-full bg-[#dfe3ea] font-semibold text-ink',
+        'grid shrink-0 place-items-center rounded-full bg-sunken ring-1 ring-inset ring-line font-semibold text-ink',
         size === 'sm' && 'size-5 text-[9.5px]',
         size === 'md' && 'size-[26px] text-[11px]',
         size === 'lg' && 'size-9 text-[13px]',

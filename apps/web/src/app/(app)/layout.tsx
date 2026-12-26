@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     'prefs',
     'live',
     'crm',
+    'ui',
   ]);
   return (
     <I18nProvider locale={locale} messages={messages}>

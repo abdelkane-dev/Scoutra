@@ -21,6 +21,11 @@ import {
   Settings,
   FileText,
   LifeBuoy,
+  Compass,
+  Send,
+  Gauge,
+  Building2,
+  CalendarDays,
   type LucideIcon,
 } from 'lucide-react';
 import type { Action } from '@scoutra/auth';
@@ -226,3 +231,83 @@ export const HELP: NavItem[] = [
 ];
 
 export const ALL_ITEMS: NavItem[] = [...PRIMARY, ...SECTIONS.flatMap((s) => s.items), ...HELP];
+
+/* ------------------------------------------------------------------------------------------ */
+/* Navigation v2 : six espaces (rail) contenant chacun leurs pages (panneau). Charte v2 §8.     */
+/* ------------------------------------------------------------------------------------------ */
+
+export interface NavSpace {
+  id: 'home' | 'prospect' | 'base' | 'engage' | 'steer' | 'org';
+  label: MessageKey;
+  hint: MessageKey;
+  icon: LucideIcon;
+  items: NavItem[];
+}
+
+const byId = (id: string) => ALL_ITEMS.find((i) => i.id === id)!;
+
+export const SPACES: NavSpace[] = [
+  {
+    id: 'home',
+    label: 'ui.spaces.home',
+    hint: 'ui.spaces.homeHint',
+    icon: Home,
+    items: [byId('home'), byId('inbox'), { ...byId('tasks'), icon: CalendarDays }],
+  },
+  {
+    id: 'prospect',
+    label: 'ui.spaces.prospect',
+    hint: 'ui.spaces.prospectHint',
+    icon: Compass,
+    items: [
+      { ...byId('search'), label: 'ui.nav.newSearch' },
+      byId('saved'),
+      byId('playbooks'),
+      byId('signals'),
+      byId('campaigns'),
+    ],
+  },
+  {
+    id: 'base',
+    label: 'ui.spaces.base',
+    hint: 'ui.spaces.baseHint',
+    icon: Database,
+    items: [byId('prospects'), byId('leads'), byId('contacts')],
+  },
+  {
+    id: 'engage',
+    label: 'ui.spaces.engage',
+    hint: 'ui.spaces.engageHint',
+    icon: Send,
+    items: [byId('pipeline'), byId('sequences'), byId('automations')],
+  },
+  {
+    id: 'steer',
+    label: 'ui.spaces.steer',
+    hint: 'ui.spaces.steerHint',
+    icon: Gauge,
+    items: [byId('analytics'), byId('team'), byId('exports')],
+  },
+  {
+    id: 'org',
+    label: 'ui.spaces.org',
+    hint: 'ui.spaces.orgHint',
+    icon: Building2,
+    items: [byId('integrations'), byId('compliance'), byId('settings'), byId('docs'), byId('help')],
+  },
+];
+
+export function isActivePath(pathname: string, href: string) {
+  if (href === '/search') return pathname === '/search';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Espace qui contient la page courante (le plus long préfixe gagne). */
+export function spaceForPath(pathname: string): NavSpace {
+  let best: { space: NavSpace; len: number } | null = null;
+  for (const space of SPACES)
+    for (const item of space.items)
+      if (isActivePath(pathname, item.href) && (!best || item.href.length > best.len))
+        best = { space, len: item.href.length };
+  return best?.space ?? SPACES[0]!;
+}
