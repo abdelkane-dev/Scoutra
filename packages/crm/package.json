@@ -10,8 +10,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@scoutra/agents": "workspace:*",
     "@scoutra/auth": "workspace:*",
     "@scoutra/compliance": "workspace:*",
+    "@scoutra/connectors": "workspace:*",
     "@scoutra/core": "workspace:*",
     "@scoutra/crypto": "workspace:*",
     "@scoutra/db": "workspace:*",

@@ -1,4 +1,4 @@
-import { ALL_CONNECTORS, websiteManifest } from '@scoutra/connectors';
+import { ALL_CONNECTORS, rightsFor, websiteManifest } from '@scoutra/connectors';
 import { withTenant } from '@scoutra/db';
 import { availableKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
@@ -40,6 +40,7 @@ export const GET = apiRoute({ action: 'org:read' }, async ({ ctx }) => {
       countries: m.countries,
       dataLicense: m.dataLicense ?? null,
       legalNotes: m.legalNotes,
+      rights: rightsFor(m.code),
     };
   });
   return json({

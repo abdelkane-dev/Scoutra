@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
-import { allowedChannelsOf, canDisclose } from '@scoutra/agents';
 import {
   exportLogFilters,
   memberNames,
   notSuppressed,
+  outputProspects,
   prospectWhere,
   savedFiltersSchema,
   toCsv,
@@ -88,37 +87,13 @@ export const POST = apiRoute(
         .orderBy(sql`${p.score} desc nulls last`)
         .limit(MAX_ROWS);
       const names = await memberNames(tx);
-      const contacts =
-        body.includeContacts && rows.length
-          ? await tx
-              .select()
-              .from(schema.contacts)
-              .where(
-                inArray(
-                  schema.contacts.prospectId,
-                  rows.map((r) => r.id),
-                ),
-              )
-          : [];
-      const value = (r: (typeof rows)[number], channel: 'email' | 'phone') => {
-        const allowed = allowedChannelsOf(r.channelDecisions);
-        if (!canDisclose({ channel, delivered: !!r.deliveredAt, allowedChannels: allowed }))
-          return '';
-        const c = contacts.find(
-          (x) =>
-            x.prospectId === r.id && x.channel === channel && x.verificationStatus !== 'invalid',
-        );
-        if (!c) return '';
-        try {
-          return decryptSecret(
-            c.valueEncrypted as EncryptedSecret,
-            { orgId: ctx.orgId, purpose: `contact:${channel}` },
-            keyring,
-          );
-        } catch {
-          return '';
-        }
-      };
+      // Droits des sources : chaque champ exporté a une preuve d'une source exportable.
+      const { items, restricted } = await outputProspects(tx, rows, {
+        orgId: ctx.orgId,
+        channel: 'export',
+        keyring,
+        includeContacts: body.includeContacts,
+      });
       const header = [
         'name',
         'kind',
@@ -133,21 +108,23 @@ export const POST = apiRoute(
         'phone',
         'sources',
         'delivered_at',
+        'licenses',
       ];
-      const data = rows.map((r) => [
-        r.displayName,
+      const data = items.map((r) => [
+        r.name,
         r.kind,
         r.countryCode,
         r.city,
-        r.websiteDomain,
+        r.website,
         r.score,
-        r.stageKey,
+        r.stage,
         r.qualification,
         r.ownerUserId ? (names.get(r.ownerUserId)?.name ?? '') : '',
-        body.includeContacts ? value(r, 'email') : '',
-        body.includeContacts ? value(r, 'phone') : '',
-        r.sourceCodes.join(' '),
+        r.contacts.find((c) => c.channel === 'email')?.value ?? '',
+        r.contacts.find((c) => c.channel === 'phone')?.value ?? '',
+        r.sources.join(' '),
         r.deliveredAt,
+        r.attributions.join(' | '),
       ]);
       const [log] = await tx
         .insert(schema.exportLogs)
@@ -173,10 +150,13 @@ export const POST = apiRoute(
         targetId: log!.id,
         metadata: { rows: data.length, includeContacts: body.includeContacts },
       });
-      return body.format === 'xlsx' ? new Uint8Array(toXlsx(header, data)) : toCsv(header, data);
+      return {
+        restricted,
+        body: body.format === 'xlsx' ? new Uint8Array(toXlsx(header, data)) : toCsv(header, data),
+      };
     });
     const filename = `${body.name.replace(/[^\w.-]+/g, '_').slice(0, 60) || 'export'}.${body.format}`;
-    return new Response(file, {
+    return new Response(file.body, {
       status: 200,
       headers: {
         'content-type':
@@ -185,6 +165,7 @@ export const POST = apiRoute(
             : 'text/csv; charset=utf-8',
         'content-disposition': `attachment; filename="${filename}"`,
         'cache-control': 'no-store',
+        'x-scoutra-restricted': String(file.restricted),
         'x-content-type-options': 'nosniff',
       },
     });

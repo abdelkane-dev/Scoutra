@@ -23,3 +23,9 @@ export function containsTerm(haystack: string, term: string): boolean {
   const t = fold(term).trim();
   return t.length > 1 && fold(haystack).includes(t);
 }
+
+/** Le site affiche-t-il le nom de la fiche (comparaison normalisée) ? */
+export function siteShowsName(name: string, texts: (string | null | undefined)[]): boolean {
+  const n = normalizeName(name);
+  return n.length >= 3 && texts.some((t) => !!t && normalizeName(t).includes(n));
+}

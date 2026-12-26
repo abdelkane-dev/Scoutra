@@ -4,6 +4,7 @@ import {
   legalAudience,
   playbookFor,
   scoreProspect,
+  siteShowsName,
   verifyEmail,
   verifyPhone,
   type Draft,
@@ -153,6 +154,22 @@ export async function handleProcess(
         legalBasis: 'legitimate_interest',
         country: pr.countryCode,
       };
+      // Le site lui-même prouve le domaine, et le nom s'il l'affiche : droits de sortie par champ.
+      if (site.reachable) {
+        const proof = {
+          organizationId: orgId,
+          prospectId: pr.id,
+          sourceCode: 'website',
+          sourceUrl: src.url,
+          collectedAt: deps.now(),
+          legalBasis: 'legitimate_interest' as const,
+          countryCode: pr.countryCode,
+        };
+        const rows = [{ ...proof, fieldPath: 'website_domain' }];
+        if (siteShowsName(pr.displayName, [site.title, site.description]))
+          rows.push({ ...proof, fieldPath: 'display_name' });
+        await tx.insert(schema.evidence).values(rows);
+      }
       for (const e of site.emails.slice(0, 3))
         await insertContact(deps, tx, {
           orgId,

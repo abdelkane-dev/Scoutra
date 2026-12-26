@@ -9,7 +9,9 @@ import {
   companiesHouseConnector,
   crtshConnector,
   frRechercheEntreprisesConnector,
+  fetchPlaceDetails,
   googlePlacesConnector,
+  rightsFor,
   normalizeDomain,
   osmConnector,
   overpassQuery,
@@ -151,25 +153,42 @@ describe('OpenStreetMap', () => {
   });
 });
 
-describe('Google Places (New)', () => {
-  it('POST searchText avec masque de champs ; fermés écartés', async () => {
-    const { ctx, calls } = ctxWith([[/places.googleapis.com/, 200, fx('places.json')]], {
+describe('Google Places (New) : consultation en direct seulement', () => {
+  const live = {
+    id: 'ChIJ_fictif_1',
+    displayName: { text: 'Clinique Exemple' },
+    formattedAddress: 'Rue 10, Dakar',
+    internationalPhoneNumber: '+221 33 900 00 00',
+    websiteUri: 'https://clinique.example.sn/',
+  };
+  it('ne produit aucun candidat à enregistrer (droits de la source)', async () => {
+    const { ctx, calls } = ctxWith([], { google_places: 'g' });
+    expect(googlePlacesConnector.buildQueries(spec)).toEqual([]);
+    const r = await googlePlacesConnector.search(
+      { text: 'clinique', country: 'SN', intent: 'entities', limit: 5 },
+      ctx,
+    );
+    expect(r.candidates).toEqual([]);
+    expect(calls).toHaveLength(0);
+    expect(rightsFor('google_places')).toMatchObject({ store: false, export: false, api: false });
+  });
+  it('détails relus à la demande, avec masque de champs', async () => {
+    const { ctx, calls } = ctxWith([[/places.googleapis.com/, 200, JSON.stringify(live)]], {
       google_places: 'g',
     });
-    const r = await googlePlacesConnector.search(googlePlacesConnector.buildQueries(spec)[0]!, ctx);
-    expect(calls[0]!.req?.method).toBe('POST');
-    expect(calls[0]!.req?.headers?.['x-goog-fieldmask']).toContain('places.websiteUri');
-    expect(r.candidates).toHaveLength(1);
-    expect(r.candidates[0]).toMatchObject({
-      externalId: 'gplace:ChIJ_fictif_1',
-      phones: ['+221 33 900 00 00'],
+    const p = await fetchPlaceDetails('ChIJ_fictif_1', ctx);
+    expect(calls[0]!.url).toBe('https://places.googleapis.com/v1/places/ChIJ_fictif_1');
+    expect(calls[0]!.req?.headers?.['x-goog-fieldmask']).toContain('displayName');
+    expect(p).toMatchObject({ name: 'Clinique Exemple', phone: '+221 33 900 00 00' });
+    await expect(fetchPlaceDetails('../secret', ctx)).rejects.toMatchObject({
+      code: 'invalid_query',
     });
   });
   it('429 : erreur réessayable', async () => {
     const { ctx } = ctxWith([[/places/, 429, '{}']], { google_places: 'g' });
-    await expect(
-      googlePlacesConnector.search(googlePlacesConnector.buildQueries(spec)[0]!, ctx),
-    ).rejects.toMatchObject({ retryable: true });
+    await expect(fetchPlaceDetails('ChIJ_fictif_1', ctx)).rejects.toMatchObject({
+      retryable: true,
+    });
   });
 });
 
@@ -248,14 +267,16 @@ describe('sélection des sources (mode dégradé, garde-fou, disjoncteur)', () =
     const s = selectConnectors({ ...base, hasKey: () => false });
     expect(s.selected.map((c) => c.manifest.code)).toEqual(['osm_overpass', 'crtsh']);
     expect(s.degraded).toBe(true);
-    expect(s.excluded).toContainEqual({ code: 'google_places', reason: 'missing_key' });
+    expect(s.excluded).toContainEqual({ code: 'google_places', reason: 'live_only' });
+    expect(s.excluded).toContainEqual({ code: 'search_brave', reason: 'live_only' });
     expect(s.excluded).toContainEqual({ code: 'search_searxng', reason: 'missing_service' });
   });
-  it('un seul moteur web ; économie (70 %) écarte Places ; gratuit seul à 100 %', () => {
+  it('un seul moteur web ; économie (70 %) ; Places jamais dans une recherche ; gratuit seul à 100 %', () => {
     const all = selectConnectors({
       ...base,
       hasKey: () => true,
       config: { searxngUrl: 'http://s' },
+      searchProviders: ['serper', 'searxng'],
     });
     expect(all.selected.filter((c) => c.manifest.code.startsWith('search_'))).toHaveLength(1);
     expect(all.degraded).toBe(false);

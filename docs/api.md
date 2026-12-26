@@ -685,3 +685,37 @@ clé, les emails s'affichent dans la console.
 - Organisation suspendue : les tâches du worker attendent la réactivation ; les invitations ne
   peuvent être ni acceptées ni annulées.
 - Conservation : une campagne en pause protège ses prospects 30 jours seulement.
+
+## Droits de redistribution par source (lot 0)
+
+Chaque source déclare `rights` : `{ "redistribution": "allowed|attribution|share_alike|forbidden",
+"store": bool, "display": bool, "export": bool, "api": bool, "attribution": "texte" | null }`.
+`export` = fichiers CSV/XLSX ; `api` = API publique, webhooks, MCP et n8n. Une source inconnue
+n'est ni exportable ni exposée (refus par défaut).
+
+| Source | Stockage | Export | API | Pourquoi |
+| --- | --- | --- | --- | --- |
+| `scoutra_index` (Overture Places) | oui | oui | oui (attribution) | CDLA-Permissive 2.0, Apache 2.0, CC0 |
+| `website` (site de l'entreprise) | oui | oui | oui | coordonnées professionnelles publiées par l'entité |
+| `companies_house`, `crtsh`, `fr_recherche_entreprises` | oui | oui | oui | registres ouverts, journaux publics |
+| `osm_overpass` | oui | oui (ODbL) | non | partage à l'identique : en attente d'avis juridique |
+| `search_serper`, `search_tavily`, `search_searxng` | oui | oui | non | droits de redistribution non confirmés |
+| `search_brave` | non | non | non | conditions Brave : ni stockage ni base de résultats |
+| `google_places` | **`place_id` seul** | non | non | politique Google Places |
+
+- `GET /api/integrations` : chaque élément porte `rights`.
+- `GET /api/campaigns/:id` et la fiche cible : les sources non stockables sont écartées des
+  recherches, avec la raison `live_only`.
+- `POST /api/exports` : chaque champ (nom, site, ville, coordonnées, signaux) n'est écrit que s'il a
+  une preuve d'une source exportable ; une fiche sans nom exportable est omise (en-tête de réponse
+  `x-scoutra-restricted: <nombre>`). Colonne ajoutée en fin : `licenses`.
+- Purge (worker, au démarrage puis toutes les 6 h) : les contenus de sources non stockables déjà en
+  base sont effacés (la fiche garde `place_id`), journalisé `compliance.source_rights_purged`.
+
+### `GET /api/prospects/:id/live` (action `prospect:read`, 30/min)
+
+Relit **en direct** la fiche Google Places d'un prospect qui a un `place_id`, avec la clé de
+l'organisation (sinon clé plateforme). Rien n'est enregistré.
+`{ "provider": "google_places", "attribution": "Google Maps", "stored": false, "place": { "name",
+"address", "phone", "website", "mapsUrl", "businessStatus" } }`. Erreurs : `404 not_found`
+(prospect hors portée, sans `place_id`, ou aucune clé Google configurée).

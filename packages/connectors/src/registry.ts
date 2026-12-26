@@ -1,5 +1,6 @@
 import type { ProspectKind, ScoutraMode, TargetSpec } from '@scoutra/core';
 import type { CircuitBreaker } from './breaker';
+import { rightsFor } from './rights';
 import { googlePlacesConnector } from './sources/google-places';
 import { osmConnector } from './sources/osm';
 import { crtshConnector } from './sources/crtsh';
@@ -37,6 +38,7 @@ export type ExclusionReason =
   | 'missing_service'
   | 'cost_guard'
   | 'circuit_open'
+  | 'live_only'
   | 'search_provider_already_chosen';
 
 export interface Selection {
@@ -96,6 +98,8 @@ export function selectConnectors(o: SelectOptions): Selection {
     )
       exclude('country');
     else if (!m.availableIn.includes(o.mode)) exclude('mode');
+    // Contenu non conservable (droits de la source) : jamais dans une recherche enregistrée.
+    else if (!rightsFor(m.code).store) exclude('live_only');
     else if (m.requiresKey && !o.hasKey(m.requiresKey)) exclude('missing_key');
     else if (m.requiresServiceUrl && !o.config[`${m.requiresServiceUrl}Url`])
       exclude('missing_service');

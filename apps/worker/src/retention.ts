@@ -1,4 +1,4 @@
-import { purgeExpired } from '@scoutra/crm';
+import { purgeExpired, runRightsPurge } from '@scoutra/crm';
 import type { Database } from '@scoutra/db';
 
 /** Purge par durée de conservation : au démarrage puis toutes les 6 heures. */
@@ -8,6 +8,9 @@ export function startRetentionPurge(db: Database, everyMs = 6 * 3_600_000): () =
     if (running) return;
     running = true;
     try {
+      // Droits des sources d'abord : contenus non conservables retirés (idempotent).
+      const purged = await runRightsPurge(db);
+      if (purged) console.info(`[worker] droits des sources : ${purged} fiche(s) nettoyée(s)`);
       const r = await purgeExpired(db);
       if (r.delivered || r.undelivered || r.failed)
         console.info(

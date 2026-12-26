@@ -120,6 +120,13 @@
       "when": 1798301888762,
       "tag": "0016_mfa_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798307270781,
+      "tag": "0017_source_rights",
+      "breakpoints": true
     }
   ]
 }

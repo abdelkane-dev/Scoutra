@@ -1,4 +1,5 @@
 import { uiFr } from './ui.fr';
+import { v2Fr } from './v2.fr';
 /**
  * Messages français (langue de référence : toutes les clés existent ici).
  * Organisation par espace de noms. L'interface (frontend) ajoute ses propres espaces.
@@ -1855,4 +1856,5 @@ export const fr = {
   },
   // </ui:crm>
   ui: uiFr,
+  v2: v2Fr,
 } as const;

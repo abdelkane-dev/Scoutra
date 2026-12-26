@@ -32,3 +32,11 @@ export async function notificationTargets(
   );
   return res.rows.map((r) => ({ organizationId: r.organization_id, userId: r.user_id }));
 }
+
+/** Organisations ayant des fiches issues de sources non stockables, pas encore purgées. */
+export async function rightsPurgeOrgs(db: Database, sources: string[]): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_rights_purge_orgs(${sql.param(sources)}::text[])`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

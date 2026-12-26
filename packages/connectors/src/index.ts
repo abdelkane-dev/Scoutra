@@ -1,6 +1,7 @@
 export * from './types';
 export * from './util';
 export * from './breaker';
+export * from './rights';
 export * from './http';
 export * from './registry';
 export * from './sources/web-search';
