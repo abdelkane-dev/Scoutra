@@ -34,6 +34,10 @@ export const uiFr = {
     more: 'Plus',
     trialHint:
       'Sans abonnement : l’essai de 100 crédits est offert à la première recherche de votre première organisation.',
+    trialReady: 'Essai de {n} crédits offert au lancement de votre première recherche.',
+    trialOtherOrg:
+      'L’essai gratuit est réservé à la première organisation de votre compte. Choisissez une formule pour obtenir des crédits.',
+    trialUsed: 'Crédits épuisés. Choisissez une formule ou ajoutez un pack.',
     creditsOfTotal: '{left} / {total}',
   },
   home: {
@@ -233,5 +237,10 @@ export const uiFr = {
       'Aucune campagne en cours. Les recherches lancées apparaissent ici pendant que les agents travaillent.',
     summary: '{n} terminées, {delivered} prospects livrés',
     history: 'Toutes les campagnes',
+  },
+  meta: {
+    prospects: 'Tous les prospects livrés, avec leur score, leur source et leur étape.',
+    tasks: 'Vos relances et rendez-vous, groupés par échéance.',
+    pipeline: 'Chaque prospect suivi de la première prise de contact à la vente.',
   },
 };

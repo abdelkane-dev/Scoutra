@@ -27,6 +27,7 @@ import type { MessageKey } from '@scoutra/i18n';
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { useApi } from '@/lib/use-api';
 import { apiSend } from '@/lib/api';
+import { trialMessage } from '@/lib/trial';
 import type {
   ApiCampaignList,
   ApiCredits,
@@ -472,12 +473,11 @@ export function HomeDashboard({ suggested }: { suggested: string[] }) {
       : {
           label: t('home.kpi.credits'),
           value: credits.data?.balance !== undefined ? fmt.n(credits.data.balance) : '…',
-          note:
-            credits.data?.balance === 0 && !credits.data.buckets?.length
-              ? t('ui.shell.trialHint')
-              : credits.data?.plan
-                ? t('ui.home.planMonthly', { n: fmt.n(credits.data.plan.monthlyCredits) })
-                : t('ui.home.creditsNote'),
+          note: trialMessage(credits.data, t)
+            ? trialMessage(credits.data, t)!
+            : credits.data?.plan
+              ? t('ui.home.planMonthly', { n: fmt.n(credits.data.plan.monthlyCredits) })
+              : t('ui.home.creditsNote'),
         },
   ];
 

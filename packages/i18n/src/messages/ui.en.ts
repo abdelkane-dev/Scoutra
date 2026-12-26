@@ -37,6 +37,10 @@ export const uiEn: Widen<typeof uiFr> = {
     more: 'More',
     trialHint:
       'No subscription: the 100-credit trial is granted on the first search of your first organization.',
+    trialReady: '{n}-credit trial granted when you launch your first search.',
+    trialOtherOrg:
+      'The free trial is reserved for the first organization of your account. Choose a plan to get credits.',
+    trialUsed: 'Credits used up. Choose a plan or add a pack.',
     creditsOfTotal: '{left} / {total}',
   },
   home: {
@@ -232,5 +236,10 @@ export const uiEn: Widen<typeof uiFr> = {
     noneLive: 'No campaign running. Launched searches appear here while the agents work.',
     summary: '{n} completed, {delivered} prospects delivered',
     history: 'All campaigns',
+  },
+  meta: {
+    prospects: 'Every delivered prospect, with its score, source and stage.',
+    tasks: 'Your follow-ups and meetings, grouped by due date.',
+    pipeline: 'Each prospect followed from first contact to sale.',
   },
 };

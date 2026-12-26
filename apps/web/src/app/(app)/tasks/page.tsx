@@ -18,7 +18,7 @@ export default async function Page() {
         ctx={ctx}
         section={{ label: t('app.nav.followup') }}
         title={t('work.tasks.title')}
-        meta={t('crm.empty.tasksBody')}
+        meta={t('ui.meta.tasks')}
       />
       <PageBody>
         <TasksView />

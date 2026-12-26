@@ -20,7 +20,7 @@ export default async function Page() {
         demo={false}
         section={{ label: t('app.nav.followup') }}
         title={t('work.pipeline.title')}
-        meta={t('work.pipeline.moveHint')}
+        meta={t('ui.meta.pipeline')}
       />
       <PageBody>
         <PipelineBoard />

@@ -111,6 +111,8 @@ export interface ApiCredits {
   mode: 'saas' | 'license';
   balance?: number;
   buckets?: { origin: string; remaining: number; expiresAt: string }[];
+  /** Essai sans carte : éligibilité (1re organisation du propriétaire), déjà octroyé, montant. */
+  trial?: { eligible: boolean; granted: boolean; amount: number };
   plan?: {
     code: string;
     monthlyCredits: number;

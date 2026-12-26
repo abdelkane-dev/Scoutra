@@ -31,6 +31,7 @@ import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { authClient } from '@/lib/auth-client';
 import { setLocaleCookie } from '@/lib/locale-cookie';
 import { useCredits } from '@/lib/use-credits';
+import { trialMessage } from '@/lib/trial';
 import { LogoMark } from '@/components/brand/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { isActivePath, SPACES, spaceForPath, type NavItem, type NavSpace } from './nav-config';
@@ -374,7 +375,7 @@ export function CreditsMeter({ onNavigate }: { onNavigate?: () => void }) {
       </span>
       {noGrant ? (
         <span className="text-label-12 font-normal leading-4 text-ink-3">
-          {t('ui.shell.trialHint')}
+          {trialMessage(real, t)}
         </span>
       ) : null}
     </>

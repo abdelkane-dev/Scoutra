@@ -24,7 +24,7 @@ export default async function Page() {
         section={{ label: t('app.nav.base') }}
         demo={false}
         title={t('work.base.prospectsTitle')}
-        meta={t('crm.empty.prospectsBody')}
+        meta={t('ui.meta.prospects')}
         actions={
           allowed(['prospect:write']) ? (
             <>
