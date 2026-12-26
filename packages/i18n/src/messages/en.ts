@@ -1588,7 +1588,9 @@ export const en: Messages = {
     reasons: {
       missing_key: 'missing key',
       missing_service: 'service not configured',
-      cost_guard: 'cost cap',
+      cost_guard: 'paused to control costs',
+      daily_cap: 'daily limit reached',
+      individual: 'person, not searched',
       circuit_open: 'source down',
       country: 'country not covered',
       kind: 'type not covered',

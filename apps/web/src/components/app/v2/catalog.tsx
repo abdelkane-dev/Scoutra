@@ -167,6 +167,8 @@ function Mailboxes({
   const { can } = usePerm();
   const [del, setDel] = React.useState<Mailbox | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // Microsoft ne révoque pas le jeton : on garde le rappel à l'écran après la déconnexion.
+  const [msRemoved, setMsRemoved] = React.useState<string | null>(null);
   const [sheetFor, setSheetFor] = React.useState<Mailbox | null>(null);
   const [sheetName, setSheetName] = React.useState('');
   const [sheetUrl, setSheetUrl] = React.useState<{ url: string; rows: number } | null>(null);
@@ -209,6 +211,7 @@ function Mailboxes({
     const r = await apiSend(V2.mailbox(b.id), 'DELETE');
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
     toast(t('v2.mail.disconnected'));
+    if (b.provider === 'microsoft') setMsRemoved(b.email);
     boxes.reload();
   };
   const items = boxes.data?.items ?? [];
@@ -242,6 +245,26 @@ function Mailboxes({
           </span>
         ) : null}
       </PanelHeader>
+      {msRemoved ? (
+        <div role="status" className="flex gap-3 border-b border-line bg-warn-soft px-4 py-3">
+          <TriangleAlert
+            className="mt-0.5 size-4 shrink-0 text-warn"
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          <p className="text-copy-14">
+            {t('v2.mail.microsoftRemoved', { email: msRemoved })}{' '}
+            <a
+              href="https://account.live.com/consent/Manage"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-accent-text underline underline-offset-2"
+            >
+              {t('v2.mail.microsoftManage')}
+            </a>
+          </p>
+        </div>
+      ) : null}
       {items.length === 0 ? (
         <EmptyState art="inbox" title={t('v2.mail.none')}>
           {providers.length ? t('v2.mail.noneBody') : t('v2.mail.notConfigured')}
@@ -367,7 +390,12 @@ function Mailboxes({
         open={!!del}
         onOpenChange={(o) => !o && setDel(null)}
         title={t('v2.mail.disconnect')}
-        body={t('v2.mail.disconnectConfirm', { email: del?.email ?? '' })}
+        body={t(
+          del?.provider === 'microsoft'
+            ? 'v2.mail.disconnectConfirmMicrosoft'
+            : 'v2.mail.disconnectConfirmGoogle',
+          { email: del?.email ?? '' },
+        )}
         confirm={t('v2.mail.disconnect')}
         cancel={t('v2.today.cancel')}
         danger

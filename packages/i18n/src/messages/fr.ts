@@ -1610,7 +1610,9 @@ export const fr = {
     reasons: {
       missing_key: 'clé manquante',
       missing_service: 'service non configuré',
-      cost_guard: 'plafond de coût',
+      cost_guard: 'en pause pour maîtriser les coûts',
+      daily_cap: 'limite du jour atteinte',
+      individual: 'particulier non recherché',
       circuit_open: 'source en panne',
       country: 'pays non couvert',
       kind: 'type non couvert',

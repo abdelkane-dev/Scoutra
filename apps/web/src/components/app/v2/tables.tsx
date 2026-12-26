@@ -68,6 +68,10 @@ const STATE_ICON: Record<CellState, LucideIcon> = {
   error: AlertCircle,
   unverified: TriangleAlert,
 };
+/** Raisons renvoyées par le serveur dans `source` quand une cellule n'a pas été remplie. */
+const CELL_REASONS = ['daily_cap', 'cost_guard', 'individual', 'insufficient_credits'] as const;
+const SOURCE_NAMES = ['scoutra_index', 'website', 'ai'] as const;
+
 const STATE_TONE: Record<CellState, string> = {
   empty: 'text-ink-3',
   queued: 'text-ink-3',
@@ -255,7 +259,14 @@ function Cell({ cell, showCost }: { cell?: TableCell; showCost: boolean }) {
   const fmt = useFormat();
   const state: CellState = cell?.state ?? 'empty';
   const Icon = STATE_ICON[state];
-  const label = t(`v2.tables.cellState.${state}`);
+  const reason =
+    state === 'error' || state === 'not_found'
+      ? CELL_REASONS.find((r) => r === cell?.source)
+      : undefined;
+  const source = SOURCE_NAMES.find((s) => s === cell?.source);
+  const label = reason
+    ? t(`v2.tables.cellReason.${reason}.short`)
+    : t(`v2.tables.cellState.${state}`);
   const content =
     state === 'done' || state === 'unverified' ? (
       <span className="flex min-w-0 items-center gap-1.5">
@@ -275,15 +286,25 @@ function Cell({ cell, showCost }: { cell?: TableCell; showCost: boolean }) {
           strokeWidth={1.75}
           aria-hidden
         />
-        {state === 'empty' ? <span className="sr-only">{label}</span> : label}
+        {state === 'empty' ? (
+          <span className="sr-only">{label}</span>
+        ) : (
+          <span className="truncate">{label}</span>
+        )}
       </span>
     );
-  const tip = [
-    cell?.source ? t('v2.tables.cellSource', { source: cell.source }) : null,
-    cell?.value && state !== 'done' ? label : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const tip = reason
+    ? t(`v2.tables.cellReason.${reason}.help`)
+    : [
+        cell?.source
+          ? t('v2.tables.cellSource', {
+              source: source ? t(`v2.tables.sources.${source}`) : cell.source,
+            })
+          : null,
+        cell?.value && state !== 'done' ? label : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
   return (
     <div className="flex h-full min-w-0 items-center justify-between gap-2 px-3">
       {tip ? (

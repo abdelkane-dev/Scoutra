@@ -21,13 +21,12 @@ export async function generateMetadata(): Promise<Metadata> {
 const CODE = `curl https://app.scoutra.ai/api/public/v1/index/search \\
   -H "Authorization: Bearer $SCOUTRA_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{ "country": "SN", "q": "restaurants", "noWebsite": true }'
+  -d '{ "filters": { "country": "SN", "q": "restaurants", "noWebsite": true } }'
 
 {
-  "total": 679,
   "items": [{ "name": "…", "city": "Dakar", "countryCode": "SN",
               "source": "overture", "license": "CDLA-Permissive-2.0" }],
-  "next_cursor": "c_…"
+  "nextCursor": "c_…"
 }`;
 
 export default async function LandingPage() {

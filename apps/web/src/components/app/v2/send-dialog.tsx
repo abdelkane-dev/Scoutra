@@ -97,6 +97,7 @@ export function SendDialog({
     'channel_not_allowed',
     'no_email',
     'no_mailbox',
+    'not_approved',
   ] as const;
   const reasonLabel = (r?: string | null) => {
     const k = REASONS.find((x) => x === r);

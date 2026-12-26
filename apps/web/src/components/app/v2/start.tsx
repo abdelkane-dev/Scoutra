@@ -31,6 +31,7 @@ import {
   type Mission,
   type PreviewResult,
 } from '@/lib/v2-api';
+import { indexTarget, searchableLength, INDEX_MIN_QUERY } from '@/lib/index-query';
 import { CountryPicker } from '../country-picker';
 import { NotYet } from './shared';
 import { TemplateGallery } from './templates';
@@ -94,7 +95,7 @@ export function StartFlow() {
     step === 1
       ? !!a.kind
       : step === 2
-        ? a.what.trim().length >= 3 && a.whom.trim().length >= 3 && siteOk
+        ? a.what.trim().length >= 3 && searchableLength(a.whom) >= INDEX_MIN_QUERY && siteOk
         : step === 3
           ? a.countries.length > 0
           : true;
@@ -235,7 +236,16 @@ export function StartFlow() {
                 <Field
                   id="s-whom"
                   label={t('v2.start.offer.whom')}
-                  error={tried && a.whom.trim().length < 3 ? t('v2.start.required') : undefined}
+                  hint={
+                    tried && searchableLength(a.whom) < INDEX_MIN_QUERY
+                      ? undefined
+                      : t('v2.start.offer.whomHint')
+                  }
+                  error={
+                    tried && searchableLength(a.whom) < INDEX_MIN_QUERY
+                      ? t('v2.start.offer.whomHint')
+                      : undefined
+                  }
                 >
                   <Textarea
                     rows={2}
@@ -275,6 +285,11 @@ export function StartFlow() {
                     value={a.countries}
                     onChange={(v) => set('countries', v)}
                   />
+                  {a.countries.length === 0 ? (
+                    <p className="text-label-12 font-normal text-ink-3">
+                      {t('v2.start.where.countryHint')}
+                    </p>
+                  ) : null}
                   {tried && a.countries.length === 0 ? (
                     <p className="text-label-12 text-bad">{t('v2.start.required')}</p>
                   ) : null}
@@ -342,8 +357,9 @@ function CoachStep({
   const [chosen, setChosen] = React.useState<CoachSuggestion | null>(null);
   const [preview, setPreview] = React.useState<PreviewResult | null>(null);
   const [previewState, setPreviewState] = React.useState<
-    'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
+    'idle' | 'loading' | 'ready' | 'unavailable' | 'error' | 'needs'
   >('idle');
+  const [previewError, setPreviewError] = React.useState('');
   const [launching, setLaunching] = React.useState(false);
 
   const objectiveText = [answers.whom.trim(), answers.city.trim()].filter(Boolean).join(' — ');
@@ -363,17 +379,25 @@ function CoachStep({
       if (r.error) {
         setState(isUnavailable(r.error) ? 'unavailable' : 'error');
         // Sans coach : aperçu direct de l'index avec la cible saisie (gratuit, sans crédit).
-        const qs = new URLSearchParams({
-          country: answers.countries[0] ?? '',
-          q: answers.whom.trim(),
+        const target = indexTarget({
+          country: answers.countries[0],
+          q: answers.whom,
+          city: answers.city,
         });
-        if (answers.city.trim()) qs.set('city', answers.city.trim());
+        if (!target) {
+          setPreviewState('needs');
+          return;
+        }
         setPreviewState('loading');
+        const qs = new URLSearchParams(target);
         void apiFetch<PreviewResult>(`${V2.preview}?${qs.toString()}`, {
           signal: ctrl.signal,
         }).then((p) => {
           if (ctrl.signal.aborted) return;
-          if (p.error) return setPreviewState(isUnavailable(p.error) ? 'unavailable' : 'error');
+          if (p.error) {
+            setPreviewError(p.error.message);
+            return setPreviewState(isUnavailable(p.error) ? 'unavailable' : 'error');
+          }
           setPreview(p.data);
           setPreviewState('ready');
         });
@@ -390,12 +414,15 @@ function CoachStep({
     setPreviewState('loading');
     void apiSend<PreviewResult>(V2.preview, 'POST', {
       target: s.target ?? null,
-      countries: s.countries ?? answers.countries,
+      countries: (s.countries ?? answers.countries).slice(0, 10),
       city: answers.city.trim() || undefined,
       limit: 20,
     }).then((r) => {
       if (isUnavailable(r.error)) return setPreviewState('unavailable');
-      if (r.error) return setPreviewState('error');
+      if (r.error) {
+        setPreviewError(r.error.message);
+        return setPreviewState('error');
+      }
       setPreview(r.data);
       setPreviewState('ready');
     });
@@ -409,16 +436,17 @@ function CoachStep({
     }).toString()}`;
 
   // Sans coach : la cible saisie devient directement la mission (filtres de l'index).
+  const directTarget = indexTarget({
+    country: answers.countries[0],
+    q: answers.whom,
+    city: answers.city,
+  });
   const direct: CoachSuggestion = {
     id: 'direct',
     title: answers.whom.trim().slice(0, 80),
     reason: objectiveText,
     countries: answers.countries,
-    target: {
-      country: answers.countries[0],
-      q: answers.whom.trim(),
-      ...(answers.city.trim() ? { city: answers.city.trim() } : {}),
-    },
+    target: directTarget,
   };
   const launch = async (pick: CoachSuggestion | null = chosen) => {
     if (!pick) return;
@@ -565,7 +593,13 @@ function CoachStep({
                 <Skeleton key={i} className="h-8 w-full" />
               ))}
             </div>
-          ) : previewState === 'unavailable' || previewState === 'error' ? (
+          ) : previewState === 'needs' && !chosen ? (
+            <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.needs')}</p>
+          ) : previewState === 'error' ? (
+            <p className="px-4 py-5 text-copy-14 text-ink-2" role="alert">
+              {previewError || t('v2.start.preview.empty')}
+            </p>
+          ) : previewState === 'unavailable' ? (
             chosen ? (
               <NotYet art="search" />
             ) : (
@@ -628,7 +662,11 @@ function CoachStep({
                 {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
               </Button>
             ) : (
-              <Button variant="primary" onClick={() => void launch(direct)} disabled={launching}>
+              <Button
+                variant="primary"
+                onClick={() => void launch(direct)}
+                disabled={launching || !directTarget}
+              >
                 {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
               </Button>
             )}

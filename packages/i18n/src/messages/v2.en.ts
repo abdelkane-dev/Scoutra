@@ -261,12 +261,14 @@ export const v2En: Widen<typeof v2Fr> = {
       what: 'What you sell',
       whatPlaceholder: 'E.g. brochure sites and online booking',
       whom: 'To whom',
+      whomHint: 'At least 3 letters or digits, for example “restaurants” or “hair salons”.',
       whomPlaceholder: 'E.g. restaurants without a website',
       site: 'Your website (optional)',
       sitePlaceholder: 'https://',
       siteInvalid: 'Invalid address: it must start with https:// or http://',
     },
     where: {
+      countryHint: 'Choose at least one country: the index is searched country by country.',
       title: 'Where are you looking?',
       lede: 'A city, one or more countries. Allowed channels depend on the country.',
       city: 'City (optional)',
@@ -291,6 +293,7 @@ export const v2En: Widen<typeof v2Fr> = {
       edit: 'Edit my answers',
     },
     preview: {
+      needs: 'To see a preview, give a country and a target of at least 3 letters or digits.',
       title: 'Preview from the index',
       free: 'Free, no credits',
       total: '{n} matches',
@@ -716,6 +719,25 @@ export const v2En: Widen<typeof v2Fr> = {
     },
     cost: '{n} cr.',
     cellSource: 'Source: {source}',
+    sources: { scoutra_index: 'Scoutra index', website: 'Company website', ai: 'AI' },
+    cellReason: {
+      daily_cap: {
+        short: 'Daily AI limit reached',
+        help: 'You have used all the AI answers your plan allows for today. Run the column again tomorrow. Nothing was charged.',
+      },
+      cost_guard: {
+        short: 'AI paused',
+        help: 'AI writing is paused for now to keep service costs under control. Try again later. Nothing was charged.',
+      },
+      individual: {
+        short: 'Person: not searched',
+        help: 'This row is a person, not a business, so their contact details are not looked up. Nothing was charged.',
+      },
+      insufficient_credits: {
+        short: 'Out of credits',
+        help: 'Add credits, then run the column again.',
+      },
+    },
     gridLabel: 'Grid of table {name}',
     noRows: 'This table has no rows yet.',
     back: 'All tables',
@@ -772,6 +794,7 @@ export const v2En: Widen<typeof v2Fr> = {
       channel_not_allowed: 'channel not allowed in this country',
       no_email: 'no email address',
       no_mailbox: 'no sending mailbox connected',
+      not_approved: 'the prospect has not been approved yet in your mission',
     },
     notConfigured:
       'No mail provider is configured on this server (Google or Microsoft OAuth credentials).',
@@ -792,7 +815,13 @@ export const v2En: Widen<typeof v2Fr> = {
     connected: 'Connected',
     disconnect: 'Disconnect',
     disconnected: 'Mailbox disconnected',
-    disconnectConfirm: 'Disconnect {email}? Pending messages will not be sent.',
+    disconnectConfirmGoogle:
+      'Disconnect {email}? Pending messages will not be sent and the access given to Scoutra will be revoked at Google.',
+    disconnectConfirmMicrosoft:
+      'Disconnect {email}? Pending messages will not be sent. Microsoft does not let us revoke access: also remove Scoutra from your Microsoft account.',
+    microsoftRemoved:
+      '{email} is disconnected. To finish, also remove Scoutra from your Microsoft account.',
+    microsoftManage: 'Manage Microsoft access',
     none: 'No mailbox connected',
     noneBody: 'Without a connected mailbox, you copy the message and send it yourself.',
     counter: '{sent} sent today out of {limit}',

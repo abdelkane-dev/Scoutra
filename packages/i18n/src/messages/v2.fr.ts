@@ -265,12 +265,15 @@ export const v2Fr = {
       what: 'Ce que vous vendez',
       whatPlaceholder: 'Ex. : sites vitrines et réservation en ligne',
       whom: 'À qui',
+      whomHint:
+        'Au moins 3 lettres ou chiffres, par exemple « restaurants » ou « salons de coiffure ».',
       whomPlaceholder: 'Ex. : restaurants et maquis sans site web',
       site: 'Votre site (facultatif)',
       sitePlaceholder: 'https://',
       siteInvalid: 'Adresse invalide : elle doit commencer par https:// ou http://',
     },
     where: {
+      countryHint: 'Choisissez au moins un pays : la recherche dans l’index se fait pays par pays.',
       title: 'Où cherchez-vous ?',
       lede: 'Une ville, un ou plusieurs pays. Les canaux permis dépendent du pays.',
       city: 'Ville (facultatif)',
@@ -295,6 +298,7 @@ export const v2Fr = {
       edit: 'Modifier mes réponses',
     },
     preview: {
+      needs: 'Pour voir un aperçu, indiquez un pays et une cible d’au moins 3 lettres ou chiffres.',
       title: 'Aperçu depuis l’index',
       free: 'Gratuit, sans crédit',
       total: '{n} correspondances',
@@ -734,6 +738,25 @@ export const v2Fr = {
     },
     cost: '{n} cr.',
     cellSource: 'Source : {source}',
+    sources: { scoutra_index: 'Index Scoutra', website: 'Site de l’entreprise', ai: 'IA' },
+    cellReason: {
+      daily_cap: {
+        short: 'Limite IA du jour atteinte',
+        help: 'Vous avez utilisé toutes les réponses IA prévues par votre offre aujourd’hui. Relancez la colonne demain. Rien n’a été débité.',
+      },
+      cost_guard: {
+        short: 'IA en pause',
+        help: 'La rédaction par IA est momentanément en pause pour maîtriser les coûts du service. Réessayez plus tard. Rien n’a été débité.',
+      },
+      individual: {
+        short: 'Particulier : non recherché',
+        help: 'Cette ligne est une personne, pas une entreprise : ses coordonnées ne sont pas recherchées. Rien n’a été débité.',
+      },
+      insufficient_credits: {
+        short: 'Crédits épuisés',
+        help: 'Ajoutez des crédits puis relancez la colonne.',
+      },
+    },
     gridLabel: 'Grille de la table {name}',
     noRows: 'Cette table n’a pas encore de lignes.',
     back: 'Toutes les tables',
@@ -790,6 +813,7 @@ export const v2Fr = {
       channel_not_allowed: 'canal non autorisé dans ce pays',
       no_email: 'aucune adresse e-mail',
       no_mailbox: 'aucune boîte d’envoi connectée',
+      not_approved: 'le prospect n’a pas encore été validé dans votre mission',
     },
     notConfigured:
       'Aucun fournisseur de messagerie n’est configuré sur ce serveur (identifiants OAuth Google ou Microsoft).',
@@ -811,7 +835,13 @@ export const v2Fr = {
     connected: 'Connectée',
     disconnect: 'Déconnecter',
     disconnected: 'Boîte déconnectée',
-    disconnectConfirm: 'Déconnecter {email} ? Les messages en attente ne partiront pas.',
+    disconnectConfirmGoogle:
+      'Déconnecter {email} ? Les messages en attente ne partiront pas et l’accès donné à Scoutra sera retiré chez Google.',
+    disconnectConfirmMicrosoft:
+      'Déconnecter {email} ? Les messages en attente ne partiront pas. Microsoft ne nous permet pas de retirer l’accès : retirez aussi Scoutra depuis votre compte Microsoft.',
+    microsoftRemoved:
+      '{email} est déconnectée. Pour finir, retirez aussi Scoutra depuis votre compte Microsoft.',
+    microsoftManage: 'Gérer les accès Microsoft',
     none: 'Aucune boîte connectée',
     noneBody: 'Sans boîte connectée, vous copiez le message et l’envoyez vous-même.',
     counter: '{sent} envoyés aujourd’hui sur {limit}',
