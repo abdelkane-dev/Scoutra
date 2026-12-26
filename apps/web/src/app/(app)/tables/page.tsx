@@ -13,7 +13,13 @@ export default async function Page() {
   if (!allowed(['prospect:read'])) return <NotAllowed t={t} ctx={ctx} title="v2.tables.title" />;
   return (
     <>
-      <AppHeader t={t} ctx={ctx} title={t('v2.tables.title')} meta={t('v2.tables.meta')} actions={<NewTableButton />} />
+      <AppHeader
+        t={t}
+        ctx={ctx}
+        title={t('v2.tables.title')}
+        meta={t('v2.tables.meta')}
+        actions={<NewTableButton />}
+      />
       <PageBody>
         <TablesList />
       </PageBody>

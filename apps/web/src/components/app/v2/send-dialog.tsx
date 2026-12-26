@@ -113,7 +113,11 @@ export function SendDialog({
             role="alert"
             className="flex gap-3 rounded-md border border-bad/40 bg-bad-soft px-3 py-3"
           >
-            <ShieldAlert className="mt-0.5 size-5 shrink-0 text-bad" strokeWidth={1.75} aria-hidden />
+            <ShieldAlert
+              className="mt-0.5 size-5 shrink-0 text-bad"
+              strokeWidth={1.75}
+              aria-hidden
+            />
             <div>
               <p className="text-label-14 font-semibold text-bad">{t('v2.mail.blocked')}</p>
               <p className="text-copy-14 text-ink-2">

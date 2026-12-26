@@ -9,6 +9,7 @@
  * Usage : `set -a; . ./.env; set +a; pnpm --filter @scoutra/worker exec tsx ../web/scripts/seed-dev.ts <email>`
  * Refus : NODE_ENV=production, ou base hors de localhost.
  */
+import { createHash, randomBytes } from 'node:crypto';
 import { and, createDb, eq, grantCredits, schema, sql, withTenant } from '@scoutra/db';
 
 const email = process.argv[2];
@@ -342,6 +343,74 @@ async function main() {
           createdBy: userId,
         },
       ]);
+      // Développeurs (démo) : une clé inutilisable (secret aléatoire jeté), un webhook vers un
+      // domaine réservé `.example` (jamais joignable) et son journal, et l'usage du mois.
+      const [token] = await tx
+        .insert(schema.apiTokens)
+        .values({
+          organizationId: orgId,
+          name: 'n8n production (démo)',
+          prefix: 'sk_live_demo',
+          tokenHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+          scopes: ['index:read', 'prospects:read', 'webhooks:manage', 'usage:read'],
+          createdBy: userId,
+          ratePerMinute: 120,
+          lastUsedAt: ago(0, 9),
+          createdAt: ago(12),
+        })
+        .returning({ id: schema.apiTokens.id });
+      const day = (d: number) => ago(d).toISOString().slice(0, 10);
+      await tx.insert(schema.apiUsage).values(
+        (
+          [
+            ['index/search', 1, 412, 3, 41_200],
+            ['index/search', 2, 380, 1, 38_000],
+            ['companies/enrich', 1, 96, 0, 54_000],
+            ['prospects', 1, 240, 0, 0],
+            ['usage', 1, 30, 0, 0],
+          ] as const
+        ).map(([endpoint, d, requests, errors, creditsMc]) => ({
+          organizationId: orgId,
+          tokenId: token!.id,
+          day: day(d),
+          endpoint,
+          requests,
+          errors,
+          creditsMc,
+        })),
+      );
+      const [hook] = await tx
+        .insert(schema.webhooks)
+        .values({
+          organizationId: orgId,
+          url: 'https://hooks.example/scoutra/prospects',
+          description: 'Nouveaux prospects vers Slack (démo)',
+          events: ['prospect.delivered', 'mission.run_completed'],
+          secret: { demo: true },
+          createdBy: userId,
+          createdAt: ago(10),
+        })
+        .returning({ id: schema.webhooks.id });
+      await tx.insert(schema.webhookDeliveries).values(
+        (
+          [
+            ['prospect.delivered', 'delivered', 200, 1, 142, 0],
+            ['prospect.delivered', 'delivered', 200, 1, 118, 1],
+            ['mission.run_completed', 'delivered', 204, 2, 260, 1],
+            ['prospect.delivered', 'failed', 502, 7, 3_010, 3],
+          ] as const
+        ).map(([event, state, status, attempts, durationMs, d]) => ({
+          organizationId: orgId,
+          webhookId: hook!.id,
+          event,
+          state,
+          status,
+          attempts,
+          durationMs,
+          createdAt: ago(d, 8),
+          deliveredAt: state === 'delivered' ? ago(d, 8) : null,
+        })),
+      );
       await tx.execute(sql`select 1`);
     });
     console.log(`[seed-dev] données de démonstration ajoutées à l’organisation de ${email}.`);

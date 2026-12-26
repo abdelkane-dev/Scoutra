@@ -73,7 +73,13 @@ export function MissionsList() {
   const rel = useRelative();
   const m = useV2<{ items: Mission[] }>(V2.missions);
   return (
-    <Gate loading={m.loading} error={m.error} unavailable={m.unavailable} reload={m.reload} art="flow">
+    <Gate
+      loading={m.loading}
+      error={m.error}
+      unavailable={m.unavailable}
+      reload={m.reload}
+      art="flow"
+    >
       {(m.data?.items ?? []).length === 0 ? (
         <Panel>
           <EmptyState
@@ -198,7 +204,9 @@ export function MissionForm({
     setBusy(false);
     if (r.error) {
       toast(
-        r.error.status === 404 ? t('v2.na.title') : r.error.message || t('v2.na.error', { code: r.error.code }),
+        r.error.status === 404
+          ? t('v2.na.title')
+          : r.error.message || t('v2.na.error', { code: r.error.code }),
       );
       return;
     }
@@ -207,7 +215,10 @@ export function MissionForm({
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
+    >
       <Panel className="grid gap-5 p-4 sm:p-6">
         <Field
           id="m-objective"
@@ -319,7 +330,9 @@ export function MissionDetail({ id }: { id: string }) {
   const { can } = usePerm();
   const m = useV2<Mission>(V2.mission(id));
   const runs = useV2<{ items: MissionRun[] }>(V2.missionRuns(id));
-  const review = useV2<{ items: ReviewItem[] }>(m.data?.validateProspects ? V2.missionReview(id) : null);
+  const review = useV2<{ items: ReviewItem[] }>(
+    m.data?.validateProspects ? V2.missionReview(id) : null,
+  );
   const [confirmStop, setConfirmStop] = React.useState(false);
   const [openRun, setOpenRun] = React.useState<string | null>(null);
   const canWrite = can('campaign:write');
@@ -347,12 +360,20 @@ export function MissionDetail({ id }: { id: string }) {
   const decide = async (itemId: string, decision: 'approve' | 'reject') => {
     const r = await apiSend(V2.missionReview(id), 'POST', { id: itemId, decision });
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
-    toast(t(decision === 'approve' ? 'v2.missions.detail.approved' : 'v2.missions.detail.rejected'));
+    toast(
+      t(decision === 'approve' ? 'v2.missions.detail.approved' : 'v2.missions.detail.rejected'),
+    );
     review.setData((d) => (d ? { items: d.items.filter((i) => i.id !== itemId) } : d));
   };
 
   return (
-    <Gate loading={m.loading} error={m.error} unavailable={m.unavailable} reload={m.reload} art="flow">
+    <Gate
+      loading={m.loading}
+      error={m.error}
+      unavailable={m.unavailable}
+      reload={m.reload}
+      art="flow"
+    >
       {m.data ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
           <div className="grid min-w-0 gap-4">
@@ -417,9 +438,18 @@ export function MissionDetail({ id }: { id: string }) {
                     <Badge className="ml-auto tnum">{fmt.n(review.data.items.length)}</Badge>
                   ) : null}
                 </PanelHeader>
-                <Gate bare loading={review.loading} error={review.error} unavailable={review.unavailable} reload={review.reload} rows={3}>
+                <Gate
+                  bare
+                  loading={review.loading}
+                  error={review.error}
+                  unavailable={review.unavailable}
+                  reload={review.reload}
+                  rows={3}
+                >
                   {(review.data?.items ?? []).length === 0 ? (
-                    <p className="px-4 py-4 text-copy-14 text-ink-3">{t('v2.missions.detail.reviewEmpty')}</p>
+                    <p className="px-4 py-4 text-copy-14 text-ink-3">
+                      {t('v2.missions.detail.reviewEmpty')}
+                    </p>
                   ) : (
                     <ul className="divide-y divide-line">
                       {review.data!.items.map((r) => (
@@ -429,15 +459,25 @@ export function MissionDetail({ id }: { id: string }) {
                               {r.name}
                               {r.countryCode ? <CountryCode code={r.countryCode} /> : null}
                             </p>
-                            {r.reason ? <p className="text-copy-14 text-ink-2">{r.reason}</p> : null}
+                            {r.reason ? (
+                              <p className="text-copy-14 text-ink-2">{r.reason}</p>
+                            ) : null}
                           </div>
                           {canWrite ? (
                             <span className="flex gap-1.5">
-                              <Button size="sm" variant="secondary" onClick={() => void decide(r.id, 'approve')}>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => void decide(r.id, 'approve')}
+                              >
                                 <ThumbsUp className="size-3.5" strokeWidth={1.75} aria-hidden />
                                 {t('v2.missions.detail.approve')}
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={() => void decide(r.id, 'reject')}>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => void decide(r.id, 'reject')}
+                              >
                                 <ThumbsDown className="size-3.5" strokeWidth={1.75} aria-hidden />
                                 {t('v2.missions.detail.reject')}
                               </Button>
@@ -455,7 +495,14 @@ export function MissionDetail({ id }: { id: string }) {
               <PanelHeader>
                 <PanelTitle id="h-runs">{t('v2.missions.detail.history')}</PanelTitle>
               </PanelHeader>
-              <Gate bare loading={runs.loading} error={runs.error} unavailable={runs.unavailable} reload={runs.reload} rows={4}>
+              <Gate
+                bare
+                loading={runs.loading}
+                error={runs.error}
+                unavailable={runs.unavailable}
+                reload={runs.reload}
+                rows={4}
+              >
                 {(runs.data?.items ?? []).length === 0 ? (
                   <p className="px-4 py-4 text-copy-14 text-ink-3">
                     {m.data.cadence === 'manual' || !m.data.nextRunAt
@@ -464,14 +511,26 @@ export function MissionDetail({ id }: { id: string }) {
                   </p>
                 ) : (
                   <ol className="relative grid">
-                    <span aria-hidden className="absolute bottom-6 left-[27px] top-6 border-l border-dashed border-line-strong" />
+                    <span
+                      aria-hidden
+                      className="absolute bottom-6 left-[27px] top-6 border-l border-dashed border-line-strong"
+                    />
                     {runs.data!.items.map((r) => (
-                      <li key={r.id} className="relative grid grid-cols-[56px_minmax(0,1fr)] border-b border-line last:border-0">
+                      <li
+                        key={r.id}
+                        className="relative grid grid-cols-[56px_minmax(0,1fr)] border-b border-line last:border-0"
+                      >
                         <span className="grid place-items-center py-3">
                           <span
                             className={cn(
                               'relative z-10 size-2.5 rounded-full ring-4 ring-surface',
-                              r.status === 'done' ? 'bg-ok' : r.status === 'failed' ? 'bg-bad' : r.status === 'running' ? 'bg-accent' : 'bg-line-strong',
+                              r.status === 'done'
+                                ? 'bg-ok'
+                                : r.status === 'failed'
+                                  ? 'bg-bad'
+                                  : r.status === 'running'
+                                    ? 'bg-accent'
+                                    : 'bg-line-strong',
                             )}
                             aria-hidden
                           />
@@ -479,19 +538,38 @@ export function MissionDetail({ id }: { id: string }) {
                         <div className="grid gap-1 py-3 pr-4">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                             <time className="text-label-14 font-medium">
-                              {new Date(r.startedAt).toLocaleString(fmt.tag, { dateStyle: 'medium', timeStyle: 'short' })}
+                              {new Date(r.startedAt).toLocaleString(fmt.tag, {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              })}
                             </time>
-                            <Status tone={r.status === 'done' ? 'ok' : r.status === 'failed' ? 'bad' : 'none'}>
+                            <Status
+                              tone={
+                                r.status === 'done' ? 'ok' : r.status === 'failed' ? 'bad' : 'none'
+                              }
+                            >
                               {t(`v2.missions.detail.runStatus.${r.status}`)}
                             </Status>
                           </div>
                           <p className="flex flex-wrap gap-x-4 text-label-13 font-normal text-ink-2 tnum">
-                            <span>{t('v2.missions.detail.runCols.found')} {fmt.n(r.found ?? 0)}</span>
-                            <span>{t('v2.missions.detail.runCols.new')} <b className="font-semibold text-ink">{fmt.n(r.fresh ?? 0)}</b></span>
-                            <span>{t('v2.missions.detail.runCols.credits')} {fmt.n(r.credits ?? 0)}</span>
+                            <span>
+                              {t('v2.missions.detail.runCols.found')} {fmt.n(r.found ?? 0)}
+                            </span>
+                            <span>
+                              {t('v2.missions.detail.runCols.new')}{' '}
+                              <b className="font-semibold text-ink">{fmt.n(r.fresh ?? 0)}</b>
+                            </span>
+                            <span>
+                              {t('v2.missions.detail.runCols.credits')} {fmt.n(r.credits ?? 0)}
+                            </span>
                           </p>
                           {r.log?.length ? (
-                            <details open={openRun === r.id} onToggle={(e) => setOpenRun((e.target as HTMLDetailsElement).open ? r.id : null)}>
+                            <details
+                              open={openRun === r.id}
+                              onToggle={(e) =>
+                                setOpenRun((e.target as HTMLDetailsElement).open ? r.id : null)
+                              }
+                            >
                               <summary className="cursor-pointer text-label-12 text-ink-3 hover:text-ink">
                                 {t('v2.missions.detail.log')}
                               </summary>
@@ -521,11 +599,17 @@ export function MissionDetail({ id }: { id: string }) {
                     [t('v2.missions.form.cadence'), t(`v2.missions.cadence.${m.data.cadence}`)],
                     [t('v2.missions.form.cap'), fmt.n(m.data.creditCap)],
                     [t('v2.missions.form.perRun'), m.data.perRun ? fmt.n(m.data.perRun) : '—'],
-                    [t('v2.missions.cols.next'), m.data.status === 'active' ? rel(m.data.nextRunAt, fmt.tag) : '—'],
+                    [
+                      t('v2.missions.cols.next'),
+                      m.data.status === 'active' ? rel(m.data.nextRunAt, fmt.tag) : '—',
+                    ],
                     [t('v2.missions.cols.delivered'), fmt.n(m.data.delivered ?? 0)],
                   ] as const
                 ).map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3 border-b border-line pb-2 last:border-0 last:pb-0">
+                  <div
+                    key={k}
+                    className="flex justify-between gap-3 border-b border-line pb-2 last:border-0 last:pb-0"
+                  >
                     <dt className="text-ink-3">{k}</dt>
                     <dd className="text-right font-medium tnum">{v}</dd>
                   </div>

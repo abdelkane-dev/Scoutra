@@ -52,14 +52,24 @@ export function ConnectCatalog() {
       case 'api':
       case 'n8n':
       case 'mcp':
-        return keys.unavailable ? 'soon' : (keys.data?.items.length ?? 0) > 0 ? 'available' : 'setup';
+        return keys.unavailable
+          ? 'soon'
+          : (keys.data?.items.length ?? 0) > 0
+            ? 'available'
+            : 'setup';
       case 'webhooks':
-        return hooks.unavailable ? 'soon' : (hooks.data?.items.length ?? 0) > 0 ? 'available' : 'setup';
+        return hooks.unavailable
+          ? 'soon'
+          : (hooks.data?.items.length ?? 0) > 0
+            ? 'available'
+            : 'setup';
       case 'gmail':
       case 'outlook': {
         if (boxes.unavailable) return 'soon';
         const p = i === 'gmail' ? 'google' : 'microsoft';
-        return boxes.data?.items.some((b) => b.provider === p && b.status === 'connected') ? 'available' : 'setup';
+        return boxes.data?.items.some((b) => b.provider === p && b.status === 'connected')
+          ? 'available'
+          : 'setup';
       }
       default:
         return 'soon';
@@ -93,10 +103,18 @@ export function ConnectCatalog() {
                 const st = state(i);
                 const href = HREF[i];
                 return (
-                  <li key={i} className={cn('grid content-between gap-3 bg-surface p-4', st === 'soon' && 'bg-canvas')}>
+                  <li
+                    key={i}
+                    className={cn(
+                      'grid content-between gap-3 bg-surface p-4',
+                      st === 'soon' && 'bg-canvas',
+                    )}
+                  >
                     <div className="grid gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-label-14 font-semibold">{t(`v2.catalog.items.${i}.name`)}</p>
+                        <p className="text-label-14 font-semibold">
+                          {t(`v2.catalog.items.${i}.name`)}
+                        </p>
                         <Status tone={tone[st]} soft>
                           {t(`v2.catalog.state.${st}`)}
                         </Status>
@@ -104,7 +122,13 @@ export function ConnectCatalog() {
                       <p className="text-copy-14 text-ink-2">{t(`v2.catalog.items.${i}.body`)}</p>
                     </div>
                     {href && st !== 'soon' ? (
-                      <Link href={href} className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'justify-self-start')}>
+                      <Link
+                        href={href}
+                        className={cn(
+                          buttonVariants({ variant: 'secondary', size: 'sm' }),
+                          'justify-self-start',
+                        )}
+                      >
                         {t('v2.catalog.open')}
                       </Link>
                     ) : null}
@@ -157,10 +181,20 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
         </div>
         {canManage ? (
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void connect('google')}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void connect('google')}
+            >
               {t('v2.mail.connectGmail')}
             </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void connect('microsoft')}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void connect('microsoft')}
+            >
               {t('v2.mail.connectOutlook')}
             </Button>
           </span>
@@ -173,9 +207,14 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
       ) : (
         <ul className="divide-y divide-line">
           {items.map((b) => {
-            const missing = b.dns ? (['spf', 'dkim', 'dmarc'] as const).filter((k) => !b.dns![k]) : [];
+            const missing = b.dns
+              ? (['spf', 'dkim', 'dmarc'] as const).filter((k) => !b.dns![k])
+              : [];
             return (
-              <li key={b.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <li
+                key={b.id}
+                className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+              >
                 <div className="grid gap-1">
                   <p className="flex flex-wrap items-center gap-2 text-label-14 font-medium">
                     {b.email}
@@ -195,7 +234,9 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
                       ) : (
                         <span className="inline-flex items-center gap-1 text-warn">
                           <TriangleAlert className="size-3.5" strokeWidth={1.75} aria-hidden />
-                          {t('v2.mail.dnsMissing', { records: missing.map((m) => m.toUpperCase()).join(', ') })}
+                          {t('v2.mail.dnsMissing', {
+                            records: missing.map((m) => m.toUpperCase()).join(', '),
+                          })}
                         </span>
                       )
                     ) : null}
@@ -204,7 +245,11 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
                 {canManage ? (
                   <span className="flex gap-1.5">
                     {b.status === 'expired' ? (
-                      <Button size="sm" variant="secondary" onClick={() => void connect(b.provider)}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void connect(b.provider)}
+                      >
                         {t('v2.mail.reconnect')}
                       </Button>
                     ) : null}
@@ -218,7 +263,9 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
           })}
         </ul>
       )}
-      <p className="border-t border-line px-4 py-2.5 text-label-12 font-normal text-ink-3">{t('v2.mail.scopes')}</p>
+      <p className="border-t border-line px-4 py-2.5 text-label-12 font-normal text-ink-3">
+        {t('v2.mail.scopes')}
+      </p>
       <Confirm
         open={!!del}
         onOpenChange={(o) => !o && setDel(null)}

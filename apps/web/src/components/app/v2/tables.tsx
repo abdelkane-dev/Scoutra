@@ -84,7 +84,13 @@ export function TablesList() {
   const fmt = useFormat();
   const tables = useV2<{ items: DataTable[] }>(V2.tables);
   return (
-    <Gate loading={tables.loading} error={tables.error} unavailable={tables.unavailable} reload={tables.reload} art="list">
+    <Gate
+      loading={tables.loading}
+      error={tables.error}
+      unavailable={tables.unavailable}
+      reload={tables.reload}
+      art="list"
+    >
       {(tables.data?.items ?? []).length === 0 ? (
         <Panel>
           <EmptyState art="list" title={t('v2.tables.empty')} action={<NewTableButton />}>
@@ -96,20 +102,31 @@ export function TablesList() {
           <ul className="divide-y divide-line">
             {tables.data!.items.map((x) => (
               <li key={x.id}>
-                <Link href={`/tables/${encodeURIComponent(x.id)}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-hover">
+                <Link
+                  href={`/tables/${encodeURIComponent(x.id)}`}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-hover"
+                >
                   <Table2 className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-label-14 font-medium">{x.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-label-14 font-medium">
+                    {x.name}
+                  </span>
                   <span className="flex gap-1">
                     {x.columns.slice(0, 6).map((c) => {
                       const I = KIND_ICON[c.kind];
                       return (
-                        <span key={c.id} title={c.name} className="grid size-6 place-items-center rounded-xs border border-line text-ink-3">
+                        <span
+                          key={c.id}
+                          title={c.name}
+                          className="grid size-6 place-items-center rounded-xs border border-line text-ink-3"
+                        >
                           <I className="size-3.5" strokeWidth={1.75} aria-hidden />
                         </span>
                       );
                     })}
                   </span>
-                  <span className="w-24 text-right text-label-13 font-normal text-ink-2 tnum">{t('v2.tables.rows', { n: fmt.n(x.rowCount) })}</span>
+                  <span className="w-24 text-right text-label-13 font-normal text-ink-2 tnum">
+                    {t('v2.tables.rows', { n: fmt.n(x.rowCount) })}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -131,9 +148,17 @@ export function NewTableButton() {
   if (!can('prospect:write')) return null;
   const create = async () => {
     setBusy(true);
-    const r = await apiSend<DataTable>(V2.tables, 'POST', { name: name.trim(), source: { type: source } });
+    const r = await apiSend<DataTable>(V2.tables, 'POST', {
+      name: name.trim(),
+      source: { type: source },
+    });
     setBusy(false);
-    if (r.error) return toast(r.error.status === 404 ? t('v2.na.title') : r.error.message || t('v2.na.error', { code: r.error.code }));
+    if (r.error)
+      return toast(
+        r.error.status === 404
+          ? t('v2.na.title')
+          : r.error.message || t('v2.na.error', { code: r.error.code }),
+      );
     toast(t('v2.tables.created'));
     router.push(`/tables/${encodeURIComponent(r.data.id)}`);
   };
@@ -194,22 +219,49 @@ function Cell({ cell, showCost }: { cell?: TableCell; showCost: boolean }) {
   const content =
     state === 'done' || state === 'unverified' ? (
       <span className="flex min-w-0 items-center gap-1.5">
-        {state === 'unverified' ? <Icon className={cn('size-3.5 shrink-0', STATE_TONE[state])} strokeWidth={2} aria-label={label} /> : null}
+        {state === 'unverified' ? (
+          <Icon
+            className={cn('size-3.5 shrink-0', STATE_TONE[state])}
+            strokeWidth={2}
+            aria-label={label}
+          />
+        ) : null}
         <span className="truncate">{cell?.value ?? ''}</span>
       </span>
     ) : (
       <span className={cn('flex items-center gap-1.5 text-label-12', STATE_TONE[state])}>
-        <Icon className={cn('size-3.5 shrink-0', state === 'running' && 'motion-safe:animate-spin')} strokeWidth={1.75} aria-hidden />
+        <Icon
+          className={cn('size-3.5 shrink-0', state === 'running' && 'motion-safe:animate-spin')}
+          strokeWidth={1.75}
+          aria-hidden
+        />
         {state === 'empty' ? <span className="sr-only">{label}</span> : label}
       </span>
     );
-  const tip = [cell?.source ? t('v2.tables.cellSource', { source: cell.source }) : null, cell?.value && state !== 'done' ? label : null]
+  const tip = [
+    cell?.source ? t('v2.tables.cellSource', { source: cell.source }) : null,
+    cell?.value && state !== 'done' ? label : null,
+  ]
     .filter(Boolean)
     .join(' · ');
   return (
     <div className="flex h-full min-w-0 items-center justify-between gap-2 px-3">
-      {tip ? <Tooltip content={tip}>{<span tabIndex={0} className="min-w-0">{content}</span>}</Tooltip> : content}
-      {showCost && cell?.cost ? <span className="shrink-0 text-[11px] text-ink-3 tnum">{t('v2.tables.cost', { n: fmt.n(cell.cost, { maximumFractionDigits: 2 }) })}</span> : null}
+      {tip ? (
+        <Tooltip content={tip}>
+          {
+            <span tabIndex={0} className="min-w-0">
+              {content}
+            </span>
+          }
+        </Tooltip>
+      ) : (
+        content
+      )}
+      {showCost && cell?.cost ? (
+        <span className="shrink-0 text-[11px] text-ink-3 tnum">
+          {t('v2.tables.cost', { n: fmt.n(cell.cost, { maximumFractionDigits: 2 }) })}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -221,7 +273,12 @@ export function TableGrid({ id }: { id: string }) {
   const { can } = usePerm();
   const tb = useV2<DataTable>(V2.table(id));
   const [addOpen, setAddOpen] = React.useState(false);
-  const [estimate, setEstimate] = React.useState<{ col: TableColumn; cells: number; low: number; high: number } | null>(null);
+  const [estimate, setEstimate] = React.useState<{
+    col: TableColumn;
+    cells: number;
+    low: number;
+    high: number;
+  } | null>(null);
   const scroller = React.useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = React.useState(0);
   const [height, setHeight] = React.useState(560);
@@ -237,7 +294,9 @@ export function TableGrid({ id }: { id: string }) {
   }, [tb.data]);
 
   // Rafraîchit tant qu'une cellule est en cours (exécution par lots côté serveur).
-  const busy = (tb.data?.rows ?? []).some((r) => Object.values(r.cells).some((c) => c.state === 'running' || c.state === 'queued'));
+  const busy = (tb.data?.rows ?? []).some((r) =>
+    Object.values(r.cells).some((c) => c.state === 'running' || c.state === 'queued'),
+  );
   React.useEffect(() => {
     if (!busy) return;
     const h = window.setInterval(tb.reload, 4000);
@@ -245,7 +304,11 @@ export function TableGrid({ id }: { id: string }) {
   }, [busy, tb.reload]);
 
   const ask = async (col: TableColumn) => {
-    const r = await apiSend<{ cells: number; low: number; high: number }>(V2.tableEstimate(id), 'POST', { columnId: col.id });
+    const r = await apiSend<{ cells: number; low: number; high: number }>(
+      V2.tableEstimate(id),
+      'POST',
+      { columnId: col.id },
+    );
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
     setEstimate({ col, ...r.data });
   };
@@ -258,125 +321,198 @@ export function TableGrid({ id }: { id: string }) {
   };
 
   return (
-    <Gate loading={tb.loading} error={tb.error} unavailable={tb.unavailable} reload={tb.reload} art="list" rows={8}>
-      {tb.data ? (
-        (() => {
-          const rows = tb.data.rows ?? [];
-          const cols = tb.data.columns;
-          const template = `56px repeat(${cols.length}, minmax(180px, 1fr))${canWrite ? ' 160px' : ''}`;
-          const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
-          const last = Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN);
-          return (
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="t-heading-20">{tb.data.name}</h2>
-                <Badge className="tnum">{t('v2.tables.rows', { n: fmt.n(tb.data.rowCount) })}</Badge>
-                <Link href="/tables" className={cn(buttonVariants({ variant: 'link' }), 'ml-auto')}>
-                  {t('v2.tables.back')}
-                </Link>
-              </div>
-              <div
-                ref={scroller}
-                onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-                role="grid"
-                aria-label={t('v2.tables.gridLabel', { name: tb.data.name })}
-                aria-rowcount={rows.length + 1}
-                className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface"
-              >
-                <div style={{ gridTemplateColumns: template }} className="sticky top-0 z-10 grid min-w-max border-b border-line-strong bg-canvas" role="row" aria-rowindex={1}>
-                  <div role="columnheader" className="px-3 py-2 text-label-12 text-ink-3">#</div>
-                  {cols.map((c) => {
-                    const I = KIND_ICON[c.kind];
-                    const runnable = c.kind !== 'field' && canWrite;
-                    return (
-                      <div key={c.id} role="columnheader" className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-1.5">
-                        <I className="size-3.5 shrink-0 text-ink-3" strokeWidth={1.75} aria-label={t(`v2.tables.columnKinds.${c.kind}`)} />
-                        <span className="min-w-0 flex-1 truncate text-label-13 font-semibold">{c.name}</span>
-                        {runnable ? (
-                          <Button size="sm" variant="ghost" className="h-7 px-2 text-label-12" onClick={() => void ask(c)}>
-                            {t('v2.tables.estimate')}
-                          </Button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                  {canWrite ? (
-                    <div role="columnheader" className="border-l border-line px-2 py-1.5">
-                      <Button size="sm" variant="secondary" className="h-7 w-full text-label-12" onClick={() => setAddOpen(true)}>
-                        <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
-                        {t('v2.tables.addColumn')}
-                      </Button>
-                    </div>
-                  ) : null}
+    <Gate
+      loading={tb.loading}
+      error={tb.error}
+      unavailable={tb.unavailable}
+      reload={tb.reload}
+      art="list"
+      rows={8}
+    >
+      {tb.data
+        ? (() => {
+            const rows = tb.data.rows ?? [];
+            const cols = tb.data.columns;
+            const template = `56px repeat(${cols.length}, minmax(180px, 1fr))${canWrite ? ' 160px' : ''}`;
+            const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
+            const last = Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN);
+            return (
+              <div className="grid gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="t-heading-20">{tb.data.name}</h2>
+                  <Badge className="tnum">
+                    {t('v2.tables.rows', { n: fmt.n(tb.data.rowCount) })}
+                  </Badge>
+                  <Link
+                    href="/tables"
+                    className={cn(buttonVariants({ variant: 'link' }), 'ml-auto')}
+                  >
+                    {t('v2.tables.back')}
+                  </Link>
                 </div>
-                {rows.length === 0 ? (
-                  <p className="px-4 py-6 text-copy-14 text-ink-3">{t('v2.tables.noRows')}</p>
-                ) : (
-                  <div style={{ height: rows.length * ROW_H, position: 'relative' }} className="min-w-max">
-                    {rows.slice(first, last).map((r, i) => {
-                      const idx = first + i;
+                <div
+                  ref={scroller}
+                  onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+                  role="grid"
+                  aria-label={t('v2.tables.gridLabel', { name: tb.data.name })}
+                  aria-rowcount={rows.length + 1}
+                  className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface"
+                >
+                  <div
+                    style={{ gridTemplateColumns: template }}
+                    className="sticky top-0 z-10 grid min-w-max border-b border-line-strong bg-canvas"
+                    role="row"
+                    aria-rowindex={1}
+                  >
+                    <div role="columnheader" className="px-3 py-2 text-label-12 text-ink-3">
+                      #
+                    </div>
+                    {cols.map((c) => {
+                      const I = KIND_ICON[c.kind];
+                      const runnable = c.kind !== 'field' && canWrite;
                       return (
                         <div
-                          key={r.id}
-                          role="row"
-                          aria-rowindex={idx + 2}
-                          style={{ gridTemplateColumns: template, transform: `translateY(${idx * ROW_H}px)`, height: ROW_H }}
-                          className="absolute inset-x-0 top-0 grid border-b border-line text-copy-14 hover:bg-hover"
+                          key={c.id}
+                          role="columnheader"
+                          className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-1.5"
                         >
-                          <div role="rowheader" className="flex items-center px-3 text-label-12 text-ink-3 tnum">{idx + 1}</div>
-                          {cols.map((c) => (
-                            <div key={c.id} role="gridcell" className="min-w-0 border-l border-line">
-                              <Cell cell={r.cells[c.id]} showCost={showCost} />
-                            </div>
-                          ))}
-                          {canWrite ? <div className="border-l border-line" /> : null}
+                          <I
+                            className="size-3.5 shrink-0 text-ink-3"
+                            strokeWidth={1.75}
+                            aria-label={t(`v2.tables.columnKinds.${c.kind}`)}
+                          />
+                          <span className="min-w-0 flex-1 truncate text-label-13 font-semibold">
+                            {c.name}
+                          </span>
+                          {runnable ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-label-12"
+                              onClick={() => void ask(c)}
+                            >
+                              {t('v2.tables.estimate')}
+                            </Button>
+                          ) : null}
                         </div>
                       );
                     })}
+                    {canWrite ? (
+                      <div role="columnheader" className="border-l border-line px-2 py-1.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 w-full text-label-12"
+                          onClick={() => setAddOpen(true)}
+                        >
+                          <Plus className="size-3.5" strokeWidth={1.75} aria-hidden />
+                          {t('v2.tables.addColumn')}
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
-                )}
+                  {rows.length === 0 ? (
+                    <p className="px-4 py-6 text-copy-14 text-ink-3">{t('v2.tables.noRows')}</p>
+                  ) : (
+                    <div
+                      style={{ height: rows.length * ROW_H, position: 'relative' }}
+                      className="min-w-max"
+                    >
+                      {rows.slice(first, last).map((r, i) => {
+                        const idx = first + i;
+                        return (
+                          <div
+                            key={r.id}
+                            role="row"
+                            aria-rowindex={idx + 2}
+                            style={{
+                              gridTemplateColumns: template,
+                              transform: `translateY(${idx * ROW_H}px)`,
+                              height: ROW_H,
+                            }}
+                            className="absolute inset-x-0 top-0 grid border-b border-line text-copy-14 hover:bg-hover"
+                          >
+                            <div
+                              role="rowheader"
+                              className="flex items-center px-3 text-label-12 text-ink-3 tnum"
+                            >
+                              {idx + 1}
+                            </div>
+                            {cols.map((c) => (
+                              <div
+                                key={c.id}
+                                role="gridcell"
+                                className="min-w-0 border-l border-line"
+                              >
+                                <Cell cell={r.cells[c.id]} showCost={showCost} />
+                              </div>
+                            ))}
+                            {canWrite ? <div className="border-l border-line" /> : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label-12 font-normal text-ink-3">
+                  {(Object.keys(STATE_ICON) as CellState[])
+                    .filter((s) => s !== 'empty')
+                    .map((s) => {
+                      const I = STATE_ICON[s];
+                      return (
+                        <li
+                          key={s}
+                          className={cn('inline-flex items-center gap-1.5', STATE_TONE[s])}
+                        >
+                          <I className="size-3.5" strokeWidth={1.75} aria-hidden />
+                          {t(`v2.tables.cellState.${s}`)}
+                        </li>
+                      );
+                    })}
+                </ul>
+                <AddColumnDialog
+                  open={addOpen}
+                  onOpenChange={setAddOpen}
+                  tableId={id}
+                  onAdded={tb.reload}
+                  fields={cols.filter((c) => c.kind === 'field').map((c) => c.name)}
+                />
+                <Dialog open={!!estimate} onOpenChange={(o) => !o && setEstimate(null)}>
+                  <DialogContent className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>
+                        {t('v2.tables.estimateTitle')} · {estimate?.col.name}
+                      </DialogTitle>
+                      <DialogDescription>
+                        {estimate
+                          ? t('v2.tables.estimateBody', {
+                              cells: fmt.n(estimate.cells),
+                              low: fmt.n(estimate.low, { maximumFractionDigits: 1 }),
+                              high: fmt.n(estimate.high, { maximumFractionDigits: 1 }),
+                            })
+                          : ''}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <p className="text-label-12 font-normal text-ink-3">
+                      {t('v2.tables.batch', { n: 50 })}
+                    </p>
+                    <DialogFooter>
+                      <Button
+                        variant="secondary"
+                        onClick={() => estimate && void run(estimate.col, 10)}
+                      >
+                        {t('v2.tables.testRun')}
+                      </Button>
+                      <Button variant="primary" onClick={() => estimate && void run(estimate.col)}>
+                        {t('v2.tables.run')}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label-12 font-normal text-ink-3">
-                {(Object.keys(STATE_ICON) as CellState[]).filter((s) => s !== 'empty').map((s) => {
-                  const I = STATE_ICON[s];
-                  return (
-                    <li key={s} className={cn('inline-flex items-center gap-1.5', STATE_TONE[s])}>
-                      <I className="size-3.5" strokeWidth={1.75} aria-hidden />
-                      {t(`v2.tables.cellState.${s}`)}
-                    </li>
-                  );
-                })}
-              </ul>
-              <AddColumnDialog open={addOpen} onOpenChange={setAddOpen} tableId={id} onAdded={tb.reload} fields={cols.filter((c) => c.kind === 'field').map((c) => c.name)} />
-              <Dialog open={!!estimate} onOpenChange={(o) => !o && setEstimate(null)}>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>{t('v2.tables.estimateTitle')} · {estimate?.col.name}</DialogTitle>
-                    <DialogDescription>
-                      {estimate
-                        ? t('v2.tables.estimateBody', {
-                            cells: fmt.n(estimate.cells),
-                            low: fmt.n(estimate.low, { maximumFractionDigits: 1 }),
-                            high: fmt.n(estimate.high, { maximumFractionDigits: 1 }),
-                          })
-                        : ''}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <p className="text-label-12 font-normal text-ink-3">{t('v2.tables.batch', { n: 50 })}</p>
-                  <DialogFooter>
-                    <Button variant="secondary" onClick={() => estimate && void run(estimate.col, 10)}>
-                      {t('v2.tables.testRun')}
-                    </Button>
-                    <Button variant="primary" onClick={() => estimate && void run(estimate.col)}>
-                      {t('v2.tables.run')}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </div>
-          );
-        })()
-      ) : null}
+            );
+          })()
+        : null}
     </Gate>
   );
 }
@@ -425,10 +561,23 @@ function AddColumnDialog({
     });
   const valid =
     name.trim() &&
-    (kind === 'cascade' ? chain.length > 0 : kind === 'ai' ? prompt.trim().length > 5 : kind === 'formula' ? formula.trim() : true);
+    (kind === 'cascade'
+      ? chain.length > 0
+      : kind === 'ai'
+        ? prompt.trim().length > 5
+        : kind === 'formula'
+          ? formula.trim()
+          : true);
   const submit = async () => {
     setBusy(true);
-    const config = kind === 'cascade' ? { providers: chain } : kind === 'ai' ? { prompt: prompt.trim() } : kind === 'formula' ? { formula: formula.trim() } : {};
+    const config =
+      kind === 'cascade'
+        ? { providers: chain }
+        : kind === 'ai'
+          ? { prompt: prompt.trim() }
+          : kind === 'formula'
+            ? { formula: formula.trim() }
+            : {};
     const r = await apiSend(V2.tableColumns(tableId), 'POST', { name: name.trim(), kind, config });
     setBusy(false);
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
@@ -451,7 +600,10 @@ function AddColumnDialog({
               value={kind}
               onChange={setKind}
               className="flex-wrap"
-              options={(['cascade', 'ai', 'formula', 'field'] as const).map((k) => ({ value: k, label: t(`v2.tables.columnKinds.${k}`) }))}
+              options={(['cascade', 'ai', 'formula', 'field'] as const).map((k) => ({
+                value: k,
+                label: t(`v2.tables.columnKinds.${k}`),
+              }))}
             />
           </div>
           <Field id="col-name" label={t('v2.tables.columnName')}>
@@ -463,16 +615,37 @@ function AddColumnDialog({
               <p className="text-label-12 font-normal text-ink-3">{t('v2.tables.providersHint')}</p>
               <ol className="grid gap-1">
                 {chain.map((c, i) => (
-                  <li key={c} className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-copy-14">
+                  <li
+                    key={c}
+                    className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-copy-14"
+                  >
                     <span className="w-5 text-label-12 text-ink-3 tnum">{i + 1}</span>
                     <span className="flex-1">{label(c)}</span>
-                    <Button size="sm" variant="ghost" className="h-7 px-1.5" aria-label={t('v2.tables.moveUp')} onClick={() => move(i, -1)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-1.5"
+                      aria-label={t('v2.tables.moveUp')}
+                      onClick={() => move(i, -1)}
+                    >
                       <ArrowUp className="size-3.5" strokeWidth={1.75} aria-hidden />
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 px-1.5" aria-label={t('v2.tables.moveDown')} onClick={() => move(i, 1)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-1.5"
+                      aria-label={t('v2.tables.moveDown')}
+                      onClick={() => move(i, 1)}
+                    >
                       <ArrowDown className="size-3.5" strokeWidth={1.75} aria-hidden />
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 px-1.5" aria-label={t('v2.tables.removeProvider')} onClick={() => setChain((x) => x.filter((y) => y !== c))}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-1.5"
+                      aria-label={t('v2.tables.removeProvider')}
+                      onClick={() => setChain((x) => x.filter((y) => y !== c))}
+                    >
                       <X className="size-3.5" strokeWidth={1.75} aria-hidden />
                     </Button>
                   </li>
@@ -496,11 +669,27 @@ function AddColumnDialog({
             </div>
           ) : kind === 'ai' ? (
             <Field id="col-prompt" label={t('v2.tables.prompt')}>
-              <Textarea rows={3} maxLength={600} placeholder={t('v2.tables.promptPlaceholder')} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+              <Textarea
+                rows={3}
+                maxLength={600}
+                placeholder={t('v2.tables.promptPlaceholder')}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+              />
             </Field>
           ) : kind === 'formula' ? (
-            <Field id="col-formula" label={t('v2.tables.formula')} hint={fields.length ? fields.map((f) => `{${f}}`).join(' ') : undefined}>
-              <Input maxLength={300} className="font-mono" placeholder={t('v2.tables.formulaPlaceholder')} value={formula} onChange={(e) => setFormula(e.target.value)} />
+            <Field
+              id="col-formula"
+              label={t('v2.tables.formula')}
+              hint={fields.length ? fields.map((f) => `{${f}}`).join(' ') : undefined}
+            >
+              <Input
+                maxLength={300}
+                className="font-mono"
+                placeholder={t('v2.tables.formulaPlaceholder')}
+                value={formula}
+                onChange={(e) => setFormula(e.target.value)}
+              />
             </Field>
           ) : null}
         </div>

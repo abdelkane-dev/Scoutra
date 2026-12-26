@@ -120,7 +120,9 @@ export function HeroToday() {
                   <span
                     className={cn(
                       'mt-0.5 grid size-7 place-items-center rounded-full border text-label-12 font-semibold tnum',
-                      i === 0 ? 'border-accent bg-accent text-on-accent' : 'border-line-strong text-ink-2',
+                      i === 0
+                        ? 'border-accent bg-accent text-on-accent'
+                        : 'border-line-strong text-ink-2',
                     )}
                   >
                     {i + 1}

@@ -37,7 +37,8 @@ export function TemplateGallery({ compact }: { compact?: boolean }) {
   const [trade, setTrade] = React.useState('all');
 
   const trades = React.useMemo(
-    () => ['all', ...new Set((tpl.data?.items ?? []).map((x) => x.trade))].slice(0, compact ? 4 : 12),
+    () =>
+      ['all', ...new Set((tpl.data?.items ?? []).map((x) => x.trade))].slice(0, compact ? 4 : 12),
     [tpl.data, compact],
   );
   const items = (tpl.data?.items ?? []).filter((x) => trade === 'all' || x.trade === trade);
@@ -60,7 +61,12 @@ export function TemplateGallery({ compact }: { compact?: boolean }) {
     return (
       <div className="grid gap-2">
         <p className="text-label-12 font-normal text-ink-3">{t('v2.templates.fromPlaybooks')}</p>
-        <ul className={cn('grid gap-px overflow-hidden rounded-lg border border-line bg-line', !compact && 'sm:grid-cols-2 xl:grid-cols-3')}>
+        <ul
+          className={cn(
+            'grid gap-px overflow-hidden rounded-lg border border-line bg-line',
+            !compact && 'sm:grid-cols-2 xl:grid-cols-3',
+          )}
+        >
           {list.map((p) => (
             <li key={p.model} className="bg-surface">
               <Link
@@ -69,10 +75,16 @@ export function TemplateGallery({ compact }: { compact?: boolean }) {
               >
                 <span className="flex items-center justify-between gap-2 text-label-14 font-medium">
                   {t(`prospectingModels.${p.model}` as MessageKey)}
-                  <ArrowUpRight className="size-3.5 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
+                  <ArrowUpRight
+                    className="size-3.5 shrink-0 text-ink-3"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
                 </span>
                 {!compact && p.messageAngle ? (
-                  <span className="line-clamp-2 text-copy-14 text-ink-2">{p.messageAngle[locale]}</span>
+                  <span className="line-clamp-2 text-copy-14 text-ink-2">
+                    {p.messageAngle[locale]}
+                  </span>
                 ) : null}
               </Link>
             </li>
@@ -96,7 +108,10 @@ export function TemplateGallery({ compact }: { compact?: boolean }) {
           label={t('v2.templates.filter')}
           value={trade}
           onChange={setTrade}
-          options={trades.map((x) => ({ value: x, label: x === 'all' ? t('v2.templates.all') : x }))}
+          options={trades.map((x) => ({
+            value: x,
+            label: x === 'all' ? t('v2.templates.all') : x,
+          }))}
           className="max-w-full flex-wrap"
         />
       ) : null}
@@ -105,7 +120,12 @@ export function TemplateGallery({ compact }: { compact?: boolean }) {
           <EmptyState art="list" title={t('v2.templates.empty')} />
         </Panel>
       ) : (
-        <ul className={cn('grid gap-px overflow-hidden rounded-lg border border-line bg-line', !compact && 'sm:grid-cols-2 xl:grid-cols-3')}>
+        <ul
+          className={cn(
+            'grid gap-px overflow-hidden rounded-lg border border-line bg-line',
+            !compact && 'sm:grid-cols-2 xl:grid-cols-3',
+          )}
+        >
           {items.slice(0, compact ? 4 : 60).map((x) => (
             <li key={x.id} className="grid content-between gap-3 bg-surface p-4">
               <div className="grid gap-1">

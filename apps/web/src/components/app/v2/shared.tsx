@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import Link from 'next/link';
 import { Check, Copy } from 'lucide-react';
 import {
   Button,
@@ -13,6 +14,7 @@ import {
   Panel,
   SkeletonRows,
   cn,
+  buttonVariants,
   toast,
   type EmptyArt,
 } from '@scoutra/ui';
@@ -53,6 +55,20 @@ export function Gate({
   const wrap = (n: React.ReactNode) => (bare ? n : <Panel>{n}</Panel>);
   if (loading) return wrap(<SkeletonRows rows={rows} />);
   if (unavailable) return wrap(<NotYet art={art} />);
+  if (error?.status === 403)
+    return wrap(
+      <EmptyState
+        art="shield"
+        title={error.message || t('v2.na.forbidden')}
+        action={
+          /two_factor|2fa/i.test(error.code) ? (
+            <Link href="/settings/security" className={buttonVariants({ variant: 'secondary' })}>
+              {t('v2.na.enable2fa')}
+            </Link>
+          ) : null
+        }
+      />,
+    );
   if (error)
     return wrap(
       <EmptyState

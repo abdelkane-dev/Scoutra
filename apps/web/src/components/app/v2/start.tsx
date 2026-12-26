@@ -91,7 +91,13 @@ export function StartFlow() {
   const set = <K extends keyof Answers>(k: K, v: Answers[K]) => setA((x) => ({ ...x, [k]: v }));
   const siteOk = !a.site.trim() || !!safeHref(a.site.trim());
   const valid =
-    step === 1 ? !!a.kind : step === 2 ? a.what.trim().length >= 3 && a.whom.trim().length >= 3 && siteOk : step === 3 ? a.countries.length > 0 : true;
+    step === 1
+      ? !!a.kind
+      : step === 2
+        ? a.what.trim().length >= 3 && a.whom.trim().length >= 3 && siteOk
+        : step === 3
+          ? a.countries.length > 0
+          : true;
 
   const next = () => {
     setTried(true);
@@ -157,7 +163,9 @@ export function StartFlow() {
                   <span className="block text-[26px] font-semibold leading-8 tracking-[-0.025em] [font-stretch:112%]">
                     {t('v2.start.profile.title')}
                   </span>
-                  <span className="block text-copy-16 text-ink-2">{t('v2.start.profile.lede')}</span>
+                  <span className="block text-copy-16 text-ink-2">
+                    {t('v2.start.profile.lede')}
+                  </span>
                 </legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {KINDS.map((k) => (
@@ -165,7 +173,9 @@ export function StartFlow() {
                       key={k}
                       className={cn(
                         'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border bg-surface px-3.5 text-label-14 transition-colors',
-                        a.kind === k ? 'border-ink shadow-[inset_0_0_0_1px_var(--ink)]' : 'border-line hover:border-line-strong',
+                        a.kind === k
+                          ? 'border-ink shadow-[inset_0_0_0_1px_var(--ink)]'
+                          : 'border-line hover:border-line-strong',
                       )}
                     >
                       <input
@@ -189,7 +199,9 @@ export function StartFlow() {
                     </label>
                   ))}
                 </div>
-                {tried && !a.kind ? <p className="text-label-12 text-bad">{t('v2.start.required')}</p> : null}
+                {tried && !a.kind ? (
+                  <p className="text-label-12 text-bad">{t('v2.start.required')}</p>
+                ) : null}
                 <Field id="s-trade" label={t('v2.start.profile.trade')}>
                   <Input
                     maxLength={120}
@@ -258,7 +270,11 @@ export function StartFlow() {
                 </legend>
                 <div className="grid gap-1.5">
                   <p className="text-label-13">{t('v2.start.where.countries')}</p>
-                  <CountryPicker multiple value={a.countries} onChange={(v) => set('countries', v)} />
+                  <CountryPicker
+                    multiple
+                    value={a.countries}
+                    onChange={(v) => set('countries', v)}
+                  />
                   {tried && a.countries.length === 0 ? (
                     <p className="text-label-12 text-bad">{t('v2.start.required')}</p>
                   ) : null}
@@ -319,11 +335,15 @@ function CoachStep({
 }) {
   const t = useT();
   const fmt = useFormat();
-  const [state, setState] = React.useState<'loading' | 'ready' | 'unavailable' | 'error'>('loading');
+  const [state, setState] = React.useState<'loading' | 'ready' | 'unavailable' | 'error'>(
+    'loading',
+  );
   const [items, setItems] = React.useState<CoachSuggestion[]>([]);
   const [chosen, setChosen] = React.useState<CoachSuggestion | null>(null);
   const [preview, setPreview] = React.useState<PreviewResult | null>(null);
-  const [previewState, setPreviewState] = React.useState<'idle' | 'loading' | 'ready' | 'unavailable' | 'error'>('idle');
+  const [previewState, setPreviewState] = React.useState<
+    'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
+  >('idle');
   const [launching, setLaunching] = React.useState(false);
 
   const objectiveText = [answers.whom.trim(), answers.city.trim()].filter(Boolean).join(' — ');
@@ -343,10 +363,15 @@ function CoachStep({
       if (r.error) {
         setState(isUnavailable(r.error) ? 'unavailable' : 'error');
         // Sans coach : aperçu direct de l'index avec la cible saisie (gratuit, sans crédit).
-        const qs = new URLSearchParams({ country: answers.countries[0] ?? '', q: answers.whom.trim() });
+        const qs = new URLSearchParams({
+          country: answers.countries[0] ?? '',
+          q: answers.whom.trim(),
+        });
         if (answers.city.trim()) qs.set('city', answers.city.trim());
         setPreviewState('loading');
-        void apiFetch<PreviewResult>(`${V2.preview}?${qs.toString()}`, { signal: ctrl.signal }).then((p) => {
+        void apiFetch<PreviewResult>(`${V2.preview}?${qs.toString()}`, {
+          signal: ctrl.signal,
+        }).then((p) => {
           if (ctrl.signal.aborted) return;
           if (p.error) return setPreviewState(isUnavailable(p.error) ? 'unavailable' : 'error');
           setPreview(p.data);
@@ -421,8 +446,13 @@ function CoachStep({
       </div>
 
       {state === 'loading' ? (
-        <div className="grid gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-3" aria-busy="true">
-          <p className="sr-only" role="status">{t('v2.start.coach.loading')}</p>
+        <div
+          className="grid gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-3"
+          aria-busy="true"
+        >
+          <p className="sr-only" role="status">
+            {t('v2.start.coach.loading')}
+          </p>
           {[0, 1, 2].map((i) => (
             <div key={i} className="grid gap-3 bg-surface p-5">
               <Skeleton className="h-4 w-2/3" />
@@ -455,7 +485,10 @@ function CoachStep({
             const on = chosen?.id === s.id;
             const Icon = channelIcon(s.channel);
             return (
-              <li key={s.id} className={cn('grid content-start gap-4 bg-surface p-5', on && 'bg-accent-soft/40')}>
+              <li
+                key={s.id}
+                className={cn('grid content-start gap-4 bg-surface p-5', on && 'bg-accent-soft/40')}
+              >
                 <div className="flex items-start gap-3">
                   <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong text-label-12 font-semibold tnum">
                     {i + 1}
@@ -475,13 +508,19 @@ function CoachStep({
                 </div>
                 {s.firstMessage ? (
                   <div>
-                    <p className="mb-1 text-label-12 text-ink-3">{t('v2.start.coach.firstMessage')}</p>
+                    <p className="mb-1 text-label-12 text-ink-3">
+                      {t('v2.start.coach.firstMessage')}
+                    </p>
                     <p className="whitespace-pre-line rounded-md border border-line bg-canvas px-3 py-2.5 text-copy-14 text-ink-2">
                       {s.firstMessage}
                     </p>
                   </div>
                 ) : null}
-                <Button variant={on ? 'ink' : 'secondary'} onClick={() => choose(s)} aria-pressed={on}>
+                <Button
+                  variant={on ? 'ink' : 'secondary'}
+                  onClick={() => choose(s)}
+                  aria-pressed={on}
+                >
                   {on ? <Check className="size-4" strokeWidth={2} aria-hidden /> : null}
                   {on ? t('v2.start.coach.chosen') : t('v2.start.coach.choose')}
                 </Button>
@@ -511,7 +550,11 @@ function CoachStep({
               ))}
             </div>
           ) : previewState === 'unavailable' || previewState === 'error' ? (
-            chosen ? <NotYet art="search" /> : <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.empty')}</p>
+            chosen ? (
+              <NotYet art="search" />
+            ) : (
+              <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.empty')}</p>
+            )
           ) : preview && preview.items.length === 0 ? (
             <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.empty')}</p>
           ) : preview ? (
@@ -528,7 +571,9 @@ function CoachStep({
                           {p.city ?? ''}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-label-12 font-normal text-ink-3">{p.source ?? ''}</td>
+                      <td className="px-4 py-2.5 text-label-12 font-normal text-ink-3">
+                        {p.source ?? ''}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -544,7 +589,12 @@ function CoachStep({
                   <React.Fragment key={s.source}>
                     {i > 0 ? ', ' : ''}
                     {href ? (
-                      <a href={href} rel="noopener noreferrer" target="_blank" className="underline underline-offset-2">
+                      <a
+                        href={href}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        className="underline underline-offset-2"
+                      >
                         {s.source}
                       </a>
                     ) : (

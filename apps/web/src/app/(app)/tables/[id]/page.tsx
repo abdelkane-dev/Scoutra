@@ -14,7 +14,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   return (
     <>
-      <AppHeader t={t} ctx={ctx} title={t('v2.tables.title')} extraCrumbs={[{ label: t('v2.tables.title'), href: '/tables' }]} />
+      <AppHeader
+        t={t}
+        ctx={ctx}
+        title={t('v2.tables.title')}
+        extraCrumbs={[{ label: t('v2.tables.title'), href: '/tables' }]}
+      />
       <PageBody>
         <TableGrid id={id} />
       </PageBody>

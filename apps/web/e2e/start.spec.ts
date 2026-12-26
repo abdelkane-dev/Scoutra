@@ -27,12 +27,17 @@ test('démarrage guidé : profil, offre, pays, puis cibles et aperçu', async ({
   await expect(page.getByText('Remplissez ce champ pour continuer.')).toBeVisible();
   await page.getByText('Ajouter un pays').click();
   await page.getByPlaceholder('Chercher un pays').fill('Sénégal');
-  await page.getByRole('option', { name: /Sénégal/ }).first().click();
+  await page
+    .getByRole('option', { name: /Sénégal/ })
+    .first()
+    .click();
   await page.getByLabel('Ville (facultatif)').fill('Dakar');
   await page.getByRole('button', { name: 'Voir mes cibles' }).click();
 
   // Coach : soit trois cibles, soit l'état honnête « pas encore active » (jamais de faux résultats).
-  await expect(page.getByRole('heading', { name: 'Trois cibles proposées par le coach' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Trois cibles proposées par le coach' }),
+  ).toBeVisible();
   const choose = page.getByRole('button', { name: 'Choisir cette cible' }).first();
   const notYet = page.getByText('Cette fonction n’est pas encore active sur votre espace').first();
   await expect(choose.or(notYet)).toBeVisible({ timeout: 30_000 });

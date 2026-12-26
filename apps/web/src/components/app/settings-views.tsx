@@ -62,21 +62,19 @@ export function SettingsNav() {
         ([k]) =>
           (k !== 'billing' || visible(['billing:read', 'billing:manage'])) &&
           (k !== 'developers' || visible(['apikey:manage'])),
-      ).map(
-        ([k, href]) => (
-          <Link
-            key={k}
-            href={href}
-            aria-current={pathname === href ? 'page' : undefined}
-            className={cn(
-              'flex h-8 shrink-0 items-center rounded-sm px-2.5 text-label-14 text-ink-2 hover:bg-hover hover:text-ink max-lg:h-10',
-              pathname === href && 'bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)]',
-            )}
-          >
-            {k === 'developers' ? t('v2.nav.settingsDevelopers') : t(`prefs.nav.${k}`)}
-          </Link>
-        ),
-      )}
+      ).map(([k, href]) => (
+        <Link
+          key={k}
+          href={href}
+          aria-current={pathname === href ? 'page' : undefined}
+          className={cn(
+            'flex h-8 shrink-0 items-center rounded-sm px-2.5 text-label-14 text-ink-2 hover:bg-hover hover:text-ink max-lg:h-10',
+            pathname === href && 'bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)]',
+          )}
+        >
+          {k === 'developers' ? t('v2.nav.settingsDevelopers') : t(`prefs.nav.${k}`)}
+        </Link>
+      ))}
     </nav>
   );
 }

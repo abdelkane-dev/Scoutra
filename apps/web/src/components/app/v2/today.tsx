@@ -106,12 +106,7 @@ export function TodayView() {
   const aside = level !== 'guided' && !(q.unavailable && missions.unavailable);
 
   return (
-    <div
-      className={cn(
-        'grid gap-5',
-        aside && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start',
-      )}
-    >
+    <div className={cn('grid gap-5', aside && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start')}>
       <section aria-labelledby="h-today" className="grid min-w-0 gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="h-today" className="t-heading-20">
@@ -143,13 +138,7 @@ export function TodayView() {
             </div>
           </div>
         ) : null}
-        <Gate
-          loading={q.loading}
-          error={q.error}
-          unavailable={false}
-          reload={q.reload}
-          art="inbox"
-        >
+        <Gate loading={q.loading} error={q.error} unavailable={false} reload={q.reload} art="inbox">
           {q.unavailable ? null : items.length === 0 ? (
             <Panel>
               <EmptyState
@@ -158,10 +147,7 @@ export function TodayView() {
                 action={
                   hasMissions ? null : (
                     <>
-                      <Link
-                        href="/start"
-                        className={buttonVariants({ variant: 'primary' })}
-                      >
+                      <Link href="/start" className={buttonVariants({ variant: 'primary' })}>
                         {t('v2.today.start')}
                       </Link>
                       <Link
@@ -298,7 +284,9 @@ export function TodayView() {
                               ) : null}
                               {it.draft ? (
                                 <CopyButton
-                                  value={[it.draft.subject, it.draft.body].filter(Boolean).join('\n\n')}
+                                  value={[it.draft.subject, it.draft.body]
+                                    .filter(Boolean)
+                                    .join('\n\n')}
                                   label={t('v2.today.actions.copy')}
                                   done={t('v2.today.toasts.copy')}
                                   className="h-8"
@@ -321,7 +309,10 @@ export function TodayView() {
                               </Button>
                               <Link
                                 href={`/prospects?open=${encodeURIComponent(it.prospectId)}`}
-                                className={cn(buttonVariants({ variant: 'link' }), 'ml-auto self-center')}
+                                className={cn(
+                                  buttonVariants({ variant: 'link' }),
+                                  'ml-auto self-center',
+                                )}
                               >
                                 {t('v2.today.actions.open')}
                               </Link>
@@ -429,7 +420,10 @@ function MissionsMini({ missions }: { missions: ReturnType<typeof useV2<{ items:
     <Panel aria-labelledby="h-today-missions">
       <PanelHeader>
         <PanelTitle id="h-today-missions">{t('v2.today.missionsPanel')}</PanelTitle>
-        <Link href="/missions" className={cn(buttonVariants({ variant: 'link' }), 'ml-auto text-label-13')}>
+        <Link
+          href="/missions"
+          className={cn(buttonVariants({ variant: 'link' }), 'ml-auto text-label-13')}
+        >
           {t('v2.today.allMissions')}
         </Link>
       </PanelHeader>
@@ -521,4 +515,3 @@ function AlertsPanel({
     </Panel>
   );
 }
-

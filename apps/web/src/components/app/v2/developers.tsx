@@ -32,6 +32,7 @@ import {
   Status,
   Switch,
   Tabs,
+  buttonVariants,
   TabsContent,
   TabsList,
   TabsTrigger,
@@ -72,13 +73,16 @@ const EVENTS = [
   'prospect.delivered',
   'signal.detected',
   'mission.run_completed',
+  'campaign.completed',
   'message.drafted',
+  'message.replied',
   'prospect.stage_changed',
   'credits.low',
   'suppression.added',
 ] as const;
 
-const origin = () => (typeof window === 'undefined' ? 'https://app.scoutra.ai' : window.location.origin);
+const origin = () =>
+  typeof window === 'undefined' ? 'https://app.scoutra.ai' : window.location.origin;
 
 export function DevelopersView() {
   const t = useT();
@@ -89,6 +93,7 @@ export function DevelopersView() {
     if (TABS.includes(h)) setTab(h);
   }, []);
   const locked = !can('apikey:manage') && needs2fa('apikey:manage');
+  const hooksLocked = !can('integration:manage');
   return (
     <Tabs
       value={tab}
@@ -107,7 +112,11 @@ export function DevelopersView() {
       </TabsList>
       {locked ? (
         <p className="flex items-start gap-2.5 rounded-md border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-copy-14">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" strokeWidth={1.75} aria-hidden />
+          <ShieldAlert
+            className="mt-0.5 size-4 shrink-0 text-warn"
+            strokeWidth={1.75}
+            aria-hidden
+          />
           {t('v2.dev.twoFactor')}
         </p>
       ) : null}
@@ -121,7 +130,7 @@ export function DevelopersView() {
         <DocsTab />
       </TabsContent>
       <TabsContent value="webhooks">
-        <WebhooksTab disabled={locked} />
+        <WebhooksTab disabled={hooksLocked} />
       </TabsContent>
       <TabsContent value="mcp">
         <McpTab />
@@ -163,7 +172,12 @@ function SecretOnce({
         {secret ? (
           <div className="grid gap-2">
             <Code>{secret}</Code>
-            <CopyButton value={secret} label={t('v2.dev.keys.copy')} done={t('v2.dev.keys.copied')} className="justify-self-start" />
+            <CopyButton
+              value={secret}
+              label={t('v2.dev.keys.copy')}
+              done={t('v2.dev.keys.copied')}
+              className="justify-self-start"
+            />
           </div>
         ) : null}
         <DialogFooter>
@@ -235,7 +249,14 @@ function KeysTab({ disabled }: { disabled: boolean }) {
           </Button>
         ) : null}
       </PanelHeader>
-      <Gate bare loading={keys.loading} error={keys.error} unavailable={keys.unavailable} reload={keys.reload} art="plug">
+      <Gate
+        bare
+        loading={keys.loading}
+        error={keys.error}
+        unavailable={keys.unavailable}
+        reload={keys.reload}
+        art="plug"
+      >
         {(keys.data?.items ?? []).length === 0 ? (
           <EmptyState art="plug" title={t('v2.dev.keys.empty')}>
             {t('v2.dev.keys.emptyBody')}
@@ -260,17 +281,29 @@ function KeysTab({ disabled }: { disabled: boolean }) {
                   const st = keyState(k);
                   return (
                     <tr key={k.id} className="border-b border-line last:border-0 align-top">
-                      <td className="px-4 py-3">
+                      <td className="min-w-[220px] px-4 py-3">
                         <span className="block font-medium">{k.name}</span>
                         <Status tone={st === 'active' ? 'ok' : 'none'} className="text-label-12">
                           {t(`v2.dev.keys.state.${st}`)}
                         </Status>
+                        {k.ratePerMinute ? (
+                          <span className="block text-label-12 font-normal text-ink-3 tnum">
+                            {t('v2.dev.keys.rate')} :{' '}
+                            {t('v2.dev.usage.perMin', { n: fmt.n(k.ratePerMinute) })}
+                          </span>
+                        ) : null}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[12.5px] text-ink-2">{k.prefix}…</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[12.5px] text-ink-2">
+                        {k.prefix}…
+                      </td>
                       <td className="px-4 py-3">
                         <span className="flex max-w-[280px] flex-wrap gap-1">
                           {k.scopes.map((s) => (
-                            <Badge key={s} tone="outline" title={t(`v2.dev.keys.scopeNames.${msgId(s)}` as MessageKey)}>
+                            <Badge
+                              key={s}
+                              tone="outline"
+                              title={t(`v2.dev.keys.scopeNames.${msgId(s)}` as MessageKey)}
+                            >
                               {s}
                             </Badge>
                           ))}
@@ -279,15 +312,27 @@ function KeysTab({ disabled }: { disabled: boolean }) {
                       <td className="px-4 py-3 text-ink-2">
                         {k.lastUsedAt ? date(k.lastUsedAt) : t('v2.dev.keys.neverUsed')}
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{k.expiresAt ? date(k.expiresAt) : t('v2.dev.keys.never')}</td>
+                      <td className="px-4 py-3 text-ink-2">
+                        {k.expiresAt ? date(k.expiresAt) : t('v2.dev.keys.never')}
+                      </td>
                       <td className="px-4 py-3">
                         {st === 'active' ? (
                           <span className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => setRotate(k)} disabled={disabled}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setRotate(k)}
+                              disabled={disabled}
+                            >
                               <RefreshCw className="size-3.5" strokeWidth={1.75} aria-hidden />
                               {t('v2.dev.keys.rotate')}
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={() => setRevoke(k)} disabled={disabled}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setRevoke(k)}
+                              disabled={disabled}
+                            >
                               {t('v2.dev.keys.revoke')}
                             </Button>
                           </span>
@@ -310,7 +355,12 @@ function KeysTab({ disabled }: { disabled: boolean }) {
           </DialogHeader>
           <div className="grid gap-4">
             <Field id="k-name" label={t('v2.dev.keys.name')}>
-              <Input maxLength={60} placeholder={t('v2.dev.keys.namePlaceholder')} value={name} onChange={(e) => setName(e.target.value)} />
+              <Input
+                maxLength={60}
+                placeholder={t('v2.dev.keys.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </Field>
             <fieldset className="grid gap-1.5">
               <legend className="mb-1 text-label-13">{t('v2.dev.keys.scopes')}</legend>
@@ -320,7 +370,9 @@ function KeysTab({ disabled }: { disabled: boolean }) {
                     <Checkbox
                       className="mt-0.5"
                       checked={scopes.includes(s)}
-                      onCheckedChange={(v) => setScopes((x) => (v === true ? [...x, s] : x.filter((y) => y !== s)))}
+                      onCheckedChange={(v) =>
+                        setScopes((x) => (v === true ? [...x, s] : x.filter((y) => y !== s)))
+                      }
                     />
                     <span>
                       {t(`v2.dev.keys.scopeNames.${msgId(s)}` as MessageKey)}
@@ -349,7 +401,11 @@ function KeysTab({ disabled }: { disabled: boolean }) {
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {t('v2.today.cancel')}
             </Button>
-            <Button variant="primary" onClick={() => void create()} disabled={busy || !name.trim() || scopes.length === 0}>
+            <Button
+              variant="primary"
+              onClick={() => void create()}
+              disabled={busy || !name.trim() || scopes.length === 0}
+            >
               <KeyRound className="size-4" strokeWidth={1.75} aria-hidden />
               {t('v2.dev.keys.create')}
             </Button>
@@ -392,13 +448,27 @@ function UsageTab() {
   const u = useV2<Usage>(V2.usage);
   const max = Math.max(1, ...(u.data?.byEndpoint ?? []).map((e) => e.calls));
   return (
-    <Gate loading={u.loading} error={u.error} unavailable={u.unavailable} reload={u.reload} art="chart">
+    <Gate
+      loading={u.loading}
+      error={u.error}
+      unavailable={u.unavailable}
+      reload={u.reload}
+      art="chart"
+    >
       {u.data ? (
         <div className="grid gap-4">
-          <dl className="grid overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 [&>div]:bg-surface" style={{ gap: 1 }}>
+          <dl
+            className="grid overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 [&>div]:bg-surface"
+            style={{ gap: 1 }}
+          >
             {(
               [
-                [t('v2.dev.usage.rate'), u.data.ratePerMinute ? t('v2.dev.usage.perMin', { n: fmt.n(u.data.ratePerMinute) }) : '—'],
+                [
+                  t('v2.dev.usage.rate'),
+                  u.data.ratePerMinute
+                    ? t('v2.dev.usage.perMin', { n: fmt.n(u.data.ratePerMinute) })
+                    : '—',
+                ],
                 [t('v2.dev.usage.requests'), fmt.n(u.data.month?.requests ?? 0)],
                 [t('v2.dev.usage.credits'), fmt.n(u.data.month?.credits ?? 0)],
                 [t('v2.dev.usage.errors'), fmt.n(u.data.month?.errors ?? 0)],
@@ -413,7 +483,9 @@ function UsageTab() {
           <Panel aria-labelledby="h-usage-ep">
             <PanelHeader>
               <PanelTitle id="h-usage-ep">{t('v2.dev.usage.byEndpoint')}</PanelTitle>
-              <span className="ml-auto text-label-12 font-normal text-ink-3">{t('v2.dev.usage.month')}</span>
+              <span className="ml-auto text-label-12 font-normal text-ink-3">
+                {t('v2.dev.usage.month')}
+              </span>
             </PanelHeader>
             {(u.data.byEndpoint ?? []).length === 0 ? (
               <p className="px-4 py-4 text-copy-14 text-ink-3">{t('v2.dev.usage.empty')}</p>
@@ -435,16 +507,23 @@ function UsageTab() {
                       <td className="px-4 py-2.5 font-mono text-[12.5px]">{e.endpoint}</td>
                       <td className="px-4 py-2.5">
                         <span className="block h-1.5 rounded-full bg-sunken" aria-hidden>
-                          <span className="block h-full rounded-full bg-accent" style={{ width: `${(e.calls / max) * 100}%` }} />
+                          <span
+                            className="block h-full rounded-full bg-accent"
+                            style={{ width: `${(e.calls / max) * 100}%` }}
+                          />
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-right font-semibold tnum">{fmt.n(e.calls)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tnum">
+                        {fmt.n(e.calls)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-            <p className="border-t border-line px-4 py-3 text-label-12 font-normal text-ink-3">{t('v2.dev.usage.headers')}</p>
+            <p className="border-t border-line px-4 py-3 text-label-12 font-normal text-ink-3">
+              {t('v2.dev.usage.headers')}
+            </p>
           </Panel>
         </div>
       ) : null}
@@ -457,7 +536,13 @@ interface OpenApiOp {
   summary?: string;
   description?: string;
   tags?: string[];
-  parameters?: { name: string; in: string; required?: boolean; description?: string; schema?: { type?: string } }[];
+  parameters?: {
+    name: string;
+    in: string;
+    required?: boolean;
+    description?: string;
+    schema?: { type?: string };
+  }[];
   requestBody?: { content?: Record<string, { schema?: unknown; example?: unknown }> };
   responses?: Record<string, { description?: string }>;
 }
@@ -470,7 +555,14 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** Exemple de corps minimal tiré du schéma (propriétés obligatoires, valeurs typées). */
 function sampleFrom(schema: unknown, depth = 0): unknown {
-  const s = (schema ?? {}) as { type?: string; properties?: Record<string, unknown>; required?: string[]; items?: unknown; example?: unknown; enum?: unknown[] };
+  const s = (schema ?? {}) as {
+    type?: string;
+    properties?: Record<string, unknown>;
+    required?: string[];
+    items?: unknown;
+    example?: unknown;
+    enum?: unknown[];
+  };
   if (s.example !== undefined) return s.example;
   if (s.enum?.length) return s.enum[0];
   if (depth > 3) return null;
@@ -492,7 +584,9 @@ function examples(method: string, url: string, body: unknown) {
   const curl = [
     `curl -X ${M} '${url}'`,
     `  -H 'Authorization: Bearer $SCOUTRA_API_KEY'`,
-    ...(json ? [`  -H 'Content-Type: application/json'`, `  -d '${json.replace(/'/g, "'\\''")}'`] : []),
+    ...(json
+      ? [`  -H 'Content-Type: application/json'`, `  -d '${json.replace(/'/g, "'\\''")}'`]
+      : []),
   ].join(' \\\n');
   const js = `const res = await fetch('${url}', {
   method: '${M}',
@@ -532,12 +626,18 @@ function DocsTab() {
   const ops = React.useMemo(() => {
     const out: { id: string; method: string; path: string; op: OpenApiOp }[] = [];
     for (const [path, item] of Object.entries(spec?.paths ?? {}))
-      for (const m of METHODS) if (item[m]) out.push({ id: `${m} ${path}`, method: m, path, op: item[m]! });
+      for (const m of METHODS)
+        if (item[m]) out.push({ id: `${m} ${path}`, method: m, path, op: item[m]! });
     return out;
   }, [spec]);
-  const filtered = ops.filter((o) => !q || `${o.method} ${o.path} ${o.op.summary ?? ''}`.toLowerCase().includes(q.toLowerCase()));
+  const filtered = ops.filter(
+    (o) =>
+      !q || `${o.method} ${o.path} ${o.op.summary ?? ''}`.toLowerCase().includes(q.toLowerCase()),
+  );
   const current = ops.find((o) => o.id === sel) ?? filtered[0] ?? null;
-  const serverUrl = safeHref(spec?.servers?.[0]?.url ? new URL(spec.servers[0].url, origin()).toString() : null) ?? `${origin()}/api/public/v1`;
+  const serverUrl =
+    safeHref(spec?.servers?.[0]?.url ? new URL(spec.servers[0].url, origin()).toString() : null) ??
+    `${origin()}/api/public/v1`;
   const base = serverUrl.replace(/\/$/, '');
 
   if (state === 'loading')
@@ -564,7 +664,12 @@ function DocsTab() {
     <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
       <Panel className="lg:sticky lg:top-4">
         <div className="grid gap-2 border-b border-line p-3">
-          <Input aria-label={t('v2.dev.docs.filter')} placeholder={t('v2.dev.docs.filter')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input
+            aria-label={t('v2.dev.docs.filter')}
+            placeholder={t('v2.dev.docs.filter')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
         {filtered.length === 0 ? (
           <p className="px-4 py-4 text-copy-14 text-ink-3">{t('v2.dev.docs.empty')}</p>
@@ -581,12 +686,25 @@ function DocsTab() {
                     current?.id === o.id && 'bg-sunken',
                   )}
                 >
-                  <span className={cn('font-mono text-[11px] font-semibold uppercase', o.method === 'get' ? 'text-info' : o.method === 'delete' ? 'text-bad' : 'text-accent-text')}>
+                  <span
+                    className={cn(
+                      'font-mono text-[11px] font-semibold uppercase',
+                      o.method === 'get'
+                        ? 'text-info'
+                        : o.method === 'delete'
+                          ? 'text-bad'
+                          : 'text-accent-text',
+                    )}
+                  >
                     {o.method}
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-mono text-[12px]">{o.path}</span>
-                    {o.op.summary ? <span className="block truncate text-label-12 font-normal text-ink-3">{o.op.summary}</span> : null}
+                    {o.op.summary ? (
+                      <span className="block truncate text-label-12 font-normal text-ink-3">
+                        {o.op.summary}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
               </li>
@@ -599,11 +717,17 @@ function DocsTab() {
           <div className="grid gap-5 p-4 sm:p-6">
             <div className="grid gap-1">
               <p className="flex flex-wrap items-center gap-2 font-mono text-[13px]">
-                <Badge tone="ink" className="uppercase">{current.method}</Badge>
+                <Badge tone="ink" className="uppercase">
+                  {current.method}
+                </Badge>
                 {current.path}
               </p>
               {current.op.summary ? <h3 className="t-heading-20">{current.op.summary}</h3> : null}
-              {current.op.description ? <p className="max-w-[72ch] whitespace-pre-line text-copy-14 text-ink-2">{current.op.description}</p> : null}
+              {current.op.description ? (
+                <p className="max-w-[72ch] whitespace-pre-line text-copy-14 text-ink-2">
+                  {current.op.description}
+                </p>
+              ) : null}
             </div>
             <dl className="grid gap-1 text-label-13 font-normal text-ink-2">
               <div className="flex flex-wrap gap-2">
@@ -612,7 +736,12 @@ function DocsTab() {
               </div>
               <dd>{t('v2.dev.docs.auth')}</dd>
               <dd>
-                <a href={specHref} target="_blank" rel="noopener noreferrer" className="text-accent-text underline underline-offset-2">
+                <a
+                  href={specHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent-text underline underline-offset-2"
+                >
                   {t('v2.dev.docs.spec')}
                 </a>
               </dd>
@@ -626,9 +755,15 @@ function DocsTab() {
                       <tr key={`${p.in}-${p.name}`} className="border-t border-line align-top">
                         <td className="py-2 pr-3 font-mono text-[12.5px]">
                           {p.name}
-                          {p.required ? <span className="ml-1.5 font-sans text-label-12 text-accent-text">{t('v2.dev.docs.required')}</span> : null}
+                          {p.required ? (
+                            <span className="ml-1.5 font-sans text-label-12 text-accent-text">
+                              {t('v2.dev.docs.required')}
+                            </span>
+                          ) : null}
                         </td>
-                        <td className="py-2 pr-3 text-label-12 text-ink-3">{p.in} · {p.schema?.type ?? '—'}</td>
+                        <td className="py-2 pr-3 text-label-12 text-ink-3">
+                          {p.in} · {p.schema?.type ?? '—'}
+                        </td>
                         <td className="py-2 text-ink-2">{p.description ?? ''}</td>
                       </tr>
                     ))}
@@ -658,7 +793,12 @@ function DocsTab() {
                 />
               </div>
               <Code>{ex[lang]}</Code>
-              <CopyButton value={ex[lang]} label={t('v2.dev.docs.copy')} done={t('v2.dev.docs.copied')} className="justify-self-start" />
+              <CopyButton
+                value={ex[lang]}
+                label={t('v2.dev.docs.copy')}
+                done={t('v2.dev.docs.copied')}
+                className="justify-self-start"
+              />
             </div>
             {current.op.responses ? (
               <div className="grid gap-2">
@@ -666,7 +806,14 @@ function DocsTab() {
                 <ul className="grid gap-1 text-copy-14">
                   {Object.entries(current.op.responses).map(([code, r]) => (
                     <li key={code} className="flex gap-3">
-                      <span className={cn('w-10 font-mono text-[12.5px] font-semibold', code.startsWith('2') ? 'text-ok' : 'text-warn')}>{code}</span>
+                      <span
+                        className={cn(
+                          'w-10 font-mono text-[12.5px] font-semibold',
+                          code.startsWith('2') ? 'text-ok' : 'text-warn',
+                        )}
+                      >
+                        {code}
+                      </span>
                       <span className="text-ink-2">{r.description ?? ''}</span>
                     </li>
                   ))}
@@ -697,7 +844,10 @@ function WebhooksTab({ disabled }: { disabled: boolean }) {
   const [busy, setBusy] = React.useState(false);
   const urlOk = /^https:\/\//i.test(url.trim()) && !!safeHref(url.trim());
 
-  const run = async (p: Promise<{ error: { message?: string; code: string } | null }>, ok: MessageKey) => {
+  const run = async (
+    p: Promise<{ error: { message?: string; code: string } | null }>,
+    ok: MessageKey,
+  ) => {
     const r = await p;
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
     toast(t(ok));
@@ -721,25 +871,29 @@ function WebhooksTab({ disabled }: { disabled: boolean }) {
     hooks.reload();
   };
   const rotateSecret = async (h: Webhook) => {
-    const r = await apiSend<{ secret: string }>(V2.webhookAction(h.id, 'rotate-secret'), 'POST', {});
+    const r = await apiSend<{ secret: string }>(
+      V2.webhookAction(h.id, 'rotate-secret'),
+      'POST',
+      {},
+    );
     if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
     setSecret(r.data.secret);
     toast(t('v2.dev.webhooks.secretRotated'));
   };
 
-  const verify = `// Node.js — vérification Standard Webhooks
-import { createHmac, timingSafeEqual } from 'node:crypto';
+  const verify = `import { createHmac, timingSafeEqual } from 'node:crypto';
 
-function verify(secret, headers, rawBody) {
+export function verify(secret, headers, rawBody) {
   const id = headers['webhook-id'];
   const ts = headers['webhook-timestamp'];
   if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
   const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
-  const expected = createHmac('sha256', key).update(\`\${id}.\${ts}.\${rawBody}\`).digest('base64');
+  const expected = Buffer.from(
+    'v1,' + createHmac('sha256', key).update(\`\${id}.\${ts}.\${rawBody}\`).digest('base64'),
+  );
   return headers['webhook-signature'].split(' ').some((s) => {
-    const sig = Buffer.from(s.split(',')[1] ?? '', 'base64');
-    const exp = Buffer.from(expected, 'base64');
-    return sig.length === exp.length && timingSafeEqual(sig, exp);
+    const got = Buffer.from(s);
+    return got.length === expected.length && timingSafeEqual(got, expected);
   });
 }`;
 
@@ -758,7 +912,14 @@ function verify(secret, headers, rawBody) {
             </Button>
           ) : null}
         </PanelHeader>
-        <Gate bare loading={hooks.loading} error={hooks.error} unavailable={hooks.unavailable} reload={hooks.reload} art="flow">
+        <Gate
+          bare
+          loading={hooks.loading}
+          error={hooks.error}
+          unavailable={hooks.unavailable}
+          reload={hooks.reload}
+          art="flow"
+        >
           {(hooks.data?.items ?? []).length === 0 ? (
             <EmptyState art="flow" title={t('v2.dev.webhooks.empty')}>
               {t('v2.dev.webhooks.emptyBody')}
@@ -768,41 +929,90 @@ function verify(secret, headers, rawBody) {
               {hooks.data!.items.map((h) => {
                 const st = !h.enabled ? 'disabled' : h.failing ? 'failing' : 'active';
                 return (
-                  <li key={h.id} className={cn('grid gap-2 px-4 py-3', current?.id === h.id && 'bg-canvas/70')}>
+                  <li
+                    key={h.id}
+                    className={cn('grid gap-2 px-4 py-3', current?.id === h.id && 'bg-canvas/70')}
+                  >
                     <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" onClick={() => setSel(h.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                        <WebhookIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
+                      <button
+                        type="button"
+                        onClick={() => setSel(h.id)}
+                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                      >
+                        <WebhookIcon
+                          className="size-4 shrink-0 text-ink-3"
+                          strokeWidth={1.75}
+                          aria-hidden
+                        />
                         <span className="truncate font-mono text-[12.5px]">{h.url}</span>
                       </button>
-                      <Status tone={st === 'active' ? 'ok' : st === 'failing' ? 'bad' : 'none'} soft>
+                      <Status
+                        tone={st === 'active' ? 'ok' : st === 'failing' ? 'bad' : 'none'}
+                        soft
+                      >
                         {t(`v2.dev.webhooks.state.${st}`)}
                       </Status>
                       <Switch
-                        aria-label={h.enabled ? t('v2.dev.webhooks.disable') : t('v2.dev.webhooks.enable')}
+                        aria-label={
+                          h.enabled ? t('v2.dev.webhooks.disable') : t('v2.dev.webhooks.enable')
+                        }
                         checked={h.enabled}
                         disabled={disabled}
                         onCheckedChange={(v) =>
-                          void run(apiSend(V2.webhook(h.id), 'PATCH', { enabled: v }), v ? 'v2.dev.webhooks.enabled' : 'v2.dev.webhooks.disabled')
+                          void run(
+                            apiSend(V2.webhook(h.id), 'PATCH', { enabled: v }),
+                            v ? 'v2.dev.webhooks.enabled' : 'v2.dev.webhooks.disabled',
+                          )
                         }
                       />
                     </div>
-                    {h.description ? <p className="text-copy-14 text-ink-2">{h.description}</p> : null}
+                    {h.description ? (
+                      <p className="text-copy-14 text-ink-2">{h.description}</p>
+                    ) : null}
+                    {!h.enabled && h.disabledReason ? (
+                      <p className="text-label-12 font-normal text-bad">{h.disabledReason}</p>
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-1.5">
                       {h.events.map((e) => (
-                        <Badge key={e} tone="outline" title={t(`v2.dev.webhooks.eventNames.${msgId(e)}` as MessageKey)}>
+                        <Badge
+                          key={e}
+                          tone="outline"
+                          title={t(`v2.dev.webhooks.eventNames.${msgId(e)}` as MessageKey)}
+                        >
                           {e}
                         </Badge>
                       ))}
                       <span className="ml-auto flex gap-1">
-                        <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void run(apiSend(V2.webhookAction(h.id, 'test'), 'POST', {}), 'v2.dev.webhooks.tested')}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() =>
+                            void run(
+                              apiSend(V2.webhookAction(h.id, 'test'), 'POST', {}),
+                              'v2.dev.webhooks.tested',
+                            )
+                          }
+                        >
                           <Play className="size-3.5" strokeWidth={1.75} aria-hidden />
                           {t('v2.dev.webhooks.test')}
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void rotateSecret(h)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => void rotateSecret(h)}
+                        >
                           <RefreshCw className="size-3.5" strokeWidth={1.75} aria-hidden />
                           {t('v2.dev.webhooks.rotateSecret')}
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setDel(h)} aria-label={t('v2.dev.webhooks.remove')}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => setDel(h)}
+                          aria-label={t('v2.dev.webhooks.remove')}
+                        >
                           <Trash2 className="size-3.5" strokeWidth={1.75} aria-hidden />
                         </Button>
                       </span>
@@ -821,18 +1031,31 @@ function verify(secret, headers, rawBody) {
             <PanelTitle id="h-deliv">{t('v2.dev.webhooks.deliveries')}</PanelTitle>
             <span className="ml-auto truncate font-mono text-[12px] text-ink-3">{current.url}</span>
           </PanelHeader>
-          <Gate bare loading={deliveries.loading} error={deliveries.error} unavailable={deliveries.unavailable} reload={deliveries.reload} rows={4}>
+          <Gate
+            bare
+            loading={deliveries.loading}
+            error={deliveries.error}
+            unavailable={deliveries.unavailable}
+            reload={deliveries.reload}
+            rows={4}
+          >
             {(deliveries.data?.items ?? []).length === 0 ? (
-              <p className="px-4 py-4 text-copy-14 text-ink-3">{t('v2.dev.webhooks.noDeliveries')}</p>
+              <p className="px-4 py-4 text-copy-14 text-ink-3">
+                {t('v2.dev.webhooks.noDeliveries')}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-left text-copy-14">
                   <thead className="text-label-12 text-ink-3">
                     <tr className="border-b border-line">
                       {(['at', 'event', 'status', 'attempts', 'duration'] as const).map((c) => (
-                        <th key={c} className="px-4 py-2 font-normal">{t(`v2.dev.webhooks.cols.${c}`)}</th>
+                        <th key={c} className="px-4 py-2 font-normal">
+                          {t(`v2.dev.webhooks.cols.${c}`)}
+                        </th>
                       ))}
-                      <th className="px-4 py-2"><span className="sr-only">{t('v2.dev.webhooks.replay')}</span></th>
+                      <th className="px-4 py-2">
+                        <span className="sr-only">{t('v2.dev.webhooks.replay')}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -840,15 +1063,32 @@ function verify(secret, headers, rawBody) {
                       const ok = !!d.status && d.status >= 200 && d.status < 300;
                       return (
                         <tr key={d.id} className="border-b border-line last:border-0">
-                          <td className="px-4 py-2.5 text-ink-2 tnum">{new Date(d.createdAt).toLocaleString(fmt.tag, { dateStyle: 'short', timeStyle: 'medium' })}</td>
+                          <td className="px-4 py-2.5 text-ink-2 tnum">
+                            {new Date(d.createdAt).toLocaleString(fmt.tag, {
+                              dateStyle: 'short',
+                              timeStyle: 'medium',
+                            })}
+                          </td>
                           <td className="px-4 py-2.5 font-mono text-[12.5px]">{d.event}</td>
                           <td className="px-4 py-2.5">
                             <Status tone={ok ? 'ok' : 'bad'}>{d.status ?? '—'}</Status>
                           </td>
                           <td className="px-4 py-2.5 tnum">{fmt.n(d.attempts)}</td>
-                          <td className="px-4 py-2.5 tnum text-ink-2">{d.durationMs != null ? `${fmt.n(d.durationMs)} ms` : '—'}</td>
+                          <td className="px-4 py-2.5 tnum text-ink-2">
+                            {d.durationMs != null ? `${fmt.n(d.durationMs)} ms` : '—'}
+                          </td>
                           <td className="px-4 py-2.5 text-right">
-                            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void run(apiSend(V2.replay(current.id, d.id), 'POST', {}), 'v2.dev.webhooks.replayed')}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={disabled}
+                              onClick={() =>
+                                void run(
+                                  apiSend(V2.replay(current.id, d.id), 'POST', {}),
+                                  'v2.dev.webhooks.replayed',
+                                )
+                              }
+                            >
                               <RotateCcw className="size-3.5" strokeWidth={1.75} aria-hidden />
                               {t('v2.dev.webhooks.replay')}
                             </Button>
@@ -880,8 +1120,19 @@ function verify(secret, headers, rawBody) {
             <DialogDescription>{t('v2.dev.webhooks.lede')}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
-            <Field id="w-url" label={t('v2.dev.webhooks.url')} error={url && !urlOk ? t('v2.dev.webhooks.urlInvalid') : undefined}>
-              <Input type="url" inputMode="url" placeholder="https://" maxLength={500} value={url} onChange={(e) => setUrl(e.target.value)} />
+            <Field
+              id="w-url"
+              label={t('v2.dev.webhooks.url')}
+              error={url && !urlOk ? t('v2.dev.webhooks.urlInvalid') : undefined}
+            >
+              <Input
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                maxLength={500}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
             </Field>
             <Field id="w-desc" label={t('v2.dev.webhooks.description')}>
               <Input maxLength={120} value={desc} onChange={(e) => setDesc(e.target.value)} />
@@ -893,7 +1144,9 @@ function verify(secret, headers, rawBody) {
                   <Checkbox
                     className="mt-0.5"
                     checked={events.includes(e)}
-                    onCheckedChange={(v) => setEvents((x) => (v === true ? [...x, e] : x.filter((y) => y !== e)))}
+                    onCheckedChange={(v) =>
+                      setEvents((x) => (v === true ? [...x, e] : x.filter((y) => y !== e)))
+                    }
                   />
                   <span>
                     {t(`v2.dev.webhooks.eventNames.${msgId(e)}` as MessageKey)}
@@ -907,13 +1160,22 @@ function verify(secret, headers, rawBody) {
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {t('v2.today.cancel')}
             </Button>
-            <Button variant="primary" onClick={() => void create()} disabled={busy || !urlOk || events.length === 0}>
+            <Button
+              variant="primary"
+              onClick={() => void create()}
+              disabled={busy || !urlOk || events.length === 0}
+            >
               {t('v2.dev.webhooks.create')}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <SecretOnce secret={secret} title={t('v2.dev.webhooks.secret')} body={t('v2.dev.webhooks.secretOnce')} onClose={() => setSecret(null)} />
+      <SecretOnce
+        secret={secret}
+        title={t('v2.dev.webhooks.secret')}
+        body={t('v2.dev.webhooks.secretOnce')}
+        onClose={() => setSecret(null)}
+      />
       <Confirm
         open={!!del}
         onOpenChange={(o) => !o && setDel(null)}
@@ -936,11 +1198,16 @@ function verify(secret, headers, rawBody) {
 const MCP_TOOLS = [
   'search_index',
   'get_company',
+  'enrich',
+  'create_campaign',
+  'launch_campaign',
+  'get_prospects',
+  'get_signals',
+  'check_contact_rules',
+  'draft_message',
+  'add_suppression',
   'create_mission',
   'list_today',
-  'draft_message',
-  'check_contact_rules',
-  'add_suppression',
 ] as const;
 
 function McpTab() {
@@ -951,7 +1218,9 @@ function McpTab() {
     // L'adresse est publiée par la spécification (x-mcp-url) ; sinon l'adresse par défaut du serveur.
     void apiFetch<OpenApi & { 'x-mcp-url'?: string }>(V2.openapi).then((r) => {
       if (r.error && !isUnavailable(r.error)) return setState('unavailable');
-      const fromSpec = r.data?.['x-mcp-url'] ? safeHref(new URL(r.data['x-mcp-url'], window.location.origin).toString()) : null;
+      const fromSpec = r.data?.['x-mcp-url']
+        ? safeHref(new URL(r.data['x-mcp-url'], window.location.origin).toString())
+        : null;
       setUrl(fromSpec ?? `${window.location.origin}/api/mcp`);
       setState(r.data ? 'ready' : 'unavailable');
     });
@@ -980,7 +1249,13 @@ function McpTab() {
                 <p className="text-label-13">{t('v2.dev.mcp.url')}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Code className="min-w-0 flex-1">{url || '…'}</Code>
-                  {url ? <CopyButton value={url} label={t('v2.dev.docs.copy')} done={t('v2.dev.docs.copied')} /> : null}
+                  {url ? (
+                    <CopyButton
+                      value={url}
+                      label={t('v2.dev.docs.copy')}
+                      done={t('v2.dev.docs.copied')}
+                    />
+                  ) : null}
                 </div>
                 <p className="text-label-12 font-normal text-ink-3">{t('v2.dev.mcp.key')}</p>
               </div>
@@ -1012,7 +1287,9 @@ function McpTab() {
           {MCP_TOOLS.map((tool) => (
             <li key={tool} className="grid gap-0.5 px-4 py-2.5">
               <span className="font-mono text-[12.5px]">{tool}</span>
-              <span className="text-label-12 font-normal text-ink-3">{t(`v2.dev.mcp.toolNames.${tool}`)}</span>
+              <span className="text-label-12 font-normal text-ink-3">
+                {t(`v2.dev.mcp.toolNames.${tool}`)}
+              </span>
             </li>
           ))}
         </ul>
@@ -1022,70 +1299,15 @@ function McpTab() {
 }
 
 /* ------------------------------------ n8n ------------------------------------ */
-const FLOWS = ['sheets', 'slack', 'crm', 'verify'] as const;
-type Flow = (typeof FLOWS)[number];
-
-/** Modèles de flux n8n importables (JSON standard n8n) ; aucun secret n'y figure. */
-function flowJson(flow: Flow, name: string) {
-  const scoutra = (id: string, op: string, pos: [number, number]) => ({
-    id,
-    name: 'Scoutra',
-    type: 'n8n-nodes-scoutra.scoutra',
-    typeVersion: 1,
-    position: pos,
-    parameters: { operation: op },
-    credentials: { scoutraApi: { name: 'Scoutra API' } },
-  });
-  const trigger = (id: string, ev: string, pos: [number, number]) => ({
-    id,
-    name: 'Scoutra Trigger',
-    type: 'n8n-nodes-scoutra.scoutraTrigger',
-    typeVersion: 1,
-    position: pos,
-    parameters: { events: [ev] },
-    credentials: { scoutraApi: { name: 'Scoutra API' } },
-  });
-  const nodes: Record<Flow, object[]> = {
-    sheets: [
-      { id: 'a', name: 'Schedule', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1, position: [0, 0], parameters: { rule: { interval: [{ field: 'days', triggerAtHour: 7 }] } } },
-      scoutra('b', 'searchIndex', [240, 0]),
-      { id: 'c', name: 'Google Sheets', type: 'n8n-nodes-base.googleSheets', typeVersion: 4, position: [480, 0], parameters: { operation: 'append' } },
-    ],
-    slack: [
-      trigger('a', 'prospect.delivered', [0, 0]),
-      { id: 'b', name: 'Slack', type: 'n8n-nodes-base.slack', typeVersion: 2, position: [240, 0], parameters: { text: '={{ $json.data.name }} — {{ $json.data.reason }}' } },
-    ],
-    crm: [
-      trigger('a', 'prospect.stage_changed', [0, 0]),
-      { id: 'b', name: 'If qualified', type: 'n8n-nodes-base.if', typeVersion: 2, position: [240, 0], parameters: { conditions: { string: [{ value1: '={{ $json.data.stage }}', value2: 'qualified' }] } } },
-      { id: 'c', name: 'HubSpot', type: 'n8n-nodes-base.hubspot', typeVersion: 2, position: [480, 0], parameters: { resource: 'contact', operation: 'upsert' } },
-    ],
-    verify: [
-      { id: 'a', name: 'Manual', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 0], parameters: {} },
-      { id: 'b', name: 'Read CSV', type: 'n8n-nodes-base.extractFromFile', typeVersion: 1, position: [240, 0], parameters: { operation: 'csv' } },
-      scoutra('c', 'verifyEmail', [480, 0]),
-    ],
-  };
-  const list = nodes[flow] as { name: string }[];
-  const connections: Record<string, unknown> = {};
-  list.slice(0, -1).forEach((n, i) => {
-    connections[n.name] = { main: [[{ node: list[i + 1]!.name, type: 'main', index: 0 }]] };
-  });
-  return JSON.stringify({ name, nodes: list, connections, settings: {} }, null, 2);
-}
+/** Modèles fournis avec le nœud (docs/integrations/n8n, copiés dans public/n8n) ; aucun secret. */
+const FLOWS = [
+  ['sheets', '/n8n/companies-to-google-sheets.json'],
+  ['slack', '/n8n/delivered-prospect-to-slack.json'],
+  ['optout', '/n8n/unsubscribe-form-to-optout.json'],
+] as const;
 
 function N8nTab() {
   const t = useT();
-  const download = (f: Flow) => {
-    const name = t(`v2.dev.n8n.flows.${f}.title`);
-    const blob = new Blob([flowJson(f, `Scoutra — ${name}`)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `scoutra-n8n-${f}.json`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(t('v2.dev.n8n.downloaded'));
-  };
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <Panel>
@@ -1098,10 +1320,11 @@ function N8nTab() {
             <li className="grid gap-1.5">
               <span className="font-semibold">{t('v2.dev.n8n.install')}</span>
               <span className="text-ink-2">{t('v2.dev.n8n.installSteps')}</span>
-              <div className="flex items-center gap-2">
-                <Code className="flex-1">n8n-nodes-scoutra</Code>
-                <CopyButton value="n8n-nodes-scoutra" label={t('v2.dev.docs.copy')} done={t('v2.dev.docs.copied')} />
-              </div>
+              <Code>
+                {
+                  'cd packages/n8n-nodes-scoutra && pnpm build\ncp -r package.json dist ~/.n8n/custom/n8n-nodes-scoutra/'
+                }
+              </Code>
             </li>
             <li className="text-ink-2">{t('v2.dev.n8n.credentials')}</li>
           </ol>
@@ -1113,20 +1336,26 @@ function N8nTab() {
           <PanelTitle id="h-n8n-tpl">{t('v2.dev.n8n.templates')}</PanelTitle>
         </PanelHeader>
         <ul className="divide-y divide-line">
-          {FLOWS.map((f) => (
+          {FLOWS.map(([f, href]) => (
             <li key={f} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="text-label-14 font-semibold">{t(`v2.dev.n8n.flows.${f}.title`)}</p>
                 <p className="text-copy-14 text-ink-2">{t(`v2.dev.n8n.flows.${f}.body`)}</p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => download(f)}>
+              <a
+                href={href}
+                download
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
                 <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
                 {t('v2.dev.n8n.download')}
-              </Button>
+              </a>
             </li>
           ))}
         </ul>
-        <p className="border-t border-line px-4 py-3 text-label-12 font-normal text-ink-3">{t('v2.dev.n8n.noSend')}</p>
+        <p className="border-t border-line px-4 py-3 text-label-12 font-normal text-ink-3">
+          {t('v2.dev.n8n.noSend')}
+        </p>
       </Panel>
     </div>
   );

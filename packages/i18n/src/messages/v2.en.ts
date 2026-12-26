@@ -28,6 +28,8 @@ export const v2En: Widen<typeof v2Fr> = {
     body: 'The matching service is not deployed yet. Nothing is simulated here: this screen fills in as soon as it is available.',
     retry: 'Try again',
     soon: 'Soon',
+    forbidden: 'Access denied for your role.',
+    enable2fa: 'Turn on two-factor authentication',
     error: 'Loading failed ({code}). Try again in a moment.',
   },
   landing: {
@@ -479,6 +481,7 @@ export const v2En: Widen<typeof v2Fr> = {
       done: 'I’ve copied the key',
       prefix: 'Prefix',
       lastUsed: 'Last used',
+      rate: 'Rate',
       neverUsed: 'Never used',
       created_at: 'Created',
       expiresAt: 'Expires',
@@ -504,7 +507,7 @@ export const v2En: Widen<typeof v2Fr> = {
     usage: {
       title: 'Quotas and usage',
       rate: 'Allowed rate',
-      perMin: '{n} requests / minute',
+      perMin: '{n} / min',
       month: 'This month',
       requests: 'Requests',
       credits: 'Credits used',
@@ -514,7 +517,7 @@ export const v2En: Widen<typeof v2Fr> = {
       calls: 'Calls',
       empty: 'No calls this month.',
       headers:
-        'Every response reports the remaining quota in the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers; beyond it, 429 with Retry-After.',
+        'Every response reports the key’s limit in the x-ratelimit-limit header; beyond it, a 429 response with retry-after.',
     },
     docs: {
       title: 'API v1 reference',
@@ -575,6 +578,8 @@ export const v2En: Widen<typeof v2Fr> = {
         prospect_delivered: 'Prospect delivered',
         signal_detected: 'Signal detected',
         mission_run_completed: 'Mission run completed',
+        campaign_completed: 'Search completed',
+        message_replied: 'Reply received',
         message_drafted: 'Message drafted',
         prospect_stage_changed: 'Prospect stage changed',
         credits_low: 'Credits low',
@@ -591,6 +596,11 @@ export const v2En: Widen<typeof v2Fr> = {
       toolNames: {
         search_index: 'Search the index',
         get_company: 'Read a company',
+        enrich: 'Enrich a company',
+        create_campaign: 'Create a search',
+        launch_campaign: 'Launch a search',
+        get_prospects: 'Read prospects',
+        get_signals: 'Read signals',
         create_mission: 'Create a mission',
         list_today: 'Read today’s queue',
         draft_message: 'Draft a message',
@@ -612,29 +622,27 @@ export const v2En: Widen<typeof v2Fr> = {
       title: 'n8n',
       lede: 'Install the Scoutra community node in your n8n, then import a flow template.',
       install: 'Installation',
-      installSteps: 'In n8n: Settings → Community nodes → Install, then enter the package name:',
+      installSteps:
+        'The package is not published on npm yet. On self-hosted n8n, copy the built folder (package.json and dist) to ~/.n8n/custom/n8n-nodes-scoutra, then restart n8n.',
       selfHosted:
         'On self-hosted n8n the node installs today. Verification by n8n for n8n Cloud is in progress.',
-      credentials: 'Then create “Scoutra API” credentials with an API key.',
+      credentials:
+        'Then create “Scoutra API” credentials: an API key (scopes usage:read, index:read, then as each flow needs) and your Scoutra address.',
       templates: 'Templates to import',
       download: 'Download JSON',
       downloaded: 'Template downloaded',
       flows: {
         sheets: {
           title: 'Index to Google Sheets',
-          body: 'An index search every morning, appended to a sheet.',
+          body: 'Every morning, index companies appended to a sheet.',
         },
         slack: {
           title: 'New prospect to Slack',
           body: 'The prospect.delivered webhook posts a message to a channel.',
         },
-        crm: {
-          title: 'Approved prospect to your CRM',
-          body: 'At the “qualified” stage, create the contact in HubSpot or Pipedrive.',
-        },
-        verify: {
-          title: 'CSV list to verification',
-          body: 'Every row of a file goes through email verification.',
+        optout: {
+          title: 'Unsubscribe form to opt-out list',
+          body: 'An address entered in the form is added to your suppression list.',
         },
       },
       noSend: 'No template sends bulk messages or scrapes social networks.',

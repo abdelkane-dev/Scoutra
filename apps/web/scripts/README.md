@@ -4,7 +4,7 @@
 
 Remplit l'organisation d'un compte **existant** avec des données **fictives** (26 prospects dans
 une vingtaine de pays, 3 campagnes terminées, messages envoyés et réponses, passages d'étape,
-relances, signaux, 3 000 crédits) pour vérifier l'interface remplie et produire des captures
+relances, signaux, 3 000 crédits, une clé d’API et un webhook de démonstration) pour vérifier l'interface remplie et produire des captures
 crédibles. Toutes les entreprises, domaines (`*.example`) et chiffres sont inventés ; les
 prospects portent `attributes.demo = true`.
 

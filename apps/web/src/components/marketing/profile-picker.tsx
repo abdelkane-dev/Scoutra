@@ -13,7 +13,12 @@ export function ProfilePicker() {
   const [active, setActive] = React.useState<P>('beginner');
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const onKey = (e: React.KeyboardEvent, i: number) => {
-    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    const d =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+        ? 1
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+          ? -1
+          : 0;
     if (!d) return;
     e.preventDefault();
     const n = PROFILES[(i + d + PROFILES.length) % PROFILES.length]!;
@@ -76,13 +81,18 @@ export function ProfilePicker() {
           </span>
         </div>
         <ol className="relative grid gap-4">
-          <span aria-hidden className="absolute bottom-3 left-[13px] top-3 border-l border-dashed border-line-strong" />
+          <span
+            aria-hidden
+            className="absolute bottom-3 left-[13px] top-3 border-l border-dashed border-line-strong"
+          />
           {(['s1', 's2', 's3'] as const).map((s, i) => (
             <li key={s} className="relative grid grid-cols-[28px_minmax(0,1fr)] gap-3">
               <span className="relative z-10 grid size-7 place-items-center rounded-full border border-line-strong bg-surface text-label-12 font-semibold tnum">
                 {i + 1}
               </span>
-              <p className="pt-0.5 text-copy-16 text-ink-2">{t(`v2.landing.profiles.${active}.steps.${s}`)}</p>
+              <p className="pt-0.5 text-copy-16 text-ink-2">
+                {t(`v2.landing.profiles.${active}.steps.${s}`)}
+              </p>
             </li>
           ))}
         </ol>

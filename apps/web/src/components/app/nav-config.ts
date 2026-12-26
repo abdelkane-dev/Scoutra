@@ -232,11 +232,44 @@ export const SECTIONS: NavSection[] = [
 
 /** Pages du concept v2 (missions, démarrage, modèles, tables, développeurs). */
 export const V2_ITEMS: NavItem[] = [
-  { id: 'missions', href: '/missions', label: 'v2.nav.missions', icon: Target, perm: ['campaign:read'], key: 'o' },
-  { id: 'start', href: '/start', label: 'v2.nav.start', icon: Sparkles, perm: ['campaign:write'], key: 'd' },
-  { id: 'templates', href: '/templates', label: 'v2.nav.templates', icon: LayoutTemplate, perm: ['campaign:read'] },
-  { id: 'tables', href: '/tables', label: 'v2.nav.tables', icon: Table2, perm: ['prospect:read'], key: 'r' },
-  { id: 'developers', href: '/settings/developers', label: 'v2.nav.developers', icon: Code2, perm: ['apikey:manage'] },
+  {
+    id: 'missions',
+    href: '/missions',
+    label: 'v2.nav.missions',
+    icon: Target,
+    perm: ['campaign:read'],
+    key: 'o',
+  },
+  {
+    id: 'start',
+    href: '/start',
+    label: 'v2.nav.start',
+    icon: Sparkles,
+    perm: ['campaign:write'],
+    key: 'd',
+  },
+  {
+    id: 'templates',
+    href: '/templates',
+    label: 'v2.nav.templates',
+    icon: LayoutTemplate,
+    perm: ['campaign:read'],
+  },
+  {
+    id: 'tables',
+    href: '/tables',
+    label: 'v2.nav.tables',
+    icon: Table2,
+    perm: ['prospect:read'],
+    key: 'r',
+  },
+  {
+    id: 'developers',
+    href: '/settings/developers',
+    label: 'v2.nav.developers',
+    icon: Code2,
+    perm: ['apikey:manage'],
+  },
 ];
 
 export const HELP: NavItem[] = [

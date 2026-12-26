@@ -72,7 +72,10 @@ export default async function LandingPage() {
                 <Link href="/signup" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
                   {t('v2.landing.cta')}
                 </Link>
-                <a href="#missions" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+                <a
+                  href="#missions"
+                  className={buttonVariants({ variant: 'secondary', size: 'lg' })}
+                >
                   {t('v2.landing.ctaSecondary')}
                 </a>
               </div>
@@ -93,7 +96,10 @@ export default async function LandingPage() {
           </h2>
           <div className="mt-12 border-t border-ink">
             {pillars.map((p) => (
-              <div key={p} className="grid gap-3 border-b border-line py-8 lg:grid-cols-12 lg:gap-8">
+              <div
+                key={p}
+                className="grid gap-3 border-b border-line py-8 lg:grid-cols-12 lg:gap-8"
+              >
                 <h3 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] [font-stretch:112%] lg:col-span-4">
                   {t(`v2.landing.pillars.${p}.title`)}
                 </h3>
@@ -131,7 +137,9 @@ export default async function LandingPage() {
                 <span
                   className={cn(
                     'relative z-10 grid size-8 place-items-center rounded-full border text-label-13 font-semibold tnum',
-                    k === 'morning' ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-surface',
+                    k === 'morning'
+                      ? 'border-accent bg-accent text-on-accent'
+                      : 'border-line-strong bg-surface',
                   )}
                 >
                   {i + 1}
@@ -290,9 +298,16 @@ export default async function LandingPage() {
             <p className="max-w-[48ch] text-copy-16 text-inverse-2">{t('v2.landing.devLede')}</p>
             <dl className="grid border-t border-inverse-line">
               {dev.map((k) => (
-                <div key={k} className="grid gap-1 border-b border-inverse-line py-4 sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
-                  <dt className="text-label-14 font-semibold">{t(`v2.landing.devItems.${k}.title`)}</dt>
-                  <dd className="text-copy-14 text-inverse-2">{t(`v2.landing.devItems.${k}.body`)}</dd>
+                <div
+                  key={k}
+                  className="grid gap-1 border-b border-inverse-line py-4 sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4"
+                >
+                  <dt className="text-label-14 font-semibold">
+                    {t(`v2.landing.devItems.${k}.title`)}
+                  </dt>
+                  <dd className="text-copy-14 text-inverse-2">
+                    {t(`v2.landing.devItems.${k}.body`)}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -395,7 +410,9 @@ export default async function LandingPage() {
             <div>
               <h3 className="t-heading-16">{t('marketing.pricing.paymentTitle')}</h3>
               <p className="mt-1 text-copy-14 text-ink-2">{t('marketing.pricing.paymentBody')}</p>
-              <p className="mt-3 text-label-12 font-normal text-ink-3">{t('marketing.pricing.note')}</p>
+              <p className="mt-3 text-label-12 font-normal text-ink-3">
+                {t('marketing.pricing.note')}
+              </p>
             </div>
           </div>
         </Wrap>

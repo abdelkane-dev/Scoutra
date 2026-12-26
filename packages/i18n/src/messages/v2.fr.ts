@@ -24,6 +24,8 @@ export const v2Fr = {
     body: 'Le service correspondant n’est pas encore déployé. Rien n’est simulé ici : l’écran se remplira dès qu’il sera disponible.',
     retry: 'Réessayer',
     soon: 'Bientôt',
+    forbidden: 'Accès refusé pour votre rôle.',
+    enable2fa: 'Activer la double authentification',
     error: 'Le chargement a échoué ({code}). Réessayez dans un instant.',
   },
   landing: {
@@ -492,6 +494,7 @@ export const v2Fr = {
       done: 'J’ai copié la clé',
       prefix: 'Préfixe',
       lastUsed: 'Dernier usage',
+      rate: 'Débit',
       neverUsed: 'Jamais utilisée',
       created_at: 'Créée',
       expiresAt: 'Expire',
@@ -518,7 +521,7 @@ export const v2Fr = {
     usage: {
       title: 'Quotas et usage',
       rate: 'Débit autorisé',
-      perMin: '{n} requêtes / minute',
+      perMin: '{n} / min',
       month: 'Ce mois',
       requests: 'Requêtes',
       credits: 'Crédits consommés',
@@ -528,7 +531,7 @@ export const v2Fr = {
       calls: 'Appels',
       empty: 'Aucun appel ce mois.',
       headers:
-        'Chaque réponse indique le quota restant dans les en-têtes RateLimit-Limit, RateLimit-Remaining et RateLimit-Reset ; au-delà, 429 et Retry-After.',
+        'Chaque réponse indique la limite de la clé dans l’en-tête x-ratelimit-limit ; au-delà, réponse 429 avec retry-after.',
     },
     docs: {
       title: 'Référence de l’API v1',
@@ -590,6 +593,8 @@ export const v2Fr = {
         prospect_delivered: 'Prospect livré',
         signal_detected: 'Signal détecté',
         mission_run_completed: 'Passage de mission terminé',
+        campaign_completed: 'Recherche terminée',
+        message_replied: 'Réponse reçue',
         message_drafted: 'Message préparé',
         prospect_stage_changed: 'Étape du prospect changée',
         credits_low: 'Crédits bas',
@@ -606,6 +611,11 @@ export const v2Fr = {
       toolNames: {
         search_index: 'Chercher dans l’index',
         get_company: 'Lire une entreprise',
+        enrich: 'Enrichir une entreprise',
+        create_campaign: 'Créer une recherche',
+        launch_campaign: 'Lancer une recherche',
+        get_prospects: 'Lire les prospects',
+        get_signals: 'Lire les signaux',
         create_mission: 'Créer une mission',
         list_today: 'Lire la file du jour',
         draft_message: 'Préparer un message',
@@ -632,26 +642,23 @@ export const v2Fr = {
         'Dans n8n : Réglages → Nœuds communautaires → Installer, puis saisissez le nom du paquet :',
       selfHosted:
         'Sur n8n auto-hébergé, le nœud s’installe dès maintenant. La vérification par n8n pour n8n Cloud est en cours.',
-      credentials: 'Créez ensuite des identifiants « Scoutra API » avec une clé d’API.',
+      credentials:
+        'Créez ensuite des identifiants « Scoutra API » : une clé d’API (portées usage:read, index:read, puis selon les flux) et l’adresse de votre Scoutra.',
       templates: 'Modèles à importer',
       download: 'Télécharger le JSON',
       downloaded: 'Modèle téléchargé',
       flows: {
         sheets: {
           title: 'Index vers Google Sheets',
-          body: 'Une recherche dans l’index, chaque matin, ajoutée à une feuille.',
+          body: 'Chaque matin, les entreprises de l’index ajoutées à une feuille.',
         },
         slack: {
           title: 'Nouveau prospect vers Slack',
           body: 'Le webhook prospect.delivered publie un message dans un canal.',
         },
-        crm: {
-          title: 'Prospect validé vers votre CRM',
-          body: 'À l’étape « qualifié », création du contact dans HubSpot ou Pipedrive.',
-        },
-        verify: {
-          title: 'Liste CSV vers vérification',
-          body: 'Chaque ligne d’un fichier passe par la vérification d’e-mail.',
+        optout: {
+          title: 'Formulaire de désinscription vers les oppositions',
+          body: 'Une adresse saisie dans le formulaire est ajoutée à votre liste d’opposition.',
         },
       },
       noSend: 'Aucun modèle n’envoie de messages en masse ni n’aspire de réseaux sociaux.',

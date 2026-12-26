@@ -33,8 +33,7 @@ export const V2 = {
   replay: (id: string, deliveryId: string) =>
     `/api/webhooks/${encodeURIComponent(id)}/deliveries/${encodeURIComponent(deliveryId)}/replay`,
   mailboxes: '/api/mailboxes',
-  mailboxConnect: (provider: 'google' | 'microsoft') =>
-    `/api/mailboxes/${provider}/connect`,
+  mailboxConnect: (provider: 'google' | 'microsoft') => `/api/mailboxes/${provider}/connect`,
   mailbox: (id: string) => `/api/mailboxes/${encodeURIComponent(id)}`,
   sendCheck: '/api/send/check',
   send: '/api/send',
@@ -189,6 +188,7 @@ export interface PublicKey {
   lastUsedAt?: string | null;
   expiresAt?: string | null;
   revokedAt?: string | null;
+  ratePerMinute?: number | null;
 }
 export interface Usage {
   ratePerMinute?: number | null;
@@ -202,6 +202,7 @@ export interface Webhook {
   events: string[];
   enabled: boolean;
   failing?: boolean;
+  disabledReason?: string | null;
   createdAt: string;
 }
 export interface Delivery {
@@ -211,16 +212,12 @@ export interface Delivery {
   status?: number | null;
   attempts: number;
   durationMs?: number | null;
+  state?: string | null;
+  deliveredAt?: string | null;
 }
 
 export type CellState =
-  | 'empty'
-  | 'queued'
-  | 'running'
-  | 'done'
-  | 'not_found'
-  | 'error'
-  | 'unverified';
+  'empty' | 'queued' | 'running' | 'done' | 'not_found' | 'error' | 'unverified';
 export interface TableColumn {
   id: string;
   name: string;

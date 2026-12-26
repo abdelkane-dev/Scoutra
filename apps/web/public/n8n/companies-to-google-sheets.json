@@ -1,0 +1,92 @@
+{
+  "name": "Scoutra: new companies to Google Sheets (daily)",
+  "nodes": [
+    {
+      "id": "a",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b",
+      "name": "Search companies",
+      "type": "n8n-nodes-scoutra.scoutra",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "operation": "searchIndex",
+        "country": "SN",
+        "q": "restaurant",
+        "city": "Dakar",
+        "limit": 50
+      },
+      "credentials": {
+        "scoutraApi": {
+          "name": "Scoutra API"
+        }
+      }
+    },
+    {
+      "id": "c",
+      "name": "Append to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Search companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search companies": {
+      "main": [
+        [
+          {
+            "node": "Append to sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}
