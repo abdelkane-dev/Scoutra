@@ -269,4 +269,11 @@ export const uiFr = {
     noDeadline: 'Aucune demande en attente',
     daysLeft: '{n} j restants',
   },
+  tasks: {
+    summary: 'Relances par échéance',
+    overdue: 'En retard',
+    today: 'Aujourd’hui',
+    tomorrow: 'Demain',
+    later: 'Plus tard',
+  },
 };

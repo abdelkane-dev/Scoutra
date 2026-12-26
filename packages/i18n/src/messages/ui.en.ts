@@ -268,4 +268,11 @@ export const uiEn: Widen<typeof uiFr> = {
     noDeadline: 'No pending request',
     daysLeft: '{n} d left',
   },
+  tasks: {
+    summary: 'Follow-ups by due date',
+    overdue: 'Overdue',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    later: 'Later',
+  },
 };

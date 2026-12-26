@@ -84,7 +84,7 @@ export function TasksView() {
           : new Date(x.dueAt) <= tomorrow
             ? 'tomorrow'
             : 'later';
-  const days = Array.from({ length: 5 }, (_, i) => new Date(week.getTime() + i * 864e5));
+  const days = Array.from({ length: 7 }, (_, i) => new Date(week.getTime() + i * 864e5));
   const hours = Array.from({ length: 10 }, (_, i) => 8 + i);
   return (
     <Tabs defaultValue="list" className="grid min-w-0 gap-4 [&>*]:min-w-0">
@@ -101,6 +101,33 @@ export function TasksView() {
           </Button>
         ) : null}
       </div>
+      {items.length ? (
+        <section
+          aria-label={t('ui.tasks.summary')}
+          className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-line [gap:1px] sm:grid-cols-4"
+        >
+          {(['overdue', 'today', 'tomorrow', 'later'] as const).map((g) => (
+            <div key={g} className="grid gap-2 bg-surface px-5 py-4">
+              <p
+                className={cn(
+                  'flex items-center gap-2 text-label-13 font-normal',
+                  g === 'overdue' ? 'text-bad' : 'text-ink-2',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    g === 'overdue' ? 'bg-bad' : g === 'today' ? 'bg-accent' : 'bg-line-strong',
+                  )}
+                />
+                {t(`ui.tasks.${g}`)}
+              </p>
+              <p className="t-figure">{items.filter((x) => group(x) === g).length}</p>
+            </div>
+          ))}
+        </section>
+      ) : null}
       <TabsContent value="list" className="grid gap-4">
         {tasks.loading || tasks.error ? (
           <Loading error={tasks.error} reload={tasks.reload} />
@@ -198,7 +225,7 @@ export function TasksView() {
           {agenda.data && agenda.data.items.length === 0 ? (
             <p className="px-4 py-3 text-copy-14 text-ink-3">{t('crm.empty.agenda')}</p>
           ) : null}
-          <div className="grid min-w-[720px] grid-cols-[56px_repeat(5,minmax(0,1fr))]">
+          <div className="grid min-w-[880px] grid-cols-[56px_repeat(7,minmax(0,1fr))]">
             <div />
             {days.map((d) => (
               <div
@@ -208,7 +235,7 @@ export function TasksView() {
                 {d.toLocaleDateString(fmt.tag, { weekday: 'short', day: 'numeric' })}
               </div>
             ))}
-            <div className="relative col-span-6 grid grid-cols-[56px_repeat(5,minmax(0,1fr))]">
+            <div className="relative col-span-8 grid grid-cols-[56px_repeat(7,minmax(0,1fr))]">
               <div>
                 {hours.map((h) => (
                   <div
