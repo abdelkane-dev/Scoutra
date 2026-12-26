@@ -17,7 +17,7 @@ import type { Caller, PlatformDeps, Route } from './types';
 
 const MAX_BODY = 1024 * 1024;
 const limiters = new Map<number, SlidingWindowLimiter>();
-function take(tokenId: string, perMinute: number): boolean {
+export function takeRate(tokenId: string, perMinute: number): boolean {
   let l = limiters.get(perMinute);
   if (!l) limiters.set(perMinute, (l = new SlidingWindowLimiter(perMinute, 60_000)));
   return l.take(tokenId);
@@ -96,7 +96,7 @@ function match(method: string, path: string) {
   return null;
 }
 
-async function recordCall(
+export async function recordCall(
   deps: PlatformDeps,
   caller: Caller,
   endpoint: string,
@@ -254,7 +254,7 @@ export async function handlePublicRequest(
     const { route: r, params } = found;
     endpoint = `${r.method} ${r.path}`;
     headers['x-ratelimit-limit'] = String(caller.ratePerMinute);
-    if (!take(caller.tokenId, caller.ratePerMinute)) {
+    if (!takeRate(caller.tokenId, caller.ratePerMinute)) {
       headers['retry-after'] = '60';
       throw new AppError('rate_limited');
     }

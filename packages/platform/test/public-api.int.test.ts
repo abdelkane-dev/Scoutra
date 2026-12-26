@@ -8,6 +8,7 @@ import {
   createToken,
   createWebhook,
   deliverWebhook,
+  handleMcpRequest,
   handlePublicRequest,
   openApiDocument,
   runBulkBatch,
@@ -300,5 +301,64 @@ describe.skipIf(!info.available)('API publique, clés, bulk et webhooks', () => 
       type: 'prospect.stage_changed',
       data: { name: 'Atelier Démo API', stage: 'contacted' },
     });
+  });
+});
+
+describe.skipIf(!info.available)('serveur MCP', () => {
+  let h: ReturnType<typeof handles>;
+  afterAll(async () => {
+    if (h) await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
+  });
+
+  it('clé obligatoire ; outils filtrés par portée ; appel avec les mêmes contrôles', async () => {
+    h = handles(info);
+    const O = await seedOrgAndOwner(h.auth, 'mcp', 'SN');
+    const { secret } = await withTenant(h.app.db, O, (tx) =>
+      createToken(tx, O, {
+        name: 'mcp',
+        scopes: ['index:read'],
+        expiresInDays: 1,
+        ratePerMinute: 600,
+      }),
+    );
+    const deps: PlatformDeps = {
+      db: h.app.db,
+      boss: () => Promise.reject(new Error('inutile')),
+      mode: 'saas',
+      keyring,
+      hashKey,
+    };
+    const rpc = async (method: string, params: unknown, key: string | null = secret) => {
+      const res = await handleMcpRequest(
+        deps,
+        new Request('https://app.test.invalid/api/mcp', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            ...(key ? { authorization: `Bearer ${key}` } : {}),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        }),
+      );
+      const text = await res.text();
+      const json = text.startsWith('{') ? text : (/^data: (.*)$/m.exec(text)?.[1] ?? '{}');
+      return { status: res.status, body: JSON.parse(json) as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    expect((await rpc('tools/list', {}, null)).status).toBe(401);
+    const list = await rpc('tools/list', {});
+    const names = (list.body.result.tools as { name: string }[]).map((t) => t.name);
+    expect(names).toContain('search_index');
+    expect(names).toContain('check_contact_rules');
+    expect(names).not.toContain('get_prospects');
+    expect(names.join()).not.toMatch(/send/);
+    const out = await rpc('tools/call', {
+      name: 'check_contact_rules',
+      arguments: { country: 'FR', audience: 'individual' },
+    });
+    const data = JSON.parse(out.body.result.content[0].text) as {
+      channels: { channel: string; allowed: boolean }[];
+    };
+    expect(data.channels.find((c) => c.channel === 'email')!.allowed).toBe(false);
   });
 });

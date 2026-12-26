@@ -49,6 +49,7 @@ import {
   toPlaceFilters,
 } from '../index-service';
 import { usageSummary } from '../tokens';
+import { createWebhook, deleteWebhook, listWebhooks, webhookInputSchema } from '../webhooks';
 import { route, type Caller, type Route } from './types';
 
 export const actorFor = (c: Caller): Actor => ({
@@ -638,6 +639,45 @@ export const ROUTES: Route[] = [
           action: { type: 'add_to_list', listId },
         }),
       }));
+    },
+  }),
+  // ---- Webhooks (utilisés par les déclencheurs n8n) ------------------------------------------
+  route({
+    method: 'GET',
+    path: '/webhooks',
+    scope: 'webhooks:manage',
+    action: 'integration:manage',
+    summary: 'Webhooks de l’organisation',
+    handler: async ({ deps, caller }) =>
+      withTenant(deps.db, tenant(caller), async (tx) => ({
+        data: { items: await listWebhooks(tx) },
+      })),
+  }),
+  route({
+    method: 'POST',
+    path: '/webhooks',
+    scope: 'webhooks:manage',
+    action: 'integration:manage',
+    summary: 'Abonne une adresse HTTPS à des événements (secret montré une fois)',
+    body: webhookInputSchema,
+    handler: async ({ deps, caller, body }) =>
+      withTenant(deps.db, tenant(caller), async (tx) => ({
+        status: 201,
+        data: await createWebhook(tx, { ...tenant(caller), keyring: deps.keyring }, body),
+      })),
+  }),
+  route({
+    method: 'DELETE',
+    path: '/webhooks/:id',
+    scope: 'webhooks:manage',
+    action: 'integration:manage',
+    summary: 'Supprime un abonnement',
+    handler: async ({ deps, caller, params }) => {
+      const id = idParam(params.id);
+      return withTenant(deps.db, tenant(caller), async (tx) => {
+        await deleteWebhook(tx, tenant(caller), id);
+        return { data: { id, deleted: true } };
+      });
     },
   }),
   route({

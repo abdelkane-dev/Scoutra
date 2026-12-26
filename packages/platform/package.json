@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "@scoutra/agents": "workspace:*",
     "@scoutra/auth": "workspace:*",
     "@scoutra/billing": "workspace:*",

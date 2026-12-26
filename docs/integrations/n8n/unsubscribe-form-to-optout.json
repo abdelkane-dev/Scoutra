@@ -1,0 +1,62 @@
+{
+  "name": "Scoutra: unsubscribe form to opt-out list",
+  "nodes": [
+    {
+      "id": "a",
+      "name": "Unsubscribe form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Unsubscribe",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b",
+      "name": "Add opt-out",
+      "type": "n8n-nodes-scoutra.scoutra",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "operation": "addSuppression",
+        "kind": "email",
+        "value": "={{ $json.Email }}"
+      },
+      "credentials": {
+        "scoutraApi": {
+          "name": "Scoutra API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Unsubscribe form": {
+      "main": [
+        [
+          {
+            "node": "Add opt-out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

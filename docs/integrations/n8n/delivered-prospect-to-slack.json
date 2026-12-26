@@ -1,0 +1,54 @@
+{
+  "name": "Scoutra: delivered prospect to Slack",
+  "nodes": [
+    {
+      "id": "a",
+      "name": "Prospect delivered",
+      "type": "n8n-nodes-scoutra.scoutraTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "events": [
+          "prospect.delivered"
+        ]
+      },
+      "credentials": {
+        "scoutraApi": {
+          "name": "Scoutra API"
+        }
+      }
+    },
+    {
+      "id": "b",
+      "name": "Notify the team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "select": "channel",
+        "text": "=New prospect: {{ $json.data.name }} ({{ $json.data.city }}, {{ $json.data.countryCode }}) score {{ $json.data.score }}"
+      }
+    }
+  ],
+  "connections": {
+    "Prospect delivered": {
+      "main": [
+        [
+          {
+            "node": "Notify the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

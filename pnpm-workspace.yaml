@@ -1,6 +1,8 @@
 packages:
   - apps/*
   - packages/*
+  # Nœud n8n : hors espace de travail, pour ne pas installer n8n-workflow (licence non permissive).
+  - '!packages/n8n-nodes-scoutra'
   - tools/*
 
 # Les scripts d'installation des dépendances sont bloqués par défaut (pnpm 10).

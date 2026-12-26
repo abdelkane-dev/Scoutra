@@ -847,3 +847,13 @@ export function verify(secret, headers, rawBody) {
   });
 }
 ```
+
+## MCP et n8n (lot 6)
+
+- `POST /api/mcp` : serveur MCP (HTTP « Streamable », sans état), `Authorization: Bearer sk_live_…`.
+  SDK officiel `@modelcontextprotocol/server` (Apache-2.0). Outils selon les portées :
+  `search_index`, `get_company`, `enrich`, `create_campaign`, `launch_campaign`, `get_prospects`,
+  `get_signals`, `check_contact_rules`, `draft_message`, `add_suppression`, `create_mission`,
+  `list_today`. Aucun outil d'envoi.
+- API publique : `GET/POST /webhooks`, `DELETE /webhooks/:id` (portée `webhooks:manage`).
+- n8n : `packages/n8n-nodes-scoutra`, modèles dans `docs/integrations/n8n/`.
