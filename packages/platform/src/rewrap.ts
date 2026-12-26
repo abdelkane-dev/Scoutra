@@ -1,6 +1,7 @@
 /**
  * Rotation de la clé maître : ré-enveloppe chaque secret chiffré avec la clé courante, sans
- * toucher aux données. Ajouter ici toute nouvelle colonne chiffrée.
+ * toucher aux données. Ajouter ici ET dans app_rewrap_orgs toute nouvelle colonne chiffrée
+ * (les réponses d'idempotence, gardées 24 h, ne sont pas reprises).
  */
 import { rewrapSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
 import {
@@ -35,6 +36,8 @@ export async function rewrapAll(db: Database, keyring: Keyring): Promise<RewrapR
       return null;
     }
   };
+  const stale = (column: unknown) =>
+    sql`${column} is not null and (${column}->>'keyVersion')::int <> ${version}`;
   for (const orgId of await rewrapOrgs(db, version)) {
     await withTenant(db, { orgId }, async (tx) => {
       const keys = await tx
@@ -53,6 +56,41 @@ export async function rewrapAll(db: Database, keyring: Keyring): Promise<RewrapR
           .set({ wrappedDek: next.wrappedDek, keyVersion: next.keyVersion })
           .where(eq(schema.apiCredentials.id, k.id));
         report.rewrapped++;
+      }
+    });
+    // Autres secrets en colonne JSON (webhooks, boîtes d'envoi, résultats en masse, tables).
+    await withTenant(db, { orgId }, async (tx) => {
+      const w = schema.webhooks;
+      for (const row of await tx.select({ id: w.id, v: w.secret }).from(w).where(stale(w.secret))) {
+        const next = attempt(row.v as EncryptedSecret, orgId, 'webhook_secret');
+        if (next) {
+          await tx.update(w).set({ secret: next }).where(eq(w.id, row.id));
+          report.rewrapped++;
+        }
+      }
+      const m = schema.mailboxes;
+      for (const row of await tx.select({ id: m.id, v: m.tokens }).from(m).where(stale(m.tokens))) {
+        const next = attempt(row.v as EncryptedSecret, orgId, 'mailbox_token');
+        if (next) {
+          await tx.update(m).set({ tokens: next }).where(eq(m.id, row.id));
+          report.rewrapped++;
+        }
+      }
+      const b = schema.bulkItems;
+      for (const row of await tx.select({ id: b.id, v: b.result }).from(b).where(stale(b.result))) {
+        const next = attempt(row.v as EncryptedSecret, orgId, 'bulk_result');
+        if (next) {
+          await tx.update(b).set({ result: next }).where(eq(b.id, row.id));
+          report.rewrapped++;
+        }
+      }
+      const c = schema.tableCells;
+      for (const row of await tx.select({ id: c.id, v: c.value }).from(c).where(stale(c.value))) {
+        const next = attempt(row.v as EncryptedSecret, orgId, 'table_cell');
+        if (next) {
+          await tx.update(c).set({ value: next }).where(eq(c.id, row.id));
+          report.rewrapped++;
+        }
       }
     });
     // Coordonnées : par lots, curseur sur l'identifiant (les illisibles ne bouclent pas).

@@ -176,6 +176,20 @@
       "when": 1798318333817,
       "tag": "0024_data_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798318541006,
+      "tag": "0025_mailboxes",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798318751760,
+      "tag": "0026_key_rotation_all",
+      "breakpoints": true
     }
   ]
 }

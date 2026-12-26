@@ -395,3 +395,68 @@ export const tableCells = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/** Boîtes d'envoi connectées par OAuth (jetons chiffrés par enveloppe). */
+export const mailboxes = pgTable(
+  'mailboxes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 10 }).notNull(),
+    email: varchar('email', { length: 320 }).notNull(),
+    tokens: jsonb('tokens').notNull(),
+    scopes: text('scopes').array().notNull().default([]),
+    status: varchar('status', { length: 10 }).notNull().default('connected'),
+    dailyLimit: integer('daily_limit').notNull().default(30),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('mailboxes_user_email_unique').on(t.organizationId, t.userId, t.provider, t.email),
+    check('mailboxes_provider_valid', sql`${t.provider} in ('google', 'microsoft')`),
+    check('mailboxes_limit_valid', sql`${t.dailyLimit} between 1 and 200`),
+  ],
+);
+
+/** État OAuth à usage unique (anti-CSRF + PKCE). */
+export const oauthStates = pgTable(
+  'oauth_states',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    userId: uuid('user_id').notNull(),
+    provider: varchar('provider', { length: 10 }).notNull(),
+    stateHash: char('state_hash', { length: 64 }).notNull(),
+    verifier: jsonb('verifier').notNull(),
+    expiresAt: ts('expires_at').notNull(),
+  },
+  (t) => [unique('oauth_states_hash_unique').on(t.organizationId, t.stateHash)],
+);
+
+/** Envois validés un par un : plafond quotidien, anti-doublon, preuve. */
+export const sentEmails = pgTable(
+  'sent_emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    mailboxId: uuid('mailbox_id').notNull(),
+    prospectId: uuid('prospect_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    contentHash: char('content_hash', { length: 64 }).notNull(),
+    status: varchar('status', { length: 10 }).notNull().default('sending'),
+    providerMessageId: varchar('provider_message_id', { length: 200 }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('sent_emails_mailbox_idx').on(t.organizationId, t.mailboxId, t.createdAt),
+    index('sent_emails_prospect_idx').on(t.organizationId, t.prospectId),
+    foreignKey({
+      name: 'sent_emails_prospect_fk',
+      columns: [t.organizationId, t.prospectId],
+      foreignColumns: [prospects.organizationId, prospects.id],
+    }).onDelete('cascade'),
+    check('sent_emails_status_valid', sql`${t.status} in ('sending', 'sent', 'failed')`),
+  ],
+);

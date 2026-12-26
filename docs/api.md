@@ -903,3 +903,27 @@ ne voit que ses missions et prospects.
   `POST /api/tables/:id/run {columnId, limit?, batchSize?}` → `202 {queued}`. Pas de résultat = pas
   de débit ; solde épuisé : cellules restantes en `error` (`source: "insufficient_credits"`).
   Coordonnées trouvées : `unverified` tant qu'elles ne sont pas vérifiées.
+
+## Envoi validé et Google Sheets (lot 7)
+
+Actions `message:read|write`. Chaque utilisateur ne voit et n'utilise QUE ses boîtes.
+
+- `GET /api/mailboxes` → `{items:[{id,provider,email,status:"connected"|"expired",sentToday,
+  dailyLimit,canExportSheets}], providers:["google","microsoft"]}` (fournisseurs configurés).
+- `POST /api/mailboxes/:provider/connect` → `{url}` (consentement) ; retour sur
+  `/api/oauth/:provider/callback` puis `/integrations?mailbox=connected|refused|error`.
+- `DELETE /api/mailboxes/:id`.
+- `POST /api/send/check {prospectId, channel:"email"}` → `{allowed, reason, to, from,
+  limitReached}` ; raisons : `opposition`, `individual_without_consent`, `channel_not_allowed`,
+  `no_email`, `no_mailbox`.
+- `POST /api/send {prospectId, mailboxId, subject, body, language?}` → `{sent,to,from}` : UN
+  destinataire, garde-fou pays revérifié, pied de page légal et désinscription ajoutés par le
+  serveur, plafond quotidien (`429 quota_exceeded`), même message au même prospect refusé (`409`).
+  Aucun envoi en masse, aucune relance automatique, aucune lecture de la boîte.
+- `GET|POST /api/email/optout?token=` : public (jeton signé), « un clic » RFC 8058 ; opposition,
+  coordonnées retirées, séquences arrêtées.
+- `POST /api/sheets/export {mailboxId, name, campaignId?}` (`prospect:export`, 2FA) → `{url,rows}` :
+  mêmes droits des sources et même journal que l'export de fichier.
+
+Variables : `GOOGLE_OAUTH_CLIENT_ID|SECRET`, `MICROSOFT_OAUTH_CLIENT_ID|SECRET|TENANT`
+(mode test : `docs/integrations/verification-apps.md`).

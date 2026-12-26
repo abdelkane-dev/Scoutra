@@ -98,6 +98,15 @@ export const webEnvSchema = baseSchema
       ),
     GOOGLE_CLIENT_ID: z.string().min(10).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(10).optional(),
+    /** Connexion des boîtes d'envoi (Gmail, Outlook) : applications OAuth distinctes du login. */
+    GOOGLE_OAUTH_CLIENT_ID: z.string().min(10).optional(),
+    GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(10).optional(),
+    MICROSOFT_OAUTH_CLIENT_ID: z.string().min(10).optional(),
+    MICROSOFT_OAUTH_CLIENT_SECRET: z.string().min(10).optional(),
+    MICROSOFT_OAUTH_TENANT: z
+      .string()
+      .regex(/^[A-Za-z0-9.-]{1,64}$/)
+      .optional(),
     /** Envoi d'emails (Resend). Obligatoire en production pour vérifier les adresses. */
     RESEND_API_KEY: z.string().min(10).optional(),
     SCOUTRA_EMAIL_FROM: z.string().min(3).max(320).optional(),
