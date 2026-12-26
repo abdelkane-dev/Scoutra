@@ -8,6 +8,7 @@ export const fr = {
     loading: 'Chargement…',
   },
   errors: {
+    organization_suspended: 'Cette organisation est suspendue. Contactez le support Scoutra.',
     unauthenticated: 'Veuillez vous connecter.',
     forbidden: 'Vous n’avez pas les droits pour cette action.',
     two_factor_required:
@@ -578,6 +579,7 @@ export const fr = {
       INVALID_TWO_FACTOR_CODE: 'Code incorrect. Vérifiez l’heure de votre téléphone et réessayez.',
       INVALID_BACKUP_CODE: 'Code de secours incorrect ou déjà utilisé.',
       INVALID_PASSWORD: 'Mot de passe incorrect.',
+      organization_suspended: 'Cette organisation est suspendue. Contactez le support Scoutra.',
       signup_disabled:
         'Les inscriptions se font sur invitation. Demandez à un administrateur de votre organisation de vous inviter.',
       rate_limited: 'Trop de tentatives. Patientez quelques minutes avant de réessayer.',

@@ -1,7 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { AppError, type OrgRole } from '@scoutra/core';
-import { decideAccess, isOrgRole, type Action } from '@scoutra/auth';
+import { decideAccess, isOrgRole, isPlatformOperator, type Action } from '@scoutra/auth';
 import { count, eq, schema, withTenant } from '@scoutra/db';
 import { getAuth } from './auth';
 import { appDb } from './db';
@@ -14,7 +14,7 @@ export interface SessionUser {
   name: string;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
-  /** Opérateur plateforme (console SaaS prévue, non implémentée). */
+  /** Rôle plateforme (console opérateur, mode SaaS). */
   platformRole: string | null;
 }
 
@@ -23,6 +23,8 @@ export interface OrgContext {
   orgId: string;
   role: OrgRole;
   license: LicenseState;
+  /** Organisation suspendue par un opérateur (visible seulement avec `allowSuspended`). */
+  suspended: boolean;
   org: {
     countryCode: string;
     accountType: string | null;
@@ -62,14 +64,17 @@ export function toUser(u: {
 
 /**
  * Contrôle d'accès CENTRALISÉ pour toute donnée d'organisation (E2) :
- * 1. session valide ;
+ * 1. session valide (puis organisation non suspendue) ;
  * 2. organisation ACTIVE issue de la session (jamais du corps de requête ni de l'URL) ;
  * 3. rôle relu en base (adhésion vérifiée sous RLS), jamais pris du client ;
  * 4. matrice `can(rôle, action)` à refus par défaut ;
  * 5. 2FA obligatoire pour les actions sensibles des owners/admins (code two_factor_required) ;
  * 6. licence : en lecture seule, seules les actions de lecture/export passent.
  */
-export async function requireOrgAccess(action: Action): Promise<OrgContext> {
+export async function requireOrgAccess(
+  action: Action,
+  opts: { allowSuspended?: boolean } = {},
+): Promise<OrgContext> {
   const s = await requireSession();
   const orgId = s.session.activeOrganizationId;
   if (!orgId) throw new AppError('forbidden', 'no_active_organization');
@@ -84,6 +89,7 @@ export async function requireOrgAccess(action: Action): Promise<OrgContext> {
         accountType: schema.organizations.accountType,
         sectors: schema.organizations.sectors,
         websiteDomain: schema.organizations.websiteDomain,
+        suspendedAt: schema.organizations.suspendedAt,
       })
       .from(schema.organizations);
     const [member] = await tx
@@ -96,6 +102,8 @@ export async function requireOrgAccess(action: Action): Promise<OrgContext> {
 
   if (!found.org || found.org.id !== orgId || !isOrgRole(found.role))
     throw new AppError('forbidden');
+  const suspended = found.org.suspendedAt !== null;
+  if (suspended && !opts.allowSuspended) throw new AppError('organization_suspended');
 
   const license = licenseStateFor(found.org, found.members);
   const decision = decideAccess({
@@ -113,6 +121,21 @@ export async function requireOrgAccess(action: Action): Promise<OrgContext> {
     orgId,
     role: found.role,
     license,
+    suspended,
     org: { countryCode, accountType, sectors, websiteDomain },
   };
+}
+
+/**
+ * Console opérateur (mode SaaS uniquement) : utilisateur `platform_role = 'operator'` avec 2FA
+ * OBLIGATOIRE (quel que soit SCOUTRA_ENFORCE_ADMIN_2FA). En mode licence la console n'existe pas
+ * (404). Les fonctions SQL revérifient tout (et refusent un compte à connexion sociale).
+ */
+export async function requireOperator(): Promise<SessionUser> {
+  if (getEnv().SCOUTRA_MODE !== 'saas') throw new AppError('not_found');
+  const s = await requireSession();
+  const user = toUser(s.user);
+  if (!isPlatformOperator(user.platformRole, 'saas')) throw new AppError('forbidden');
+  if (!user.twoFactorEnabled) throw new AppError('two_factor_required');
+  return user;
 }

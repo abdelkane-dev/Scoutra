@@ -30,7 +30,10 @@ const HOUR = 3600;
 /** Limite par compte (en plus de la limite par IP) : tentatives de connexion par email. */
 export const SIGN_IN_PER_EMAIL = { max: 10, windowMs: 15 * 60 * 1000 } as const;
 
-function deny(message: 'forbidden' | 'two_factor_required' | 'country_change_forbidden'): never {
+function deny(
+  message:
+    'forbidden' | 'two_factor_required' | 'organization_suspended' | 'country_change_forbidden',
+): never {
   throw new APIError('FORBIDDEN', { message });
 }
 
@@ -59,6 +62,12 @@ export function createAuth({ env, authDb, email }: CreateAuthOptions) {
 
   /** Même matrice que les routes métier (access.ts) pour les routes /organization/* de Better Auth. */
   async function authorize(orgId: string, userId: string, action: Action): Promise<OrgRole> {
+    const [org] = await authDb
+      .select({ suspendedAt: schema.organizations.suspendedAt })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, orgId))
+      .limit(1);
+    if (org?.suspendedAt) deny('organization_suspended');
     const a = await actor(orgId, userId);
     if (!a.role || !can(a.role, action)) deny('forbidden');
     if (env.SCOUTRA_ENFORCE_ADMIN_2FA && requiresTwoFactor(a.role, action) && !a.twoFactor) {

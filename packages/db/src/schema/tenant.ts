@@ -929,3 +929,20 @@ export const supportRequests = pgTable(
     ),
   ],
 );
+
+/**
+ * Journal des actions de la console opérateur (inter-organisations, mode SaaS). Aucun privilège
+ * pour l'application : écrit et lu uniquement par les fonctions SECURITY DEFINER dédiées.
+ */
+export const operatorAuditLog = pgTable(
+  'operator_audit_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    operatorUserId: uuid('operator_user_id').notNull(),
+    action: varchar('action', { length: 100 }).notNull(),
+    targetOrganizationId: uuid('target_organization_id'),
+    metadata: jsonb('metadata').notNull().default({}),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('operator_audit_log_created_idx').on(t.createdAt)],
+);

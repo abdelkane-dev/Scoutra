@@ -198,9 +198,9 @@ export function effectivePermissions(input: Omit<Parameters<typeof decideAccess>
 
 /**
  * Opérateur de la plateforme (console super-admin, mode SaaS uniquement). Hors rôles
- * d'organisation : stocké sur l'utilisateur (`users.platform_role`, jamais modifiable par
- * l'API d'authentification). PRÉVU, NON IMPLÉMENTÉ : aucune route ne l'utilise encore ; en mode
- * licence il est toujours faux.
+ * d'organisation : stocké sur l'utilisateur (`users.platform_role`, posé par
+ * `pnpm operator:grant`, jamais modifiable par l'API). Routes `/api/operator/*`
+ * (`requireOperator`, 2FA obligatoire) ; en mode licence il est toujours faux.
  */
 export const PLATFORM_ROLES = ['operator'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];

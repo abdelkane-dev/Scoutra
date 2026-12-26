@@ -6,6 +6,7 @@ export const en: Messages = {
     loading: 'Loading…',
   },
   errors: {
+    organization_suspended: 'This organisation is suspended. Contact Scoutra support.',
     unauthenticated: 'Please sign in.',
     forbidden: 'You are not allowed to do this.',
     two_factor_required: 'Enable two-factor authentication (2FA) on your account to do this.',
@@ -568,6 +569,7 @@ export const en: Messages = {
       INVALID_TWO_FACTOR_CODE: 'Incorrect code. Check your phone’s clock and try again.',
       INVALID_BACKUP_CODE: 'Backup code incorrect or already used.',
       INVALID_PASSWORD: 'Incorrect password.',
+      organization_suspended: 'This organisation is suspended. Contact Scoutra support.',
       signup_disabled:
         'Sign-up is by invitation. Ask an administrator of your organisation to invite you.',
       rate_limited: 'Too many attempts. Wait a few minutes before trying again.',

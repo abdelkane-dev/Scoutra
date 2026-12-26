@@ -5,7 +5,7 @@ import { AppError, SlidingWindowLimiter, isAppError } from '@scoutra/core';
 import type { Action } from '@scoutra/auth';
 import { LOCALE_COOKIE, negotiateLocale, t, type MessageKey } from '@scoutra/i18n';
 import { getEnv } from './env';
-import { requireOrgAccess, type OrgContext } from './session';
+import { requireOperator, requireOrgAccess, type OrgContext, type SessionUser } from './session';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -96,6 +96,7 @@ type Common<B extends z.ZodType, P extends z.ZodType> = { body?: B; params?: P }
 type ProtectedOpts<B extends z.ZodType, P extends z.ZodType> = Common<B, P> & {
   action: Action;
   public?: never;
+  operator?: never;
   /** Limite de débit par organisation pour cette route. */
   rateLimit?: { max: number; windowMs: number };
 };
@@ -103,7 +104,18 @@ type ProtectedOpts<B extends z.ZodType, P extends z.ZodType> = Common<B, P> & {
 type PublicOpts<B extends z.ZodType, P extends z.ZodType> = Common<B, P> & {
   public: true;
   action?: never;
+  operator?: never;
 };
+/** Route de la console opérateur (SaaS) : rôle plateforme + 2FA, limite par opérateur. */
+type OperatorOpts<B extends z.ZodType, P extends z.ZodType> = Common<B, P> & {
+  operator: true;
+  action?: never;
+  public?: never;
+  rateLimit?: { max: number; windowMs: number };
+};
+export interface OperatorContext {
+  user: SessionUser;
+}
 
 type Input<B extends z.ZodType, P extends z.ZodType, C> = {
   req: NextRequest;
@@ -116,7 +128,7 @@ type Handler = (req: NextRequest, ctx: RouteCtx) => Promise<Response>;
 /**
  * Enveloppe commune des Route Handlers (refus par défaut) :
  * - `action` obligatoire (contrôle d'accès centralisé + limite par organisation), sauf route
- *   déclarée `public: true` ;
+ *   déclarée `public: true` ou `operator: true` (console opérateur) ;
  * - validation Zod du corps et des paramètres, contrôle d'origine sur les mutations ;
  * - erreurs traduites sans fuite d'information.
  */
@@ -131,16 +143,26 @@ export function apiRoute<
   B extends z.ZodType = z.ZodUndefined,
   P extends z.ZodType = z.ZodUndefined,
 >(opts: PublicOpts<B, P>, handler: (input: Input<B, P, null>) => Promise<Response>): Handler;
+export function apiRoute<
+  B extends z.ZodType = z.ZodUndefined,
+  P extends z.ZodType = z.ZodUndefined,
+>(
+  opts: OperatorOpts<B, P>,
+  handler: (input: Input<B, P, OperatorContext>) => Promise<Response>,
+): Handler;
 export function apiRoute<B extends z.ZodType, P extends z.ZodType>(
-  opts: ProtectedOpts<B, P> | PublicOpts<B, P>,
+  opts: ProtectedOpts<B, P> | PublicOpts<B, P> | OperatorOpts<B, P>,
   // `never` : compatible avec les deux surcharges (contravariance) ; le contexte réel est
   // OrgContext si `action`, null si `public`.
   handler: (input: Input<B, P, never>) => Promise<Response>,
 ): Handler {
-  const run = handler as (input: Input<B, P, OrgContext | null>) => Promise<Response>;
+  const run = handler as (
+    input: Input<B, P, OrgContext | OperatorContext | null>,
+  ) => Promise<Response>;
   const action = 'action' in opts ? opts.action : undefined;
-  if (!action && opts.public !== true) {
-    throw new Error('apiRoute : préciser `action` ou `public: true`');
+  const operator = 'operator' in opts && opts.operator === true;
+  if (!action && !operator && opts.public !== true) {
+    throw new Error('apiRoute : préciser `action`, `operator: true` ou `public: true`');
   }
   const limit = 'rateLimit' in opts && opts.rateLimit ? opts.rateLimit : DEFAULT_ORG_LIMIT;
 
@@ -148,11 +170,17 @@ export function apiRoute<B extends z.ZodType, P extends z.ZodType>(
     try {
       const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
       if (mutation) assertSameOrigin(req);
-      let ctx: OrgContext | null = null;
+      let ctx: OrgContext | OperatorContext | null = null;
+      const routeKey = () =>
+        `${req.method} ${req.nextUrl.pathname.replace(/[0-9a-f-]{36}/gi, ':id')}`;
       if (action) {
-        ctx = await requireOrgAccess(action);
-        const routeKey = `${req.method} ${req.nextUrl.pathname.replace(/[0-9a-f-]{36}/gi, ':id')}`;
-        if (!limiterFor(routeKey, limit).take(ctx.orgId)) throw new AppError('rate_limited');
+        const org = await requireOrgAccess(action);
+        if (!limiterFor(routeKey(), limit).take(org.orgId)) throw new AppError('rate_limited');
+        ctx = org;
+      } else if (operator) {
+        const user = await requireOperator();
+        if (!limiterFor(routeKey(), limit).take(user.id)) throw new AppError('rate_limited');
+        ctx = { user };
       }
       const body = opts.body ? validate(opts.body, await readJson(req)) : undefined;
       const params = opts.params ? validate(opts.params, await rctx.params) : undefined;

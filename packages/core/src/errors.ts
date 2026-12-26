@@ -6,6 +6,7 @@ export type AppErrorCode =
   | 'unauthenticated'
   | 'forbidden'
   | 'two_factor_required'
+  | 'organization_suspended'
   | 'not_found'
   | 'invalid_input'
   | 'conflict'
@@ -20,6 +21,7 @@ const STATUS: Record<AppErrorCode, number> = {
   unauthenticated: 401,
   forbidden: 403,
   two_factor_required: 403,
+  organization_suspended: 403,
   not_found: 404,
   invalid_input: 400,
   conflict: 409,

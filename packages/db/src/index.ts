@@ -65,3 +65,4 @@ export * from './wallet';
 export * from './events';
 export * from './listener';
 export * from './sweeper';
+export * from './operator';

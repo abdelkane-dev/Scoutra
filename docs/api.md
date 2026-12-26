@@ -7,7 +7,7 @@ L'organisation est TOUJOURS l'organisation active de la session (jamais un param
 
 - **Erreurs** : `{"error": {"code": "...", "message": "texte traduit"}}` (+ `issues` pour
   `invalid_input`). Codes : `unauthenticated` 401, `forbidden` 403, `two_factor_required` 403,
-  `not_found` 404, `invalid_input` 400, `conflict` 409, `insufficient_credits` 402,
+  `organization_suspended` 403, `not_found` 404, `invalid_input` 400, `conflict` 409, `insufficient_credits` 402,
   `quota_exceeded` 429, `rate_limited` 429, `read_only` 423 (licence en lecture seule),
   `internal` 500.
 - **Mutations** (POST/PUT/PATCH/DELETE) : en-tête `Origin` de l'application obligatoire
@@ -28,6 +28,7 @@ L'organisation est TOUJOURS l'organisation active de la session (jamais un param
     "name": "Awa",
     "emailVerified": true,
     "twoFactorEnabled": false,
+    "platformRole": null,
     "platformOperator": false
   },
   "mode": "saas",
@@ -54,7 +55,10 @@ L'organisation est TOUJOURS l'organisation active de la session (jamais un param
   activée (afficher « Activez la double authentification »).
 - `dataScope` : `team` (voit toute l'organisation), `own` (ne voit que ses campagnes et prospects),
   `none` (billing : aucune donnée de prospection).
-- `platformOperator` : console opérateur SaaS prévue, non implémentée (toujours `false` en licence).
+- `platformRole` : `"operator"` ou `null` ; `platformOperator` : booléen équivalent. Toujours
+  `null` / `false` en mode licence. Voir « Console opérateur ».
+- `organization.suspended` : `true` si un opérateur a suspendu l'organisation (`permissions` vide ;
+  toutes les routes métier répondent `403 organization_suspended`).
 - `onboardingComplete` : faux tant que type de compte et secteurs ne sont pas renseignés.
 
 Actions de la matrice (`packages/auth/src/access.ts`) : `org:read|update|delete|profile`,
@@ -544,3 +548,75 @@ paymentMethod: { brand, last4, expMonth, expYear } | null, invoices: [{ id, date
 status, url? }], catalog: { plans, packs } }`. Tant qu'aucun prestataire de paiement n'est branché,
 `provider`, `paymentMethod` valent `null` et `invoices` est vide : l'interface affiche « paiement
 bientôt disponible » (aucune donnée inventée). Licence : `{ mode: "license", license }`.
+
+## Console opérateur (`/api/operator/*`, mode SaaS uniquement)
+
+Réservée aux utilisateurs `platformRole = "operator"` **avec 2FA activée** (obligatoire même si
+`SCOUTRA_ENFORCE_ADMIN_2FA=false`) et connectés par mot de passe (un compte lié à Google est
+refusé : la 2FA ne s'y applique pas). Réponses : `401` sans session, `404` en mode licence, `403
+forbidden` (pas opérateur), `403 two_factor_required`. Limites par opérateur : 120/min par route,
+30/min pour la santé, 10/min pour les écritures. Chaque appel est journalisé.
+
+Promotion (serveur, rôle propriétaire de la base, `DATABASE_MIGRATOR_URL`) :
+`pnpm operator:grant <email>` ; retrait : `pnpm operator:grant <email> --revoke` ; image de
+production : `node dist/operator.js <email>`. La personne active ensuite la 2FA dans son compte.
+
+Les montants `…Mc` sont en millicrédits (1 crédit = 1000), les coûts `…MicroUsd` en micro-dollars.
+
+### `GET /api/operator/organizations?q=&limit=25&offset=0`
+
+`q` : nom (contient) ou identifiant exact ; `limit` ≤ 100.
+
+```json
+{ "items": [{ "id": "uuid", "name": "…", "countryCode": "SN", "accountType": "sme",
+    "plan": "research", "subscriptionStatus": "active", "members": 3, "creditsMc": 90000,
+    "used30dMc": 12000, "delivered30d": 12, "costMicroUsd30d": 52000,
+    "status": "active", "suspendedAt": null, "createdAt": "…" }],
+  "total": 1, "nextOffset": null }
+```
+
+`plan` et `subscriptionStatus` valent `null` sans abonnement.
+
+### `GET /api/operator/organizations/:id`
+
+`{ id, name, countryCode, accountType, sectors, website, createdAt, status, suspendedAt,
+suspendedReason, subscription: { plan, status, seats, periodStart, periodEnd } | null,
+members: [{ userId, name, email, role, twoFactorEnabled }],
+credits: [{ origin, remainingMc, grantedMc, expiresAt }], ledger: [{ at, deltaMc, reason }],
+campaigns: { "<statut>": n }, usage30d: [{ kind, provider, units, costMicroUsd }],
+audit: [{ at, action, actorType }] }` (30 dernières lignes pour `ledger` et `audit`). Aucune donnée
+de prospect. `404` si inconnue.
+
+### `POST /api/operator/organizations/:id/credits`
+
+`{ "credits": 50, "reason": "geste commercial", "requestId": "<uuid généré par l'interface>",
+"expiresInDays": 365 }` (`credits` 1 à 100 000 ; `reason` 3 à 500 caractères, obligatoire). Réponse
+`201 { granted: true, balanceMc }` ; rejouer le même `requestId` : `200 { granted: false, balanceMc }`.
+
+### `POST /api/operator/organizations/:id/suspension`
+
+`{ "suspended": true, "reason": "…" }` (motif obligatoire, aussi pour réactiver). Réponse `{ id,
+status: "active" | "suspended", changed }`. `409 conflict` sur une organisation dont l'opérateur est
+membre. Effets d'une suspension : routes métier et actions Better Auth d'organisation refusées
+(`organization_suspended`), campagnes en cours mises en pause, séquences arrêtées tant qu'elle
+dure. La réactivation ne relance pas les campagnes (bouton « Reprendre » côté organisation).
+
+### `GET /api/operator/health`
+
+```json
+{ "queue": [{ "queue": "prospect.process", "state": "created", "count": 3, "oldestAt": "…" }],
+  "jobErrors24h": [{ "kind": "search.run", "errorCode": "error", "count": 2, "lastAt": "…" }],
+  "campaigns": { "running": 1, "completed": 12 },
+  "connectors24h": [{ "connector": "osm_overpass", "calls": 40, "failures": 1, "costMicroUsd": 0 }],
+  "aiCosts": { "last24hMicroUsd": 0, "last30dMicroUsd": 0,
+    "bySource30d": [{ "provider": "anthropic", "source": "drafter:…", "inputTokens": 0, "outputTokens": 0, "costMicroUsd": 0 }] },
+  "allCosts30dMicroUsd": 0 }
+```
+
+`queue` : tâches des 7 derniers jours par file et état pg-boss. Les disjoncteurs vivent en mémoire de
+chaque worker : la console montre les **échecs réels** par connecteur (`failures`), pas leur état
+instantané.
+
+### `GET /api/operator/audit?before=&limit=50`
+
+`{ items: [{ id, at, action, operatorUserId, operator, organizationId, metadata }], nextBefore }`.

@@ -19,7 +19,7 @@ export const GET = apiRoute({ public: true }, async () => {
   const user = toUser(s.user);
   let organization: Record<string, unknown> | null = null;
   if (s.session.activeOrganizationId) {
-    const ctx = await requireOrgAccess('org:read');
+    const ctx = await requireOrgAccess('org:read', { allowSuspended: true });
     const perms = effectivePermissions({
       role: ctx.role,
       twoFactorEnabled: user.twoFactorEnabled,
@@ -28,14 +28,16 @@ export const GET = apiRoute({ public: true }, async () => {
     });
     organization = {
       id: ctx.orgId,
+      /** Suspendue : toutes les routes métier répondent 403 `organization_suspended`. */
+      suspended: ctx.suspended,
       role: ctx.role,
       countryCode: ctx.org.countryCode,
       accountType: ctx.org.accountType,
       sectors: ctx.org.sectors,
       website: ctx.org.websiteDomain,
       onboardingComplete: ctx.org.accountType !== null && ctx.org.sectors.length > 0,
-      permissions: perms.allowed,
-      twoFactorRequiredFor: perms.needsTwoFactor,
+      permissions: ctx.suspended ? [] : perms.allowed,
+      twoFactorRequiredFor: ctx.suspended ? [] : perms.needsTwoFactor,
       dataScope: perms.dataScope,
       license: ctx.license,
     };
@@ -47,6 +49,9 @@ export const GET = apiRoute({ public: true }, async () => {
       name: user.name,
       emailVerified: user.emailVerified,
       twoFactorEnabled: user.twoFactorEnabled,
+      platformRole: isPlatformOperator(user.platformRole, env.SCOUTRA_MODE)
+        ? user.platformRole
+        : null,
       platformOperator: isPlatformOperator(user.platformRole, env.SCOUTRA_MODE),
     },
     mode: env.SCOUTRA_MODE,

@@ -8,10 +8,11 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "esbuild src/main.ts src/migrate.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --sourcemap=external --external:pg-native --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && rm -rf dist/migrations && cp -r ../../packages/db/migrations dist/migrations",
+    "build": "esbuild src/main.ts src/migrate.ts src/operator.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --sourcemap=external --external:pg-native --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && rm -rf dist/migrations && cp -r ../../packages/db/migrations dist/migrations",
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts"
+    "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
+    "operator:grant": "tsx --env-file-if-exists=../../.env src/operator.ts"
   },
   "dependencies": {
     "@scoutra/agents": "workspace:*",
@@ -24,7 +25,8 @@
     "@scoutra/crm": "workspace:*",
     "@scoutra/crypto": "workspace:*",
     "@scoutra/db": "workspace:*",
-    "@scoutra/queue": "workspace:*"
+    "@scoutra/queue": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

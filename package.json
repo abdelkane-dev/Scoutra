@@ -19,7 +19,8 @@
     "db:migrate": "pnpm --filter @scoutra/worker migrate",
     "dev:web": "pnpm --filter @scoutra/web dev",
     "dev:worker": "pnpm --filter @scoutra/worker dev",
-    "license": "pnpm --filter @scoutra/license-cli cli"
+    "license": "pnpm --filter @scoutra/license-cli cli",
+    "operator:grant": "pnpm --filter @scoutra/worker operator:grant"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

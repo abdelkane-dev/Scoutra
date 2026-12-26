@@ -10,3 +10,6 @@ export const unknownAction = apiRoute({ action: 'tout:faire' }, async () => json
 export const both = apiRoute({ public: true, action: 'org:read' }, async () => json({}));
 export const ok = apiRoute({ action: 'org:read' }, async ({ ctx }) => json({ org: ctx.orgId }));
 export const pub = apiRoute({ public: true }, async ({ ctx }) => json({ ctx }));
+// @ts-expect-error : opérateur ET action à la fois
+export const bothOperator = apiRoute({ operator: true, action: 'org:read' }, async () => json({}));
+export const op = apiRoute({ operator: true }, async ({ ctx }) => json({ user: ctx.user.id }));
