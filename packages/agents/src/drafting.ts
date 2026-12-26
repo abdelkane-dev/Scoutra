@@ -145,7 +145,9 @@ export async function draftMessage(
     effort: q.effort,
     system: SYSTEM,
     input: [
-      `Canal : ${i.channel} ; langue : ${i.language} ; ton : ${i.sender.tone ?? 'professionnel et chaleureux'}`,
+      `Canal : ${i.channel} ; langue : ${i.language}`,
+      // Le ton est une saisie libre : encapsulé comme donnée (constat 17).
+      `Ton souhaité (donnée) :\n${userRequest(i.sender.tone ?? 'professionnel et chaleureux', 60)}`,
       `Expéditeur : ${i.sender.name}`,
       // L'offre est saisie par l'utilisateur : encapsulée comme donnée (constat 7).
       `Offre de l'expéditeur (donnée) :\n${userRequest(i.sender.offer, 600)}`,

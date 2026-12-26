@@ -1,3 +1,5 @@
+import { can } from '@scoutra/auth/access';
+import { AppError } from '@scoutra/core';
 import { schema, sql, type Transaction } from '@scoutra/db';
 
 export type ActivityType =
@@ -41,4 +43,16 @@ export async function memberNames(
     sql`select user_id, name, role from app_org_member_names()`,
   );
   return new Map(res.rows.map((r) => [r.user_id, { name: r.name, role: r.role }]));
+}
+
+/**
+ * Un prospect, une tâche ou une notification ne peut être confié qu'à un membre dont le rôle LIT
+ * les prospects (pas « facturation ») — constat 11 de la revue CRM.
+ */
+export async function assertAssignee(tx: Transaction, userId: string, path: string) {
+  const member = (await memberNames(tx)).get(userId);
+  if (!member || !can(member.role, 'prospect:read'))
+    throw new AppError('invalid_input', 'membre inconnu ou sans accès aux prospects', [
+      { path, code: member ? 'role_without_access' : 'unknown_member' },
+    ]);
 }

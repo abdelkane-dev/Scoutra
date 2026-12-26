@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '@scoutra/core';
 import { and, eq, inArray, schema, sql, type Transaction } from '@scoutra/db';
-import { logActivity, memberNames } from './activity';
+import { assertAssignee, logActivity } from './activity';
 import { runAutomations } from './automations';
 import { enroll } from './sequences';
 import { assertStage } from './stages';
@@ -46,13 +46,6 @@ export async function visibleIds(tx: Transaction, actor: Actor, ids: string[]): 
   return rows.map((r) => r.id);
 }
 
-async function assertMember(tx: Transaction, userId: string) {
-  if (!(await memberNames(tx)).has(userId))
-    throw new AppError('invalid_input', 'membre inconnu', [
-      { path: 'ownerUserId', code: 'unknown_member' },
-    ]);
-}
-
 /** Mise à jour d'un prospect (étape, propriétaire, valeur, qualification, note), historisée. */
 export async function patchProspect(tx: Transaction, actor: Actor, id: string, p: ProspectPatch) {
   const [cur] = await tx
@@ -69,7 +62,7 @@ export async function patchProspect(tx: Transaction, actor: Actor, id: string, p
   const set: Partial<typeof schema.prospects.$inferInsert> = {};
   if (p.ownerUserId !== undefined && p.ownerUserId !== cur.ownerUserId) {
     if (!actor.canAssign) throw new AppError('forbidden', 'attribution réservée');
-    if (p.ownerUserId) await assertMember(tx, p.ownerUserId);
+    if (p.ownerUserId) await assertAssignee(tx, p.ownerUserId, 'ownerUserId');
     set.ownerUserId = p.ownerUserId;
   }
   if (p.stage && p.stage !== cur.stageKey) {

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { schema, withTenant } from '@scoutra/db';
 import {
   campaignFinalizeJob,
+  sequenceStepJob,
+  Deferred,
   cancelTenantJobs,
   createBoss,
   getTenantJob,
@@ -86,6 +88,28 @@ describe.skipIf(!info.available)('tâches métier suivies sous RLS (tenant_jobs)
     expect(seen.length).toBe(before);
     const b = await getTenantJob(h.app.db, B.orgId, rowB!.id);
     expect(b?.status).toBe('queued');
+  });
+
+  it('report : la même ligne de suivi est rejouée, sans en créer de nouvelle', async () => {
+    let runs = 0;
+    await workTenant(boss, h.app.db, sequenceStepJob, async () => {
+      runs++;
+      return runs === 1 ? new Deferred(1) : { ok: true };
+    });
+    const rows = () =>
+      withTenant(h.app.db, A, async (tx) =>
+        (await tx.select().from(schema.tenantJobs)).filter((j) => j.kind === sequenceStepJob.name),
+      );
+    const id = await publishTenantJob(boss, h.app.db, sequenceStepJob, {
+      organizationId: A.orgId,
+      enrollmentId: campaignA,
+    });
+    await waitFor(async () => {
+      const j = await getTenantJob(h.app.db, A.orgId, id);
+      return j?.status === 'completed' ? j : null;
+    });
+    expect(runs).toBe(2);
+    expect(await rows()).toHaveLength(1);
   });
 
   it('annulation par référence : la tâche planifiée est ignorée', async () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { AppError, SIGNAL_KEYS } from '@scoutra/core';
+import { SIGNAL_KEYS } from '@scoutra/core';
 import { eq, schema, sql, type Transaction } from '@scoutra/db';
-import { logActivity, memberNames } from './activity';
+import { assertAssignee, logActivity } from './activity';
 import { assertStage } from './stages';
 
 /**
@@ -48,10 +48,7 @@ export async function validateAutomationRefs(
 ): Promise<void> {
   if (a.action === 'move_stage') await assertStage(tx, orgId, a.actionArg);
   if (a.action === 'assign' || (a.action === 'notify' && a.actionArg && a.actionArg !== 'owner')) {
-    if (!(await memberNames(tx)).has(a.actionArg))
-      throw new AppError('invalid_input', 'membre inconnu', [
-        { path: 'actionArg', code: 'unknown_member' },
-      ]);
+    await assertAssignee(tx, a.actionArg, 'actionArg');
   }
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@scoutra/core';
+import { assertUnderLimit } from '@scoutra/crm';
 import { asc, count, eq, schema, withTenant } from '@scoutra/db';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -37,6 +38,7 @@ export const POST = apiRoute(
   async ({ body, ctx }) => {
     const db = await appDb();
     const row = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'lists', ctx.user.id);
       const [r] = await tx
         .insert(schema.prospectLists)
         .values({ organizationId: ctx.orgId, name: body.name, createdBy: ctx.user.id })

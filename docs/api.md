@@ -620,3 +620,19 @@ instantané.
 ### `GET /api/operator/audit?before=&limit=50`
 
 `{ items: [{ id, at, action, operatorUserId, operator, organizationId, metadata }], nextBefore }`.
+
+## Règles transverses ajoutées (26/12/2026)
+
+- **Plafonds de nombre** (`429 quota_exceeded`) : 50 vues et 50 recherches enregistrées par personne ;
+  200 listes, 100 séquences, 50 automatisations, 20 clés d'API actives par organisation.
+- **Vues et recherches enregistrées** : créer, modifier, supprimer exige `prospect:write`
+  (le rôle « lecture seule » ne peut que lire et marquer une recherche comme vue).
+- **Statuts de message** : `draft → to_send | copied | sent_manually | discarded`,
+  `to_send | copied → draft | … | sent_manually | discarded`, `sent_manually → replied`,
+  `discarded → draft`. Toute autre transition : `409`. Après envoi, ni objet ni corps ne changent ;
+  `copied` est accepté sans changer le statut.
+- **Attribution** (prospect, tâche, automatisation) : jamais à un membre « facturation »
+  (`invalid_input`, code `role_without_access`).
+- **Demandes de personnes** : `receivedAt` entre il y a un an et maintenant. Après un effacement,
+  `requester` devient `•••@•••.tld`.
+- **Support** : 5 demandes par heure et par personne (`429 rate_limited`).

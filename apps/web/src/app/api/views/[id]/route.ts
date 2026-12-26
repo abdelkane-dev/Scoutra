@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Suppression d'une de MES vues. */
 export const DELETE = apiRoute(
-  { action: 'prospect:read', params: z.object({ id: z.uuid() }) },
+  { action: 'prospect:write', params: z.object({ id: z.uuid() }) },
   async ({ params, ctx }) => {
     const db = await appDb();
     const rows = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>

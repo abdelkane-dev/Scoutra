@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { desc, eq, or, schema, withTenant } from '@scoutra/db';
-import { viewFiltersSchema } from '@scoutra/crm';
+import { assertUnderLimit, viewFiltersSchema } from '@scoutra/crm';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
 
@@ -29,7 +29,8 @@ export const GET = apiRoute({ action: 'prospect:read' }, async ({ ctx }) => {
 
 export const POST = apiRoute(
   {
-    action: 'prospect:read',
+    // Écriture : refusée au rôle « lecture seule » (constat 8).
+    action: 'prospect:write',
     body: z
       .object({
         name: z.string().trim().min(1).max(120),
@@ -40,8 +41,9 @@ export const POST = apiRoute(
   },
   async ({ body, ctx }) => {
     const db = await appDb();
-    const [v] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
-      tx
+    const [v] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'savedViews', ctx.user.id);
+      return tx
         .insert(schema.savedViews)
         .values({
           organizationId: ctx.orgId,
@@ -50,8 +52,8 @@ export const POST = apiRoute(
           filters: body.filters,
           shared: body.shared,
         })
-        .returning(),
-    );
+        .returning();
+    });
     return json(
       { id: v!.id, name: v!.name, filters: v!.filters, shared: v!.shared, mine: true },
       { status: 201 },

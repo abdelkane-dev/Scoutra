@@ -19,11 +19,12 @@ import {
   type Transaction,
 } from '@scoutra/db';
 import {
+  Deferred,
   campaignCostMode,
   prospectProcessJob,
-  searchRunJob,
   publishTenantJob,
   type JobPayload,
+  type searchRunJob,
 } from '@scoutra/queue';
 import { emit, latestSpec } from './context';
 import { connectorCtx, resolveKeys, type CampaignDeps } from './deps';
@@ -148,19 +149,7 @@ export async function handleSearch(
   });
   if (ctx && 'paused' in ctx) {
     // Campagne en pause : la requête est reportée d'une minute (rien n'est perdu).
-    await publishTenantJob(
-      deps.boss,
-      deps.db,
-      searchRunJob,
-      {
-        organizationId: orgId,
-        campaignId: p.campaignId,
-        connector: p.connector,
-        queryIndex: p.queryIndex,
-      },
-      { refType: 'campaign', refId: p.campaignId, startAfter: 60 },
-    );
-    return { deferred: 'paused' };
+    return new Deferred(60);
   }
   if (!ctx?.spec) return { skipped: true };
   // Assez de candidats : on n'interroge plus (coût maîtrisé).

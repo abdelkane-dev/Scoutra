@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { countMatches, savedFiltersSchema } from '@scoutra/crm';
+import { assertUnderLimit, countMatches, savedFiltersSchema } from '@scoutra/crm';
 import { desc, eq, schema, withTenant } from '@scoutra/db';
 import { actorOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
@@ -42,7 +42,7 @@ export const GET = apiRoute({ action: 'prospect:read' }, async ({ ctx }) => {
 
 export const POST = apiRoute(
   {
-    action: 'prospect:read',
+    action: 'prospect:write',
     body: z
       .object({
         name: z.string().trim().min(1).max(120),
@@ -53,12 +53,13 @@ export const POST = apiRoute(
   },
   async ({ body, ctx }) => {
     const db = await appDb();
-    const [s] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
-      tx
+    const [s] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'savedSearches', ctx.user.id);
+      return tx
         .insert(schema.savedSearches)
         .values({ organizationId: ctx.orgId, userId: ctx.user.id, ...body })
-        .returning(),
-    );
+        .returning();
+    });
     return json(
       { id: s!.id, name: s!.name, filters: s!.filters, alert: s!.alert },
       { status: 201 },

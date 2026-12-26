@@ -13,13 +13,24 @@ export const DEFAULT_STAGES = [
 
 export type Stage = typeof schema.pipelineStages.$inferSelect;
 
-/** Étapes de l'organisation courante (créées par défaut au premier accès). */
+/**
+ * Étapes de l'organisation courante. Lecture SANS effet de bord : une organisation qui n'a rien
+ * configuré reçoit les étapes par défaut, enregistrées seulement lors d'une modification
+ * (`replaceStages`) — constat 9 de la revue CRM.
+ */
 export async function listStages(tx: Transaction, orgId: string): Promise<Stage[]> {
   const rows = await tx
     .select()
     .from(schema.pipelineStages)
     .orderBy(asc(schema.pipelineStages.position));
   if (rows.length) return rows;
+  return DEFAULT_STAGES.map(
+    (s, i) => ({ id: s.key, organizationId: orgId, ...s, position: i }) as unknown as Stage,
+  );
+}
+
+/** Enregistre les étapes par défaut avant une modification. */
+async function ensureStages(tx: Transaction, orgId: string): Promise<Stage[]> {
   await tx
     .insert(schema.pipelineStages)
     .values(DEFAULT_STAGES.map((s, i) => ({ organizationId: orgId, ...s, position: i })))
@@ -47,7 +58,7 @@ export async function replaceStages(
     throw new AppError('invalid_input', 'étape new obligatoire', [
       { path: 'stages', code: 'new_required' },
     ]);
-  const current = await listStages(tx, orgId);
+  const current = await ensureStages(tx, orgId);
   for (const c of current) {
     if (!keys.has(c.key)) {
       await tx

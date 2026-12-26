@@ -34,7 +34,7 @@ import {
 import type { JobPayload } from '@scoutra/queue';
 import { usageOfError, type Usage } from '@scoutra/ai';
 import { runAutomations } from '@scoutra/crm';
-import { campaignCostMode, prospectProcessJob, publishTenantJob } from '@scoutra/queue';
+import { Deferred, campaignCostMode, type prospectProcessJob } from '@scoutra/queue';
 import { emit, latestSpec, loadOrg, planFor, recordLlm } from './context';
 import { connectorCtx, resolveKeys, type CampaignDeps } from './deps';
 import { insertContact } from './search';
@@ -79,15 +79,9 @@ export async function handleProcess(
       plan: await planFor(tx, deps.now()),
     };
   });
+  // Campagne en pause : même tâche reportée d'une minute.
   if (loaded && 'paused' in loaded) {
-    await publishTenantJob(
-      deps.boss,
-      deps.db,
-      prospectProcessJob,
-      { organizationId: orgId, campaignId: p.campaignId, prospectId: p.prospectId },
-      { refType: 'campaign', refId: p.campaignId, startAfter: 60 },
-    );
-    return { deferred: 'paused' };
+    return new Deferred(60);
   }
   if (!loaded?.spec) return { skipped: true };
   const { c, pr, org } = loaded;

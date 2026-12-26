@@ -6,7 +6,7 @@ import { apiRoute, json } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
-/** Révocation (la clé n'est plus utilisée ; la ligne reste pour l'historique). */
+/** Révocation (le secret est effacé ; la ligne reste pour l'historique). */
 export const DELETE = apiRoute(
   { action: 'apikey:manage', params: z.object({ id: z.uuid() }) },
   async ({ params, ctx }) => {
@@ -14,7 +14,8 @@ export const DELETE = apiRoute(
     await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
       const rows = await tx
         .update(schema.apiCredentials)
-        .set({ revokedAt: new Date() })
+        // Le secret chiffré n'a plus d'usage : il est effacé (constat 14).
+        .set({ revokedAt: new Date(), ciphertext: '', wrappedDek: '' })
         .where(
           and(eq(schema.apiCredentials.id, params.id), isNull(schema.apiCredentials.revokedAt)),
         )

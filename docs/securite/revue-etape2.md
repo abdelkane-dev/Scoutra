@@ -28,3 +28,15 @@ Date : 23/11/2026 · Périmètre : `git diff 63b95db..HEAD` côté serveur · Le
 
 Statut : E1, E2, E4 respectées ; E5, E6, E7, E8, E9 partielles ; E3, E10 hors périmètre.
 Ordre conseillé : 1, 2, 3, puis 4/5/11, 6/7/8, 10, 9 avant le prestataire de paiement.
+
+## Suivi des constats 12 et 18 (26/12/2026)
+
+- **12 (partiel, documenté)** : `safeFetch` bloque les adresses internes, donc Reacher et Crawl4AI ne
+  sont joignables que par des bases internes déclarées ; le **proxy de sortie filtrant** n'existe
+  pas encore. Tant qu'il manque, Crawl4AI reste non branché. À faire avec l'infrastructure de
+  production (pare-feu de sortie ou proxy qui refuse les adresses privées et les redirections).
+- **18 (accepté)** : des fonctions dédiées pour écrire les portefeuilles n'apporteraient pas de
+  protection réelle, car elles resteraient appelables par `scoutra_app` avec les mêmes arguments
+  (octroi d'essai, webhook de paiement, console opérateur). Protections en place : montants et
+  expirations figés après création (déclencheurs), pas de suppression, grand livre en ajout seul
+  qui permet le rapprochement. `pg_notify` ne transporte que des identifiants.

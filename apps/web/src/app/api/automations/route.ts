@@ -1,4 +1,4 @@
-import { automationInputSchema, validateAutomationRefs } from '@scoutra/crm';
+import { assertUnderLimit, automationInputSchema, validateAutomationRefs } from '@scoutra/crm';
 import { desc, schema, withTenant } from '@scoutra/db';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -31,6 +31,7 @@ export const POST = apiRoute(
   async ({ body, ctx }) => {
     const db = await appDb();
     const [a] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'automations', ctx.user.id);
       await validateAutomationRefs(tx, ctx.orgId, body);
       return tx
         .insert(schema.automations)

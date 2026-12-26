@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assertUnderLimit } from '@scoutra/crm';
 import { encryptSecret } from '@scoutra/crypto';
 import { desc, schema, withTenant, writeAudit } from '@scoutra/db';
 import { cryptoKeys } from '@/server/campaigns';
@@ -55,6 +56,7 @@ export const POST = apiRoute(
       cryptoKeys().keyring,
     );
     const row = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'apiKeys', ctx.user.id);
       const [k] = await tx
         .insert(schema.apiCredentials)
         .values({

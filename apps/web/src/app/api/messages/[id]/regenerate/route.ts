@@ -4,7 +4,18 @@ import { draftMessage } from '@scoutra/agents';
 import type { ComplianceDecision } from '@scoutra/compliance';
 import { AppError } from '@scoutra/core';
 import { loadVisibleMessage } from '@scoutra/crm';
-import { and, count, eq, recordUsage, schema, withTenant } from '@scoutra/db';
+import {
+  and,
+  count,
+  eq,
+  isNotNull,
+  lockOrgQuotas,
+  ne,
+  recordUsage,
+  schema,
+  withTenant,
+  type Transaction,
+} from '@scoutra/db';
 import { campaignCostMode, currentCostMode } from '@scoutra/queue';
 import { actorOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
@@ -15,7 +26,25 @@ import { llm } from '@/server/llm';
 export const dynamic = 'force-dynamic';
 
 /** Régénérations incluses par prospect (barème : 3), en plus du premier message. */
-const MAX_AI_MESSAGES_PER_PROSPECT = 4;
+const MAX_REGENERATIONS = 3;
+
+/**
+ * Toute régénération demandée par un utilisateur compte (IA ou modèle), tant qu'elle existe
+ * (constat 6). Appelé sous verrou de l'organisation avant l'insertion.
+ */
+async function assertRegenerationsLeft(tx: Transaction, prospectId: string) {
+  const [n] = await tx
+    .select({ n: count() })
+    .from(schema.messages)
+    .where(
+      and(
+        eq(schema.messages.prospectId, prospectId),
+        isNotNull(schema.messages.createdBy),
+        ne(schema.messages.generatedBy, 'user'),
+      ),
+    );
+  if ((n?.n ?? 0) >= MAX_REGENERATIONS) throw new AppError('quota_exceeded', 'régénérations');
+}
 
 const body = z
   .object({
@@ -43,14 +72,7 @@ export const POST = apiRoute(
       const { m } = await loadVisibleMessage(tx, actor, params.id);
       if (m.status === 'sent_manually' || m.status === 'replied')
         throw new AppError('conflict', 'déjà envoyé');
-      const [n] = await tx
-        .select({ n: count() })
-        .from(schema.messages)
-        .where(
-          and(eq(schema.messages.prospectId, m.prospectId), eq(schema.messages.generatedBy, 'ai')),
-        );
-      if ((n?.n ?? 0) >= MAX_AI_MESSAGES_PER_PROSPECT)
-        throw new AppError('quota_exceeded', 'régénérations');
+      await assertRegenerationsLeft(tx, m.prospectId);
       const [p] = await tx
         .select()
         .from(schema.prospects)
@@ -94,6 +116,9 @@ export const POST = apiRoute(
       return draftMessage(input, { ...client, available: false });
     });
     const created = await withTenant(db, tenant, async (tx) => {
+      // Recontrôle sous verrou : des demandes simultanées ne dépassent pas le plafond.
+      await lockOrgQuotas(tx, ctx.orgId);
+      await assertRegenerationsLeft(tx, prep.m.prospectId);
       await tx
         .update(schema.messages)
         .set({ status: 'discarded' })

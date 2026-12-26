@@ -101,6 +101,14 @@ async function markTenantJob(
   );
 }
 
+/**
+ * Valeur de retour d'un gestionnaire pour se REPORTER : la même tâche (même ligne de suivi) est
+ * renvoyée plus tard, au lieu de publier une nouvelle tâche à chaque passage (constat 18).
+ */
+export class Deferred {
+  constructor(readonly seconds: number) {}
+}
+
 export interface TenantJobMeta {
   bossJobId: string;
   trackingId: string;
@@ -144,6 +152,21 @@ export async function workTenant<S extends z.ZodType<TrackedPayload>>(
           attempt: j.retryCount,
           signal: j.signal,
         });
+        if (out instanceof Deferred) {
+          const bossId = await boss.send(job.name, parsed.data as object, {
+            startAfter: out.seconds,
+          });
+          // Seulement si toujours active : une annulation pendant l'exécution reste acquise.
+          await withTenant(db, { orgId: p.organizationId }, (tx) =>
+            tx
+              .update(schema.tenantJobs)
+              .set({ status: 'queued', bossJobId: bossId, updatedAt: new Date() })
+              .where(
+                and(eq(schema.tenantJobs.id, p.trackingId), eq(schema.tenantJobs.status, 'active')),
+              ),
+          );
+          return { deferred: out.seconds };
+        }
         await markTenantJob(db, p.organizationId, p.trackingId, 'completed');
         return out;
       } catch (err) {

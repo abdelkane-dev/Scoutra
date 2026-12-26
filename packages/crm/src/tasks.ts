@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '@scoutra/core';
 import { and, asc, eq, gte, inArray, lt, or, schema, sql, type Transaction } from '@scoutra/db';
-import { logActivity, memberNames } from './activity';
+import { assertAssignee, logActivity, memberNames } from './activity';
 import type { Actor } from './prospects';
 
 export const TASK_KINDS = [
@@ -44,10 +44,7 @@ async function checkRefs(
 ) {
   if (i.assigneeUserId && i.assigneeUserId !== actor.userId) {
     if (!actor.canAssign) throw new AppError('forbidden', 'attribution réservée');
-    if (!(await memberNames(tx)).has(i.assigneeUserId))
-      throw new AppError('invalid_input', 'membre inconnu', [
-        { path: 'assigneeUserId', code: 'unknown_member' },
-      ]);
+    await assertAssignee(tx, i.assigneeUserId, 'assigneeUserId');
   }
   if (i.prospectId) {
     const [p] = await tx

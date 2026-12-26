@@ -1,4 +1,4 @@
-import { sequenceInputSchema } from '@scoutra/crm';
+import { assertUnderLimit, sequenceInputSchema } from '@scoutra/crm';
 import { desc, schema, sql, withTenant } from '@scoutra/db';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -42,8 +42,9 @@ export const POST = apiRoute(
   { action: 'sequence:manage', body: sequenceInputSchema },
   async ({ body, ctx }) => {
     const db = await appDb();
-    const [s] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
-      tx
+    const [s] = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      await assertUnderLimit(tx, ctx.orgId, 'sequences', ctx.user.id);
+      return tx
         .insert(schema.sequences)
         .values({
           organizationId: ctx.orgId,
@@ -52,8 +53,8 @@ export const POST = apiRoute(
           steps: body.steps,
           createdBy: ctx.user.id,
         })
-        .returning(),
-    );
+        .returning();
+    });
     return json({ id: s!.id, name: s!.name, status: s!.status, steps: s!.steps }, { status: 201 });
   },
 );

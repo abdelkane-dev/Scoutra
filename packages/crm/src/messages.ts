@@ -20,6 +20,18 @@ export const MESSAGE_STATUSES = [
   'discarded',
 ] as const;
 
+type MessageStatus = (typeof MESSAGE_STATUSES)[number];
+
+/** Transitions autorisées (constat 7) : un message envoyé ne redevient jamais brouillon. */
+export const MESSAGE_TRANSITIONS: Record<MessageStatus, readonly MessageStatus[]> = {
+  draft: ['to_send', 'copied', 'sent_manually', 'discarded'],
+  to_send: ['draft', 'copied', 'sent_manually', 'discarded'],
+  copied: ['draft', 'to_send', 'sent_manually', 'discarded'],
+  sent_manually: ['replied'],
+  replied: [],
+  discarded: ['draft'],
+};
+
 export const messagePatchSchema = z
   .object({
     status: z.enum(MESSAGE_STATUSES).optional(),
@@ -59,13 +71,15 @@ export async function loadVisibleMessage(tx: Transaction, actor: Actor, id: stri
 export async function patchMessage(tx: Transaction, actor: Actor, id: string, p: MessagePatch) {
   const { m, stageKey } = await loadVisibleMessage(tx, actor, id);
   const set: Partial<typeof schema.messages.$inferInsert> = {};
-  if (p.body !== undefined) {
-    if (m.status === 'sent_manually' || m.status === 'replied')
-      throw new AppError('conflict', 'message déjà envoyé');
-    set.body = p.body;
-  }
+  const sent = m.status === 'sent_manually' || m.status === 'replied';
+  if ((p.body !== undefined || p.subject !== undefined) && sent)
+    throw new AppError('conflict', 'message déjà envoyé');
+  if (p.body !== undefined) set.body = p.body;
   if (p.subject !== undefined) set.subject = p.subject;
-  if (p.status && p.status !== m.status) {
+  // Recopier le texte d'un message déjà envoyé reste possible : le statut ne recule pas.
+  if (p.status && p.status !== m.status && !(sent && p.status === 'copied')) {
+    if (!MESSAGE_TRANSITIONS[m.status as MessageStatus]?.includes(p.status))
+      throw new AppError('conflict', 'transition de statut interdite');
     set.status = p.status;
     if (p.status === 'sent_manually') set.sentAt = new Date();
     if (p.status === 'replied') set.repliedAt = new Date();

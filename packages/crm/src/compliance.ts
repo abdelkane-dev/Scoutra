@@ -32,6 +32,11 @@ export function maskHint(kind: 'email' | 'phone' | 'domain', v: string): string 
   return `•••${v.slice(-2)}`;
 }
 
+/** Après un effacement : plus d'initiale ni de domaine, seulement l'extension (constat 19). */
+export function erasedHint(kind: 'email' | 'phone', hint: string): string {
+  return kind === 'email' ? `•••@•••.${hint.split('.').pop() ?? ''}` : '•••';
+}
+
 /** Valeur normalisée + empreinte (même calcul que l'insertion des contacts). */
 export function subjectHash(kind: 'email' | 'phone' | 'domain', value: string, hashKey: Buffer) {
   if (kind === 'domain') {
@@ -158,7 +163,14 @@ export const dsrInputSchema = z
     kind: z.enum(['email', 'phone']),
     value: z.string().trim().min(3).max(320),
     /** Date de réception (par défaut maintenant) : le délai légal court à partir d'elle. */
-    receivedAt: z.iso.datetime().optional(),
+    receivedAt: z.iso
+      .datetime()
+      .refine((v) => {
+        const t = Date.parse(v);
+        // Ni dans le futur (délai légal repoussé) ni à plus d'un an (constat 15).
+        return t <= Date.now() + 5 * 60_000 && t >= Date.now() - 366 * 86_400_000;
+      }, 'date de réception hors limites')
+      .optional(),
   })
   .strict();
 
@@ -214,6 +226,7 @@ export async function processRequest(
     contactsFound: contacts.length,
     prospectsFound: prospectIds.length,
   };
+  const hint = r.type === 'erasure' ? erasedHint(kind, r.subjectHint ?? '') : r.subjectHint;
   if (r.type === 'erasure' || r.type === 'opposition') {
     if (contacts.length)
       await tx.delete(schema.contacts).where(
@@ -253,7 +266,7 @@ export async function processRequest(
         channel: kind,
         reason: r.type === 'erasure' ? 'erasure' : 'opt_out',
         valueKind: kind,
-        displayHint: r.subjectHint,
+        displayHint: hint,
         createdBy: o.userId,
       })
       .onConflictDoNothing();
@@ -261,7 +274,13 @@ export async function processRequest(
   }
   const [after] = await tx
     .update(schema.dataSubjectRequests)
-    .set({ status: 'done', completedAt: new Date(), handledBy: o.userId, result })
+    .set({
+      status: 'done',
+      completedAt: new Date(),
+      handledBy: o.userId,
+      result,
+      subjectHint: hint,
+    })
     .where(eq(schema.dataSubjectRequests.id, id))
     .returning();
   await writeAudit(tx, {

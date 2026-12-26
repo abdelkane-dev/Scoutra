@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { eq, inArray, schema, withTenant } from '@scoutra/db';
 import {
+  OBJECT_LIMITS,
+  assertUnderLimit,
   bulkAction,
+  dsrInputSchema,
+  erasedHint,
+  patchMessage,
   enroll,
   listStages,
   memberNames,
@@ -251,6 +256,65 @@ describe.skipIf(!info.available)('CRM : prospects, pipeline, automatisations, s�
     ).toBe(1);
     const notes = await T((tx) => tx.select().from(schema.notifications));
     expect(notes[0]).toMatchObject({ userId: O.userId });
+  });
+
+  it('plafonds, transitions de message, attribution et dates bornées', async () => {
+    const billing = randomUUID();
+    await h.auth.db
+      .insert(schema.users)
+      .values({ id: billing, name: 'Compta', email: `b-${billing}@test.invalid` });
+    await h.auth.db
+      .insert(schema.members)
+      .values({ organizationId: O.orgId, userId: billing, role: 'billing' });
+    await expect(
+      T((tx) => patchProspect(tx, owner(), p1, { ownerUserId: billing })),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+
+    const [m] = await T((tx) =>
+      tx
+        .insert(schema.messages)
+        .values({
+          organizationId: O.orgId,
+          prospectId: p2,
+          channel: 'email',
+          language: 'fr',
+          body: 'Bonjour',
+          generatedBy: 'template',
+          complianceDecision: {},
+        })
+        .returning(),
+    );
+    const patch = (p: Parameters<typeof patchMessage>[3]) =>
+      T((tx) => patchMessage(tx, owner(), m!.id, p));
+    await expect(patch({ status: 'replied' })).rejects.toMatchObject({ code: 'conflict' });
+    await patch({ status: 'sent_manually' });
+    expect((await patch({ status: 'copied' })).status).toBe('sent_manually');
+    await expect(patch({ status: 'draft' })).rejects.toMatchObject({ code: 'conflict' });
+    await expect(patch({ subject: 'x' })).rejects.toMatchObject({ code: 'conflict' });
+
+    await T(async (tx) => {
+      for (let i = 0; i < OBJECT_LIMITS.savedViews; i++)
+        await tx.insert(schema.savedViews).values({
+          organizationId: O.orgId,
+          userId: O.userId,
+          name: `v${i}`,
+          filters: {},
+        });
+    });
+    await expect(
+      T((tx) => assertUnderLimit(tx, O.orgId, 'savedViews', O.userId)),
+    ).rejects.toMatchObject({ code: 'quota_exceeded' });
+    await T((tx) => assertUnderLimit(tx, O.orgId, 'apiKeys', O.userId));
+
+    const at = (ms: number) =>
+      dsrInputSchema.safeParse({
+        type: 'access',
+        kind: 'email',
+        value: 'a@b.sn',
+        receivedAt: new Date(Date.now() + ms).toISOString(),
+      }).success;
+    expect([at(-86_400_000), at(86_400_000), at(-400 * 86_400_000)]).toEqual([true, false, false]);
+    expect(erasedHint('email', 'j•••@mail.example')).toBe('•••@•••.example');
   });
 });
 
