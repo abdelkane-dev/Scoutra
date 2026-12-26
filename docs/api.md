@@ -526,7 +526,7 @@ verification: { reacher } }` — état des sources de données pour l'organisati
 ### Exports : `GET /api/exports`, `POST /api/exports` (`prospect:export`, 2FA)
 
 `POST { name, filters?: { q?, countries?, kind?, minScore?, signals?, campaignId? }, listId?,
-includeContacts? }` → **fichier CSV** (`text/csv`, `Content-Disposition: attachment`), prospects
+includeContacts?, format? }` (`format` : `csv` par défaut ou `xlsx`) → **fichier CSV ou XLSX** (`text/csv` ou type XLSX, `Content-Disposition: attachment`), prospects
 livrés de votre portée, 5 000 lignes au plus. Colonnes : `name, kind, country, city, website,
 score, stage, qualification, owner, email, phone, sources, delivered_at`. Cellules commençant par
 `= + - @` neutralisées ; coordonnées seulement pour les canaux autorisés par le garde-fou.

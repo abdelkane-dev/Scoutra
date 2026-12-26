@@ -8,6 +8,7 @@ import {
   prospectWhere,
   savedFiltersSchema,
   toCsv,
+  toXlsx,
 } from '@scoutra/crm';
 import { and, desc, eq, inArray, schema, sql, withTenant, writeAudit } from '@scoutra/db';
 import { actorOf, cryptoKeys } from '@/server/campaigns';
@@ -42,7 +43,7 @@ export const GET = apiRoute({ action: 'prospect:export' }, async ({ ctx }) => {
 });
 
 /**
- * Export CSV des prospects LIVRÉS correspondant aux critères (5 000 lignes au plus). Formules
+ * Export CSV ou XLSX (`format`) des prospects LIVRÉS correspondant aux critères (5 000 lignes au plus). Formules
  * neutralisées ; coordonnées seulement pour les canaux autorisés par le garde-fou ; prospects en opposition exclus ;
  * journalisé (sans le texte de recherche libre).
  */
@@ -55,6 +56,7 @@ export const POST = apiRoute(
         filters: savedFiltersSchema.default({}),
         listId: z.uuid().optional(),
         includeContacts: z.boolean().default(true),
+        format: z.enum(['csv', 'xlsx']).default('csv'),
       })
       .strict(),
     rateLimit: { max: 10, windowMs: 60_000 },
@@ -63,7 +65,7 @@ export const POST = apiRoute(
     const actor = actorOf(ctx);
     const { keyring } = cryptoKeys();
     const db = await appDb();
-    const csv = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+    const file = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
       const p = schema.prospects;
       const rows = await tx
         .select()
@@ -153,7 +155,7 @@ export const POST = apiRoute(
           organizationId: ctx.orgId,
           userId: ctx.user.id,
           name: body.name,
-          format: 'csv',
+          format: body.format,
           rows: data.length,
           filters: {
             ...exportLogFilters(body.filters),
@@ -171,13 +173,16 @@ export const POST = apiRoute(
         targetId: log!.id,
         metadata: { rows: data.length, includeContacts: body.includeContacts },
       });
-      return toCsv(header, data);
+      return body.format === 'xlsx' ? new Uint8Array(toXlsx(header, data)) : toCsv(header, data);
     });
-    const filename = `${body.name.replace(/[^\w.-]+/g, '_').slice(0, 60) || 'export'}.csv`;
-    return new Response(csv, {
+    const filename = `${body.name.replace(/[^\w.-]+/g, '_').slice(0, 60) || 'export'}.${body.format}`;
+    return new Response(file, {
       status: 200,
       headers: {
-        'content-type': 'text/csv; charset=utf-8',
+        'content-type':
+          body.format === 'xlsx'
+            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : 'text/csv; charset=utf-8',
         'content-disposition': `attachment; filename="${filename}"`,
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
