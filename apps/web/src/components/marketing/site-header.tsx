@@ -11,18 +11,19 @@ export async function SiteHeader() {
   const links = [
     ['/#fonctionnement', t('marketing.nav.how')],
     ['/#pour-qui', t('marketing.nav.who')],
-    ['/#pipeline', t('marketing.nav.pipeline')],
+    ['/#couverture', t('ui.landing.navCoverage')],
     ['/#conformite', t('marketing.nav.compliance')],
     ['/#tarifs', t('marketing.nav.pricing')],
+    ['/#faq', t('ui.landing.navFaq')],
   ] as const;
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/[.96]">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-md">
       <Wrap className="flex h-16 items-center gap-8 max-[899px]:gap-3">
         <Link href="/" aria-label={t('marketing.nav.home')} className="shrink-0">
           <Logo />
         </Link>
-        <nav aria-label={t('marketing.nav.label')} className="hidden min-[900px]:block">
-          <ul className="flex gap-7 text-label-14 text-ink-2">
+        <nav aria-label={t('marketing.nav.label')} className="hidden min-[1100px]:block">
+          <ul className="flex gap-6 whitespace-nowrap text-label-14 text-ink-2">
             {links.map(([href, label]) => (
               <li key={href}>
                 <a href={href} className="hover:text-ink">
@@ -36,7 +37,7 @@ export async function SiteHeader() {
         <LocaleSwitch label={t('marketing.nav.language')} className="hidden sm:inline-flex" />
         <Link
           href="/login"
-          className="hidden text-label-14 text-ink-2 hover:text-ink min-[900px]:inline"
+          className="hidden whitespace-nowrap text-label-14 text-ink-2 hover:text-ink min-[900px]:inline"
         >
           {t('marketing.nav.login')}
         </Link>
@@ -47,7 +48,7 @@ export async function SiteHeader() {
           {t('marketing.nav.cta')}
         </Link>
         {/* Menu mobile sans JavaScript */}
-        <details className="group relative min-[900px]:hidden">
+        <details className="group relative min-[1100px]:hidden">
           <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-sm text-ink-2 hover:bg-hover [&::-webkit-details-marker]:hidden">
             <Menu className="size-[18px]" strokeWidth={1.75} aria-hidden />
             <span className="sr-only">{t('marketing.nav.label')}</span>

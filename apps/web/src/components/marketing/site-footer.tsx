@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { getT } from '@/lib/i18n/server';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Wrap } from './frame';
 
 export async function SiteFooter() {
@@ -56,10 +57,13 @@ export async function SiteFooter() {
             </ul>
           </nav>
         ))}
-        <p className="col-span-12 flex flex-wrap justify-between gap-2 border-t border-line pt-6 text-label-12 font-normal text-ink-3">
+        <div className="col-span-12 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-6 text-label-12 font-normal text-ink-3">
           <span>{t('marketing.footer.copyright')}</span>
-          <span>{t('marketing.footer.demoNote')}</span>
-        </p>
+          <span className="flex items-center gap-4">
+            {t('marketing.footer.demoNote')}
+            <ThemeToggle withLabel />
+          </span>
+        </div>
       </Wrap>
     </footer>
   );

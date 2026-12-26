@@ -64,4 +64,44 @@ export const uiFr = {
       'Accès en lecture seule : vous consultez les résultats de l’équipe sans pouvoir les modifier.',
     licenseNoCredits: 'Licence auto-hébergée : pas de crédits, la consommation n’est pas facturée.',
   },
+  landing: {
+    heroTitle: 'Vos prochains clients, où qu’ils soient.',
+    ledgerTitle: 'Relevé de recherche',
+    demoQuery:
+      'Cliniques privées et distributeurs de matériel médical à Dakar, Abidjan, Lyon, Houston et Casablanca, 10 à 200 salariés',
+    analysedOf: 'sur {n} analysés',
+    resultsCaption: 'Meilleurs prospects de la recherche de démonstration',
+    colProspect: 'Prospect',
+    colCity: 'Ville',
+    colScore: 'Score',
+    whyTop:
+      'Pourquoi 94 : secteur exact, directrice des achats identifiée, extension ouverte en 2026, commandes passées par téléphone.',
+    navCoverage: 'Couverture',
+    navFaq: 'Questions',
+    coverageTitle: 'Une prospection sans frontières, avec les règles de chaque pays.',
+    coverageLede:
+      'Dakar, Lagos, Paris, Toronto ou São Paulo : une seule recherche peut viser une ville, un pays ou plusieurs continents. Les agents choisissent les sources autorisées et les canaux permis pays par pays.',
+    regions: {
+      africa: {
+        name: 'Afrique',
+        body: 'Afrique de l’Ouest, du Nord, de l’Est et australe : cartes, annuaires publics, sites web des organisations, marchés publics.',
+      },
+      europe: {
+        name: 'Europe',
+        body: 'Registres d’entreprises (SIRENE, Companies House, OpenCorporates), cartes, sites web, marchés publics TED.',
+      },
+      americas: {
+        name: 'Amériques',
+        body: 'États-Unis, Canada et Amérique latine : SEC EDGAR, SAM.gov, Google Places, OpenStreetMap, sites web.',
+      },
+      world: {
+        name: 'Moyen-Orient et au-delà',
+        body: 'Golfe, Inde, Australie, Singapour : sites web des organisations, cartes et pages professionnelles publiques.',
+      },
+    },
+    coverageFoot:
+      'Exemples de pays couverts. La liste exacte des sources et des canaux dépend du pays de la cible et du pays de votre organisation.',
+    whoTry: 'Essayer cette recherche',
+    finalTitle: 'Décrivez votre prochaine cible. Les agents s’occupent du reste.',
+  },
 };

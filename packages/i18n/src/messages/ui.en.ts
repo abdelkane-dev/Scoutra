@@ -66,4 +66,44 @@ export const uiEn: Widen<typeof uiFr> = {
     viewerNote: 'Read-only access: you can view the team’s results but not change them.',
     licenseNoCredits: 'Self-hosted license: no credits, usage is not billed.',
   },
+  landing: {
+    heroTitle: 'Your next customers, wherever they are.',
+    ledgerTitle: 'Search log',
+    demoQuery:
+      'Private clinics and medical equipment distributors in Dakar, Abidjan, Lyon, Houston and Casablanca, 10 to 200 employees',
+    analysedOf: 'out of {n} analysed',
+    resultsCaption: 'Top prospects from the demo search',
+    colProspect: 'Prospect',
+    colCity: 'City',
+    colScore: 'Score',
+    whyTop:
+      'Why 94: exact sector, procurement director identified, new wing opened in 2026, orders still placed by phone.',
+    navCoverage: 'Coverage',
+    navFaq: 'Questions',
+    coverageTitle: 'Prospecting without borders, with each country’s rules.',
+    coverageLede:
+      'Dakar, Lagos, Paris, Toronto or São Paulo: one search can target a city, a country or several continents. The agents pick the allowed sources and permitted channels country by country.',
+    regions: {
+      africa: {
+        name: 'Africa',
+        body: 'West, North, East and Southern Africa: maps, public directories, organization websites, public tenders.',
+      },
+      europe: {
+        name: 'Europe',
+        body: 'Company registries (SIRENE, Companies House, OpenCorporates), maps, websites, TED public tenders.',
+      },
+      americas: {
+        name: 'Americas',
+        body: 'United States, Canada and Latin America: SEC EDGAR, SAM.gov, Google Places, OpenStreetMap, websites.',
+      },
+      world: {
+        name: 'Middle East and beyond',
+        body: 'Gulf, India, Australia, Singapore: organization websites, maps and public business pages.',
+      },
+    },
+    coverageFoot:
+      'Examples of covered countries. The exact sources and channels depend on the target’s country and your organization’s country.',
+    whoTry: 'Try this search',
+    finalTitle: 'Describe your next target. The agents handle the rest.',
+  },
 };
