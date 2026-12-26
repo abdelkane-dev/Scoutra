@@ -23,6 +23,7 @@ import {
   SkeletonRows,
   Status,
   toast,
+  cn,
 } from '@scoutra/ui';
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { apiSend } from '@/lib/api';
@@ -90,45 +91,89 @@ export function IntegrationsView() {
           )}
         </p>
       </Panel>
-      <Panel aria-labelledby="h-src">
-        <PanelHeader>
-          <PanelTitle id="h-src">{t('crm.sources')}</PanelTitle>
-        </PanelHeader>
+      <section aria-labelledby="h-src" className="grid gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="h-src" className="t-heading-20">
+            {t('crm.sources')}
+          </h2>
+          {integ.data ? (
+            <p className="flex flex-wrap gap-4 text-label-13 font-normal text-ink-2">
+              {(['ready', 'missing_key', 'not_configured'] as const).map((st) => (
+                <span key={st} className="inline-flex items-center gap-1.5">
+                  <Status tone={tone[st]}>
+                    <span className="tnum">
+                      {integ.data!.items.filter((i) => i.status === st).length}
+                    </span>
+                  </Status>
+                  {t(`crm.srcStatus.${st}`)}
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
         {integ.loading ? (
-          <SkeletonRows rows={5} />
+          <Panel>
+            <SkeletonRows rows={5} />
+          </Panel>
         ) : (
-          <ul className="divide-y divide-line">
-            {(integ.data?.items ?? []).map((i) => (
-              <li
-                key={i.code}
-                className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_140px_auto]"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-label-14 font-semibold">
-                    {typeof i.name === 'string' ? i.name : i.name[locale]}{' '}
-                    <code className="ml-1 text-label-12 font-normal text-ink-3">{i.code}</code>
-                  </p>
-                  <p className="truncate text-label-12 font-normal text-ink-3">
-                    {[
-                      i.role,
-                      i.dataLicense,
-                      Array.isArray(i.countries)
-                        ? i.countries.join(', ')
-                        : i.countries === 'WORLD'
-                          ? t('app.common.world')
-                          : i.countries,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </p>
-                </div>
-                <Badge tone="outline">{i.costTier}</Badge>
-                <Status tone={tone[i.status]}>{t(`crm.srcStatus.${i.status}`)}</Status>
-              </li>
-            ))}
-          </ul>
+          Object.entries(
+            (integ.data?.items ?? []).reduce<Record<string, Integration[]>>((acc, i) => {
+              (acc[i.role] ??= []).push(i);
+              return acc;
+            }, {}),
+          ).map(([role, items]) => (
+            <div key={role} className="grid gap-2">
+              <h3 className="text-label-13 text-ink-3 first-letter:uppercase">{role}</h3>
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {items.map((i) => (
+                  <li
+                    key={i.code}
+                    className={cn(
+                      'grid content-between gap-4 rounded-xl border bg-surface p-4',
+                      i.status === 'ready' ? 'border-line' : 'border-dashed border-line-strong',
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={cn(
+                          'grid size-9 shrink-0 place-items-center rounded-lg border text-label-12 font-bold uppercase',
+                          i.status === 'ready'
+                            ? 'border-accent-line bg-accent-soft text-accent-text'
+                            : 'border-line bg-canvas text-ink-3',
+                        )}
+                        aria-hidden
+                      >
+                        {(typeof i.name === 'string' ? i.name : i.name[locale]).slice(0, 2)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-label-14 font-semibold">
+                          {typeof i.name === 'string' ? i.name : i.name[locale]}
+                        </p>
+                        <p className="truncate text-label-12 font-normal text-ink-3">
+                          {[
+                            i.dataLicense,
+                            Array.isArray(i.countries)
+                              ? i.countries.join(', ')
+                              : i.countries === 'WORLD'
+                                ? t('app.common.world')
+                                : i.countries,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                      <Status tone={tone[i.status]}>{t(`crm.srcStatus.${i.status}`)}</Status>
+                      <Badge tone="outline">{i.costTier}</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
         )}
-      </Panel>
+      </section>
       {can('apikey:manage') || needs2fa('apikey:manage') ? (
         <Panel aria-labelledby="h-keys">
           <PanelHeader>

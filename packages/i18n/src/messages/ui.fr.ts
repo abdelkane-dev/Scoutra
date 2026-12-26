@@ -260,4 +260,13 @@ export const uiFr = {
     dayStart: 'Jour {n}, au démarrage',
     after: '{n} jours plus tard',
   },
+  compliance: {
+    summary: 'Synthèse conformité',
+    suppressions: 'Oppositions',
+    openRequests: 'Demandes ouvertes',
+    auditEvents: 'Événements récents',
+    deadlines: 'Échéances légales',
+    noDeadline: 'Aucune demande en attente',
+    daysLeft: '{n} j restants',
+  },
 };

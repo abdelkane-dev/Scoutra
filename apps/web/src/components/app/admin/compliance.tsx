@@ -118,8 +118,77 @@ export function ComplianceView() {
       </ul>
     </section>
   );
+  const openReqs = (reqs.data?.items ?? [])
+    .filter((r) => !r.completedAt)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
   return (
     <Tabs defaultValue="suppressions" className="grid min-w-0 gap-4 [&>*]:min-w-0">
+      {/* Tableau de bord : chiffres clés et frise des échéances légales */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <section
+          aria-label={t('ui.compliance.summary')}
+          className="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-line [gap:1px]"
+        >
+          {[
+            [t('ui.compliance.suppressions'), supp.data?.items.length],
+            [t('ui.compliance.openRequests'), openReqs.length],
+            [t('ui.compliance.auditEvents'), audit.data?.items.length],
+          ].map(([label, v]) => (
+            <div key={label as string} className="grid content-between gap-3 bg-surface px-5 py-4">
+              <p className="text-label-13 font-normal text-ink-2">{label}</p>
+              <p className="t-figure">{v ?? '…'}</p>
+            </div>
+          ))}
+        </section>
+        <section
+          aria-labelledby="h-deadlines"
+          className="rounded-xl border border-line bg-surface p-5"
+        >
+          <h2 id="h-deadlines" className="t-heading-16">
+            {t('ui.compliance.deadlines')}
+          </h2>
+          {openReqs.length === 0 ? (
+            <p className="mt-2 flex items-center gap-2 text-copy-14 text-ink-2">
+              <Status tone="ok">{t('ui.compliance.noDeadline')}</Status>
+            </p>
+          ) : (
+            <ol className="relative mt-4 grid gap-2.5 pl-7">
+              <span
+                aria-hidden
+                className="absolute bottom-2 left-[7px] top-2 w-0 border-l border-dashed border-line-strong"
+              />
+              {openReqs.slice(0, 4).map((r) => (
+                <li
+                  key={r.id}
+                  className="relative flex flex-wrap items-center gap-x-3 gap-y-1 text-label-13"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'absolute -left-7 top-1 size-[15px] rounded-full border-2 bg-surface',
+                      r.daysLeft <= 3
+                        ? 'border-bad'
+                        : r.daysLeft <= 10
+                          ? 'border-warn'
+                          : 'border-line-strong',
+                    )}
+                  />
+                  <b className="font-semibold">{t(`crm.reqTypes.${r.type}`)}</b>
+                  <span className="min-w-0 truncate text-ink-2">{r.requester}</span>
+                  <span
+                    className={cn(
+                      'ml-auto tnum',
+                      r.daysLeft <= 3 ? 'text-bad' : r.daysLeft <= 10 ? 'text-warn' : 'text-ink-3',
+                    )}
+                  >
+                    {t('ui.compliance.daysLeft', { n: r.daysLeft })}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <TabsList className="border-0">
           <TabsTrigger value="suppressions">{t('insight.compliance.tabSuppressions')}</TabsTrigger>

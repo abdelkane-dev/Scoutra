@@ -259,4 +259,13 @@ export const uiEn: Widen<typeof uiFr> = {
     dayStart: 'Day {n}, at start',
     after: '{n} days later',
   },
+  compliance: {
+    summary: 'Compliance summary',
+    suppressions: 'Opt-outs',
+    openRequests: 'Open requests',
+    auditEvents: 'Recent events',
+    deadlines: 'Legal deadlines',
+    noDeadline: 'No pending request',
+    daysLeft: '{n} d left',
+  },
 };
