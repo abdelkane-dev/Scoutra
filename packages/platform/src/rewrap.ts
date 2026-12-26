@@ -76,6 +76,17 @@ export async function rewrapAll(db: Database, keyring: Keyring): Promise<RewrapR
           report.rewrapped++;
         }
       }
+      const n = schema.connections;
+      for (const row of await tx
+        .select({ id: n.id, v: n.auth, connector: n.connector })
+        .from(n)
+        .where(stale(n.auth))) {
+        const next = attempt(row.v as EncryptedSecret, orgId, `connector:${row.connector}`);
+        if (next) {
+          await tx.update(n).set({ auth: next }).where(eq(n.id, row.id));
+          report.rewrapped++;
+        }
+      }
       const b = schema.bulkItems;
       for (const row of await tx.select({ id: b.id, v: b.result }).from(b).where(stale(b.result))) {
         const next = attempt(row.v as EncryptedSecret, orgId, 'bulk_result');

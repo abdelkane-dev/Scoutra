@@ -111,7 +111,23 @@ export const tableRunJob = defineJob({
   queue: { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 600 },
 });
 
+/** Une livraison d'événement à un consommateur (reprises gérées par la boîte d'envoi). */
+export const eventDispatchJob = defineJob({
+  name: 'event.dispatch',
+  schema: tracked.extend({ deliveryId: z.uuid() }).strict(),
+  queue: { retryLimit: 1, retryDelay: 30, retryBackoff: false, expireInSeconds: 120 },
+});
+
+/** Une exécution de synchronisation demandée (envoi ou import par un connecteur). */
+export const connectorSyncJob = defineJob({
+  name: 'connector.sync',
+  schema: tracked.extend({ runId: z.uuid() }).strict(),
+  queue: { retryLimit: 1, retryDelay: 60, retryBackoff: false, expireInSeconds: 600 },
+});
+
 export const ALL_JOBS = [
+  eventDispatchJob,
+  connectorSyncJob,
   tableRunJob,
   missionRunJob,
   webhookDeliverJob,

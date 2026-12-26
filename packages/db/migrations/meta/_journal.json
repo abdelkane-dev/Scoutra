@@ -218,6 +218,13 @@
       "when": 1798322575343,
       "tag": "0030_trial_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798326374502,
+      "tag": "0031_event_bus_connectors",
+      "breakpoints": true
     }
   ]
 }

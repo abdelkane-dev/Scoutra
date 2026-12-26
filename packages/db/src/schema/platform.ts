@@ -429,7 +429,7 @@ export const oauthStates = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     organizationId: orgId(),
     userId: uuid('user_id').notNull(),
-    provider: varchar('provider', { length: 10 }).notNull(),
+    provider: varchar('provider', { length: 40 }).notNull(),
     stateHash: char('state_hash', { length: 64 }).notNull(),
     verifier: jsonb('verifier').notNull(),
     expiresAt: ts('expires_at').notNull(),

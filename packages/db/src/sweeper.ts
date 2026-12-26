@@ -106,3 +106,27 @@ export async function expiredBulkOrgs(db: Database, days: number): Promise<strin
   );
   return res.rows.map((r) => r.organization_id);
 }
+
+export async function dueEventDeliveries(
+  db: Database,
+): Promise<{ organizationId: string; deliveryId: string }[]> {
+  const res = await db.execute<{ organization_id: string; delivery_id: string }>(
+    sql`select organization_id, delivery_id from app_due_event_deliveries()`,
+  );
+  return res.rows.map((r) => ({ organizationId: r.organization_id, deliveryId: r.delivery_id }));
+}
+
+export async function dueTasks(
+  db: Database,
+): Promise<{ organizationId: string; taskId: string }[]> {
+  const res = await db.execute<{ organization_id: string; task_id: string }>(
+    sql`select organization_id, task_id from app_due_tasks()`,
+  );
+  return res.rows.map((r) => ({ organizationId: r.organization_id, taskId: r.task_id }));
+}
+
+/** Journal des événements : suppression au-delà de la durée de conservation. */
+export async function purgeDomainEvents(db: Database, days = 90): Promise<number> {
+  const res = await db.execute<{ n: string }>(sql`select app_purge_domain_events(${days}) as n`);
+  return Number(res.rows[0]?.n ?? 0);
+}

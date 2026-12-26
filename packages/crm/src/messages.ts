@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { AppError } from '@scoutra/core';
 import { and, desc, eq, inArray, schema, sql, type Transaction } from '@scoutra/db';
 import { logActivity } from './activity';
-import { runAutomations } from './automations';
 import type { Actor } from './prospects';
 import { stopSequencesOnReply } from './sequences';
 
@@ -115,9 +114,19 @@ export async function patchMessage(tx: Transaction, actor: Actor, id: string, p:
           payload: { messageId: id, channel: m.channel, text: p.replyText },
         });
       await stopSequencesOnReply(tx, m.prospectId);
-      await emitEvent(tx, actor.orgId, 'message.replied', { prospectId: m.prospectId });
-      await runAutomations(tx, actor.orgId, { type: 'replied', prospectId: m.prospectId });
+      await emitEvent(tx, actor.orgId, 'message.replied', {
+        prospectId: m.prospectId,
+        messageId: id,
+      });
     }
+    // « À envoyer » vaut validation du texte ; « envoyé » reste un geste de l'utilisateur.
+    if (set.status === 'to_send' || set.status === 'sent_manually')
+      await emitEvent(
+        tx,
+        actor.orgId,
+        set.status === 'to_send' ? 'message.approved' : 'message.sent',
+        { prospectId: m.prospectId, messageId: id },
+      );
   }
   const [after] = await tx.select().from(schema.messages).where(eq(schema.messages.id, id));
   return after!;

@@ -34,7 +34,7 @@ import {
 } from '@scoutra/db';
 import type { JobPayload } from '@scoutra/queue';
 import { usageOfError, type Usage } from '@scoutra/ai';
-import { emitEvent, runAutomations } from '@scoutra/crm';
+import { emitEvent } from '@scoutra/crm';
 import { Deferred, campaignCostMode, type prospectProcessJob } from '@scoutra/queue';
 import { emit, latestSpec, loadOrg, planFor, recordLlm } from './context';
 import { connectorCtx, resolveKeys, type CampaignDeps } from './deps';
@@ -506,19 +506,17 @@ export async function handleProcess(
       await emitEvent(tx, orgId, 'message.drafted', { prospectId: pr.id, messageId: m!.id });
     }
     if (delivered) {
-      // Validation humaine : annoncé après approbation seulement (revue B3).
-      if (!loaded.mission?.validate)
-        await emitEvent(tx, orgId, 'prospect.delivered', { prospectId: pr.id });
-      if (signals.length) await emitEvent(tx, orgId, 'signal.detected', { prospectId: pr.id });
-    }
-    // Automatisations internes du prospect livré (assigner, tâche, étape, notifier).
-    if (delivered)
-      await runAutomations(tx, orgId, {
-        type: 'delivered',
+      // Retenu : déclenche les automatisations internes (assigner, tâche, étape, notifier).
+      await emitEvent(tx, orgId, 'prospect.found', {
         prospectId: pr.id,
         score: scored.result.score,
         signals: signals.map((x) => x.key),
       });
+      // Validation humaine : annoncé à l'extérieur après approbation seulement (revue B3).
+      if (!loaded.mission?.validate)
+        await emitEvent(tx, orgId, 'prospect.delivered', { prospectId: pr.id });
+      if (signals.length) await emitEvent(tx, orgId, 'signal.detected', { prospectId: pr.id });
+    }
     await emit(tx, orgId, c.id, 'prospect.updated', {
       prospectId: pr.id,
       status: delivered ? 'drafted' : 'rejected',

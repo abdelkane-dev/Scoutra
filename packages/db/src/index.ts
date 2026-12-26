@@ -77,6 +77,13 @@ export const TENANT_TABLES = [
   'mailboxes',
   'oauth_states',
   'sent_emails',
+  'domain_events',
+  'event_deliveries',
+  'connections',
+  'sync_runs',
+  'record_links',
+  'inbound_events',
+  'messaging_optins',
 ] as const;
 export * from './playbooks';
 export * from './wallet';

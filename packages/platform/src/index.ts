@@ -18,3 +18,4 @@ export * from './mail-provider';
 export * from './mail';
 export * from './templates';
 export * from './coach';
+export * from './dispatch';

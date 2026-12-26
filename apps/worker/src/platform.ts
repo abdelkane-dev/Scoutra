@@ -1,9 +1,17 @@
 /** Tâches de la plateforme : livraisons de webhooks et enrichissements en masse. */
-import { dueMissions, dueWebhookDeliveries } from '@scoutra/db';
-import { deliverWebhook, runBulkBatch, runMission, runTableBatch } from '@scoutra/platform';
+import { dueEventDeliveries, dueMissions, dueTasks, dueWebhookDeliveries } from '@scoutra/db';
+import {
+  announceDueTask,
+  deliverWebhook,
+  dispatchDelivery,
+  runBulkBatch,
+  runMission,
+  runTableBatch,
+} from '@scoutra/platform';
 import {
   Deferred,
   bulkRunJob,
+  eventDispatchJob,
   missionRunJob,
   tableRunJob,
   publishTenantJob,
@@ -22,6 +30,13 @@ export async function registerPlatformWorkers(
     db,
     webhookDeliverJob,
     (p) => deliverWebhook(db, { orgId: p.organizationId, deliveryId: p.deliveryId, keyring, mode }),
+    { localConcurrency: 4 },
+  );
+  await workTenant(
+    boss,
+    db,
+    eventDispatchJob,
+    (p) => dispatchDelivery(db, { orgId: p.organizationId, deliveryId: p.deliveryId }),
     { localConcurrency: 4 },
   );
   await workTenant(boss, db, bulkRunJob, async (p) => {
@@ -54,6 +69,19 @@ export async function registerPlatformWorkers(
             refType: 'webhook_delivery',
             refId: d.deliveryId,
             singletonKey: `hook:${d.deliveryId}`,
+          },
+        );
+      for (const t of await dueTasks(db)) await announceDueTask(db, t.organizationId, t.taskId);
+      for (const e of await dueEventDeliveries(db))
+        await publishTenantJob(
+          boss,
+          db,
+          eventDispatchJob,
+          { organizationId: e.organizationId, deliveryId: e.deliveryId },
+          {
+            refType: 'event_delivery',
+            refId: e.deliveryId,
+            singletonKey: `event:${e.deliveryId}`,
           },
         );
       for (const m of await dueMissions(db))

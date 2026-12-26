@@ -68,11 +68,15 @@ function matches(rule: typeof schema.automations.$inferSelect, e: AutomationEven
   return rule.trigger === 'stage_changed' && (!rule.triggerArg || rule.triggerArg === e.stage);
 }
 
-/** Exécute les règles actives correspondant à l'événement ; renvoie le nombre d'actions. */
+/**
+ * Exécute les règles actives correspondant à l'événement ; renvoie le nombre d'actions. Les étapes
+ * atteintes sont ajoutées à `moved` (le bus les annonce sans redéclencher de règle).
+ */
 export async function runAutomations(
   tx: Transaction,
   orgId: string,
   e: AutomationEvent,
+  moved: string[] = [],
 ): Promise<number> {
   const rules = await tx
     .select()
@@ -96,6 +100,7 @@ export async function runAutomations(
         .update(schema.prospects)
         .set({ stageKey: r.actionArg, stageChangedAt: sql`now()`, updatedAt: sql`now()` })
         .where(eq(schema.prospects.id, p.id));
+      moved.push(r.actionArg);
     } else if (r.action === 'assign') {
       await tx
         .update(schema.prospects)

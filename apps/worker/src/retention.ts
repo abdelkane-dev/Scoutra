@@ -1,5 +1,5 @@
 import { purgeExpired, runRightsPurge } from '@scoutra/crm';
-import { expiredBulkOrgs, type Database } from '@scoutra/db';
+import { expiredBulkOrgs, purgeDomainEvents, type Database } from '@scoutra/db';
 import { BULK_RETENTION_DAYS, purgeBulkJobs } from '@scoutra/platform';
 
 /** Purge par durée de conservation : au démarrage puis toutes les 6 heures. */
@@ -14,6 +14,7 @@ export function startRetentionPurge(db: Database, everyMs = 6 * 3_600_000): () =
         await purgeBulkJobs(db, orgId);
       const purged = await runRightsPurge(db);
       if (purged) console.info(`[worker] droits des sources : ${purged} fiche(s) nettoyée(s)`);
+      await purgeDomainEvents(db);
       const r = await purgeExpired(db);
       if (r.delivered || r.undelivered || r.failed)
         console.info(

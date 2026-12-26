@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { AppError } from '@scoutra/core';
 import { and, eq, inArray, schema, sql, type Transaction } from '@scoutra/db';
 import { assertAssignee, logActivity } from './activity';
-import { runAutomations } from './automations';
 import { emitEvent } from './outbox';
 import { enroll } from './sequences';
 import { assertStage } from './stages';
@@ -93,10 +92,8 @@ export async function patchProspect(tx: Transaction, actor: Actor, id: string, p
   if (set.qualification)
     await log('qualification_changed', { from: cur.qualification, to: set.qualification });
   if (p.note) await log('note', { text: p.note });
-  if (set.stageKey) await emitEvent(tx, actor.orgId, 'prospect.stage_changed', { prospectId: id });
   if (set.stageKey)
-    await runAutomations(tx, actor.orgId, {
-      type: 'stage_changed',
+    await emitEvent(tx, actor.orgId, 'prospect.stage_changed', {
       prospectId: id,
       stage: set.stageKey,
     });

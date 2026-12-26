@@ -569,6 +569,10 @@ export async function sendEmail(
       type: 'message_status',
       payload: { messageId: message!.id, to: 'sent_manually', channel: 'email' },
     });
+    await emitEvent(tx, actor.orgId, 'message.sent', {
+      prospectId: input.prospectId,
+      messageId: message!.id,
+    });
     await writeAudit(tx, {
       orgId: actor.orgId,
       actorType: 'user',
