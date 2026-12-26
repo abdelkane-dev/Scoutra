@@ -706,6 +706,7 @@ export const v2En: Widen<typeof v2Fr> = {
     users: '{n} user(s)',
     rpm: '{n} requests / min',
     current: 'Current plan',
+    unlimited: 'Unlimited credits',
     choose: 'Choose',
     start: 'Start for free',
     talk: 'Contact us',

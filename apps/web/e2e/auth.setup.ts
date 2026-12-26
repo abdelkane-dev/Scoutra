@@ -29,7 +29,9 @@ setup('inscription, organisation et profil', async ({ page, context, baseURL }) 
     await page.getByLabel('Site web de votre organisation').fill('https://www.exemple-e2e.fr');
     await page.getByRole('button', { name: 'Terminer' }).click();
   }
-  await expect(page).toHaveURL(/\/home/, { timeout: 30_000 });
+  // Après l'onboarding, le démarrage guidé (/start) ; la connexion simple mène à l'accueil.
+  await expect(page).toHaveURL(/\/(home|start)/, { timeout: 30_000 });
+  await page.goto('/home');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Bonjour');
   await context.storageState({ path: 'e2e/.auth/state.json' });
 });

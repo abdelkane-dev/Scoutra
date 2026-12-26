@@ -9,10 +9,10 @@ import { Wrap } from './frame';
 export async function SiteHeader() {
   const { t } = await getT();
   const links = [
-    ['/#fonctionnement', t('marketing.nav.how')],
-    ['/#pour-qui', t('marketing.nav.who')],
+    ['/#missions', t('v2.landing.nav.how')],
+    ['/#pour-qui', t('v2.landing.nav.who')],
     ['/#couverture', t('ui.landing.navCoverage')],
-    ['/#conformite', t('marketing.nav.compliance')],
+    ['/#developpeurs', t('v2.landing.nav.dev')],
     ['/#tarifs', t('marketing.nav.pricing')],
     ['/#faq', t('ui.landing.navFaq')],
   ] as const;

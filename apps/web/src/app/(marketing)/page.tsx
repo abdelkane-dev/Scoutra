@@ -1,38 +1,40 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Check, Minus, Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { buttonVariants, cn } from '@scoutra/ui';
 import { getT } from '@/lib/i18n/server';
-import { HeroLedger } from '@/components/marketing/hero-ledger';
-import { WhoPicker } from '@/components/marketing/who-picker';
+import { HeroToday } from '@/components/marketing/hero-today';
+import { ProfilePicker } from '@/components/marketing/profile-picker';
+import { PlansTable } from '@/components/marketing/plans-table';
 import { Wrap } from '@/components/marketing/frame';
 import { formatUsd } from '@/lib/format';
-import { CREDIT_PACKS, PLANS, ROLLOVER_SHARE, WRITING_SURCHARGE } from '@/lib/pricing';
+import { CREDIT_PACKS, WRITING_SURCHARGE } from '@/lib/pricing';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
   return {
-    title: { absolute: t('marketing.meta.title') },
-    description: t('marketing.meta.description'),
+    title: { absolute: t('v2.landing.metaTitle') },
+    description: t('v2.landing.metaDescription'),
   };
 }
+
+const CODE = `curl https://app.scoutra.ai/api/public/v1/index/search \\
+  -H "Authorization: Bearer $SCOUTRA_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "country": "SN", "q": "restaurants", "noWebsite": true }'
+
+{
+  "total": 679,
+  "items": [{ "name": "…", "city": "Dakar", "countryCode": "SN",
+              "source": "overture", "license": "CDLA-Permissive-2.0" }],
+  "next_cursor": "c_…"
+}`;
 
 export default async function LandingPage() {
   const { t, locale } = await getT();
   const nf = new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US');
   const money = (v: number) => formatUsd(v, locale);
-  const pct = new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US', {
-    style: 'percent',
-  }).format(ROLLOVER_SHARE);
 
-  const steps = [
-    ['interpret', '10:42:03'],
-    ['search', '10:42:11'],
-    ['enrich', '10:43:02'],
-    ['verify', '10:44:20'],
-    ['score', '10:44:51'],
-    ['write', '10:45:09'],
-  ] as const;
   const bars = [
     ['r1', 30],
     ['r2', 22],
@@ -40,110 +42,7 @@ export default async function LandingPage() {
     ['r4', 14],
     ['r5', 10],
   ] as const;
-  const funnel = [
-    ['contacted', 41, 310],
-    ['replied', 20, 61],
-    ['meeting', 48, 29],
-    ['won', 62, 18],
-  ] as const;
   const rules = ['eu', 'uk', 'us', 'ca', 'br', 'apac', 'africa'] as const;
-
-  const yes = (
-    <span className="inline-flex items-center gap-1.5 text-ink">
-      <Check className="size-4 text-ok" strokeWidth={2} aria-hidden />
-      <span className="sr-only">{t('marketing.pricing.included')}</span>
-    </span>
-  );
-  const no = (
-    <span className="inline-flex items-center gap-1.5 text-ink-3">
-      <Minus className="size-4" strokeWidth={1.75} aria-hidden />
-      {t('marketing.pricing.notIncluded')}
-    </span>
-  );
-  type Cell = React.ReactNode;
-  const priceRows: [string, Cell, Cell, Cell][] = [
-    [t('marketing.pricing.rows.nl'), yes, yes, yes],
-    [t('marketing.pricing.rows.kinds'), yes, yes, yes],
-    [t('marketing.pricing.rows.zones'), yes, yes, t('marketing.pricing.licenseZone')],
-    [t('marketing.pricing.rows.quality'), yes, yes, yes],
-    [t('marketing.pricing.rows.export'), yes, yes, yes],
-    [t('marketing.pricing.rows.pipeline'), no, yes, yes],
-    [t('marketing.pricing.rows.dashboards'), no, yes, yes],
-    [
-      t('marketing.pricing.rows.credits'),
-      <b key="c1" className="font-semibold tnum">
-        {nf.format(PLANS.search.creditsPerMonth)}
-      </b>,
-      <b key="c2" className="font-semibold tnum">
-        {nf.format(PLANS.pipeline.creditsPerMonth)}
-      </b>,
-      t('marketing.pricing.unlimited'),
-    ],
-    [
-      t('marketing.pricing.rows.users'),
-      nf.format(PLANS.search.usersIncluded),
-      t('marketing.pricing.usersPipeline', {
-        n: PLANS.pipeline.usersIncluded,
-        price: money(PLANS.pipeline.extraSeat.priceUsd),
-        credits: nf.format(PLANS.pipeline.extraSeat.credits),
-      }),
-      t('marketing.pricing.usersLicense', {
-        n: PLANS.license.usersIncluded,
-        price: money(PLANS.license.extraUserUsdPerYear),
-      }),
-    ],
-    [
-      t('marketing.pricing.rows.campaigns'),
-      nf.format(PLANS.search.concurrentCampaigns),
-      nf.format(PLANS.pipeline.concurrentCampaigns),
-      t('marketing.pricing.campaignsUnlimited'),
-    ],
-    [
-      t('marketing.pricing.rows.rollover'),
-      t('marketing.pricing.rolloverValue', { pct }),
-      t('marketing.pricing.rolloverValue', { pct }),
-      '—',
-    ],
-    [
-      t('marketing.pricing.rows.hosting'),
-      t('marketing.pricing.byScoutra'),
-      t('marketing.pricing.byScoutra'),
-      t('marketing.pricing.yourServers'),
-    ],
-  ];
-  const plans = [
-    {
-      id: 'search',
-      name: t('marketing.pricing.search'),
-      for: t('marketing.pricing.searchFor'),
-      amt: money(PLANS.search.priceUsd),
-      per: t('marketing.pricing.perMonth'),
-      href: '/signup?plan=search',
-      cta: t('marketing.pricing.choose', { plan: t('marketing.pricing.search') }),
-      hl: false,
-    },
-    {
-      id: 'pipeline',
-      name: t('marketing.pricing.pipeline'),
-      for: t('marketing.pricing.pipelineFor'),
-      amt: money(PLANS.pipeline.priceUsd),
-      per: t('marketing.pricing.perMonth'),
-      href: '/signup?plan=pipeline',
-      cta: t('marketing.pricing.choose', { plan: t('marketing.pricing.pipeline') }),
-      hl: true,
-    },
-    {
-      id: 'license',
-      name: t('marketing.pricing.license'),
-      for: t('marketing.pricing.licenseFor'),
-      amt: money(PLANS.license.priceUsdPerYear),
-      per: t('marketing.pricing.perYear'),
-      href: 'mailto:contact@scoutra.ai',
-      cta: t('marketing.pricing.talk'),
-      hl: false,
-    },
-  ];
-
   const regions = [
     ['africa', ['SN', 'CI', 'MA', 'NG', 'GH', 'CM', 'KE', 'ZA']],
     ['europe', ['FR', 'GB', 'DE', 'ES', 'PT', 'BE', 'NL', 'PL']],
@@ -152,42 +51,96 @@ export default async function LandingPage() {
   ] as const;
   const faqs = [1, 2, 3, 4, 5, 6] as const;
   const maxBar = Math.max(...bars.map(([, v]) => v));
+  const pillars = ['missions', 'everywhere', 'open'] as const;
+  const steps = ['say', 'preview', 'run', 'morning', 'follow'] as const;
+  const dev = ['api', 'webhooks', 'n8n', 'mcp'] as const;
 
   return (
     <>
-      {/* Héros : titre élargi, puis le produit lui-même (relevé d'agents, données de démonstration) */}
+      {/* Héros : la promesse, puis le produit lui-même (mission et file du matin, démonstration) */}
       <section aria-labelledby="h-hero" className="relative overflow-hidden border-b border-line">
         <Wrap className="pb-16 pt-14 sm:pt-20 lg:pb-24">
-          <h1 id="h-hero" className="t-display max-w-[11.5em] text-balance">
-            {t('ui.landing.heroTitle')}
+          <h1 id="h-hero" className="t-display max-w-[13em] text-balance">
+            {t('v2.landing.heroTitle')}
           </h1>
           <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-end">
-            <p className="max-w-[52ch] text-copy-18 text-ink-2 lg:col-span-7">
-              {t('marketing.hero.lede')}
+            <p className="max-w-[46ch] text-copy-18 text-ink-2 lg:col-span-7 lg:text-[20px] lg:leading-[30px]">
+              {t('v2.landing.heroLede')}
             </p>
             <div className="grid gap-3 lg:col-span-5 lg:justify-items-end">
               <div className="flex flex-wrap gap-3">
                 <Link href="/signup" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                  {t('marketing.hero.cta')}
+                  {t('v2.landing.cta')}
                 </Link>
-                <a href="#tarifs" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
-                  {t('marketing.hero.ctaSecondary')}
+                <a href="#missions" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
+                  {t('v2.landing.ctaSecondary')}
                 </a>
               </div>
-              <p className="text-label-13 font-normal text-ink-3">{t('marketing.hero.fine')}</p>
+              <p className="text-label-13 font-normal text-ink-3">{t('v2.landing.fine')}</p>
             </div>
           </div>
           <div className="mt-12 lg:mt-16">
-            <HeroLedger />
+            <HeroToday />
           </div>
         </Wrap>
       </section>
 
-      {/* Sources interrogées */}
-      <section aria-label={t('marketing.facts.title')} className="border-b border-line bg-canvas">
-        <Wrap className="grid gap-2 py-6 text-copy-14 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-8">
-          <p className="font-semibold text-ink">{t('marketing.facts.title')}</p>
-          <p className="max-w-[90ch] text-ink-2">{t('marketing.facts.body')}</p>
+      {/* Trois piliers : un registre, pas trois cartes */}
+      <section aria-labelledby="h-pillars" className="border-b border-line">
+        <Wrap className="py-20 lg:py-28">
+          <h2 id="h-pillars" className="t-heading-40 max-w-[18em] text-balance">
+            {t('v2.landing.pillarsTitle')}
+          </h2>
+          <div className="mt-12 border-t border-ink">
+            {pillars.map((p) => (
+              <div key={p} className="grid gap-3 border-b border-line py-8 lg:grid-cols-12 lg:gap-8">
+                <h3 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] [font-stretch:112%] lg:col-span-4">
+                  {t(`v2.landing.pillars.${p}.title`)}
+                </h3>
+                <p className="max-w-[56ch] text-copy-16 text-ink-2 lg:col-span-5">
+                  {t(`v2.landing.pillars.${p}.body`)}
+                </p>
+                <p className="flex gap-2 text-label-13 font-normal leading-5 text-ink lg:col-span-3">
+                  <Check className="mt-0.5 size-4 shrink-0 text-ok" strokeWidth={2} aria-hidden />
+                  {t(`v2.landing.pillars.${p}.proof`)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Wrap>
+      </section>
+
+      {/* Déroulé d'une mission : une vraie séquence */}
+      <section id="missions" aria-labelledby="h-steps" className="border-b border-line bg-canvas">
+        <Wrap className="py-20 lg:py-28">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <h2 id="h-steps" className="t-heading-40 text-balance lg:col-span-7">
+              {t('v2.landing.stepsTitle')}
+            </h2>
+            <p className="max-w-[46ch] text-copy-16 text-ink-2 lg:col-span-5 lg:pt-2">
+              {t('v2.landing.stepsLede')}
+            </p>
+          </div>
+          <ol className="relative mt-14 grid gap-8 md:grid-cols-5 md:gap-6">
+            <span
+              aria-hidden
+              className="absolute left-[15px] top-4 hidden h-0 border-t border-dashed border-line-strong md:block md:right-[calc(20%-15px)]"
+            />
+            {steps.map((k, i) => (
+              <li key={k} className="relative grid content-start gap-3">
+                <span
+                  className={cn(
+                    'relative z-10 grid size-8 place-items-center rounded-full border text-label-13 font-semibold tnum',
+                    k === 'morning' ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-surface',
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <h3 className="t-heading-16">{t(`v2.landing.steps.${k}.title`)}</h3>
+                <p className="text-copy-14 text-ink-2">{t(`v2.landing.steps.${k}.body`)}</p>
+              </li>
+            ))}
+          </ol>
         </Wrap>
       </section>
 
@@ -236,65 +189,18 @@ export default async function LandingPage() {
         </Wrap>
       </section>
 
-      {/* Pour qui */}
+      {/* Parcours par profil */}
       <section id="pour-qui" aria-labelledby="h-who" className="border-b border-line">
         <Wrap className="py-20 lg:py-28">
           <div className="mb-12 grid gap-6 lg:grid-cols-12">
             <h2 id="h-who" className="t-heading-40 text-balance lg:col-span-7">
-              {t('marketing.who.title')}
+              {t('v2.landing.whoTitle')}
             </h2>
-            <p className="max-w-[48ch] text-copy-16 text-ink-2 lg:col-span-5 lg:pt-2">
-              {t('marketing.who.lede')}
+            <p className="max-w-[46ch] text-copy-16 text-ink-2 lg:col-span-5 lg:pt-2">
+              {t('v2.landing.whoLede')}
             </p>
           </div>
-          <WhoPicker />
-          <p className="mt-8 max-w-[80ch] text-label-13 font-normal text-ink-3">
-            {t('marketing.who.foot')}
-          </p>
-        </Wrap>
-      </section>
-
-      {/* Fonctionnement : les six agents, une vraie séquence */}
-      <section
-        id="fonctionnement"
-        aria-labelledby="h-how"
-        className="border-b border-line bg-canvas"
-      >
-        <Wrap className="grid gap-12 py-20 lg:grid-cols-12 lg:py-28">
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-28">
-              <h2 id="h-how" className="t-heading-40 text-balance">
-                {t('marketing.how.title')}
-              </h2>
-              <p className="mt-5 max-w-[46ch] text-copy-16 text-ink-2">{t('marketing.how.lede')}</p>
-              <p className="mt-6 text-label-13 font-normal text-ink-3">{t('marketing.how.note')}</p>
-            </div>
-          </div>
-          <ol className="relative grid gap-3 lg:col-span-7">
-            <span
-              aria-hidden
-              className="absolute bottom-8 left-[19px] top-8 w-0 border-l border-dashed border-line-strong"
-            />
-            {steps.map(([key, time], i) => (
-              <li key={key} className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-4">
-                <span className="relative z-10 grid size-10 place-items-center rounded-full border border-line-strong bg-surface text-label-13 font-semibold tnum">
-                  {i + 1}
-                </span>
-                <div className="rounded-xl border border-line bg-surface p-5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="t-heading-16">{t(`marketing.how.steps.${key}.title`)}</h3>
-                    <time className="text-label-12 font-normal text-ink-3 tnum">{time}</time>
-                  </div>
-                  <p className="mt-1.5 text-copy-14 text-ink-2">
-                    {t(`marketing.how.steps.${key}.body`)}
-                  </p>
-                  <p className="mt-4 border-l-2 border-accent pl-3 text-label-13 font-normal leading-5 text-ink">
-                    {t(`marketing.how.steps.${key}.out`)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <ProfilePicker />
         </Wrap>
       </section>
 
@@ -374,45 +280,35 @@ export default async function LandingPage() {
         </Wrap>
       </section>
 
-      {/* Suivi jusqu'à la vente */}
-      <section id="pipeline" aria-labelledby="h-pipe" className="border-b border-line bg-canvas">
-        <Wrap className="py-20 lg:py-28">
-          <div className="mb-12 grid gap-6 lg:grid-cols-12">
-            <h2 id="h-pipe" className="t-heading-40 text-balance lg:col-span-7">
-              {t('marketing.pipeline.title')}
+      {/* Développeurs : le même moteur depuis le code */}
+      <section id="developpeurs" aria-labelledby="h-dev" className="bg-inverse text-inverse-ink">
+        <Wrap className="grid gap-12 py-20 lg:grid-cols-12 lg:py-28">
+          <div className="grid content-start gap-6 lg:col-span-5">
+            <h2 id="h-dev" className="t-heading-40 text-balance">
+              {t('v2.landing.devTitle')}
             </h2>
-            <p className="max-w-[48ch] text-copy-16 text-ink-2 lg:col-span-5 lg:pt-2">
-              {t('marketing.pipeline.lede')}
-            </p>
-          </div>
-          <div className="rounded-xl border border-line bg-surface p-6 sm:p-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <p className="t-heading-20">{t('marketing.pipeline.funnelTitle')}</p>
-              <p className="text-label-12 font-normal text-ink-3">
-                {t('marketing.pipeline.funnelSub')} · {t('marketing.hero.demo')}
-              </p>
-            </div>
-            <ol className="mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
-              {funnel.map(([k, rate, n]) => (
-                <li key={k} className="grid gap-3 bg-surface p-5">
-                  <p className="text-label-13 text-ink-2">{t(`marketing.pipeline.${k}`)}</p>
-                  <p className="t-figure">{nf.format(n)}</p>
-                  <p className="flex items-center gap-2 text-label-12 font-normal text-ink-3">
-                    <span className="h-1 w-16 rounded-full bg-sunken" aria-hidden>
-                      <span
-                        className="block h-full rounded-full bg-ink"
-                        style={{ width: `${rate}%` }}
-                      />
-                    </span>
-                    <span className="tnum">{rate} %</span>
-                  </p>
-                </li>
+            <p className="max-w-[48ch] text-copy-16 text-inverse-2">{t('v2.landing.devLede')}</p>
+            <dl className="grid border-t border-inverse-line">
+              {dev.map((k) => (
+                <div key={k} className="grid gap-1 border-b border-inverse-line py-4 sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="text-label-14 font-semibold">{t(`v2.landing.devItems.${k}.title`)}</dt>
+                  <dd className="text-copy-14 text-inverse-2">{t(`v2.landing.devItems.${k}.body`)}</dd>
+                </div>
               ))}
-            </ol>
-            <p className="mt-6 max-w-[70ch] text-copy-14 text-ink-2">
-              {t('marketing.pipeline.insight')}
-            </p>
+            </dl>
+            <p className="text-label-13 font-normal text-inverse-2">{t('v2.landing.devNote')}</p>
           </div>
+          <figure className="grid content-start gap-2 lg:col-span-7">
+            <figcaption className="text-label-12 text-inverse-2">
+              {t('v2.landing.devCodeLabel')} · {t('v2.landing.demo')}
+            </figcaption>
+            <pre
+              tabIndex={0}
+              className="overflow-x-auto rounded-xl border border-inverse-line bg-white/[0.04] p-5 font-mono text-[12.5px] leading-[1.7] text-inverse-ink"
+            >
+              <code>{CODE}</code>
+            </pre>
+          </figure>
         </Wrap>
       </section>
 
@@ -467,69 +363,13 @@ export default async function LandingPage() {
         <Wrap className="py-20 lg:py-28">
           <div className="mb-12 grid gap-6 lg:grid-cols-12">
             <h2 id="h-price" className="t-heading-40 text-balance lg:col-span-7">
-              {t('marketing.pricing.title')}
+              {t('v2.plans.title')}
             </h2>
             <p className="max-w-[48ch] text-copy-16 text-ink-2 lg:col-span-5 lg:pt-2">
-              {t('marketing.pricing.lede')}
+              {t('v2.plans.lede')}
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-            <table className="w-full min-w-[860px] table-fixed text-left text-copy-14">
-              <caption className="sr-only">{t('marketing.pricing.caption')}</caption>
-              <thead>
-                <tr className="align-top">
-                  <th scope="col" className="w-[28%] p-6 text-label-13 font-normal text-ink-3">
-                    {t('marketing.pricing.feature')}
-                  </th>
-                  {plans.map((p) => (
-                    <th
-                      key={p.id}
-                      scope="col"
-                      className={cn(
-                        'relative border-l border-line p-6 font-normal',
-                        p.hl && 'bg-accent-soft/50',
-                      )}
-                    >
-                      {p.hl ? (
-                        <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
-                      ) : null}
-                      <span className="block t-heading-20">{p.name}</span>
-                      <span className="mt-1 block min-h-10 text-label-13 font-normal text-ink-2">
-                        {p.for}
-                      </span>
-                      <span className="mt-4 block">
-                        <span className="text-[34px] font-semibold leading-9 tracking-[-0.03em] [font-stretch:112%]">
-                          {p.amt}
-                        </span>
-                        <span className="ml-1.5 text-label-13 font-normal text-ink-3">{p.per}</span>
-                      </span>
-                      <Link
-                        href={p.href}
-                        className={cn(
-                          buttonVariants({ variant: p.hl ? 'primary' : 'secondary', size: 'lg' }),
-                          'mt-5 w-full',
-                        )}
-                      >
-                        {p.cta}
-                      </Link>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {priceRows.map(([label, a, b, c]) => (
-                  <tr key={label} className="border-t border-line">
-                    <th scope="row" className="px-6 py-3.5 font-normal text-ink-2">
-                      {label}
-                    </th>
-                    <td className="border-l border-line px-6 py-3.5">{a}</td>
-                    <td className="border-l border-line bg-accent-soft/50 px-6 py-3.5">{b}</td>
-                    <td className="border-l border-line px-6 py-3.5">{c}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PlansTable />
           <div className="mt-10 grid gap-8 border-t border-line pt-8 md:grid-cols-3">
             <div>
               <h3 className="t-heading-16">{t('marketing.pricing.packsTitle')}</h3>
@@ -555,9 +395,7 @@ export default async function LandingPage() {
             <div>
               <h3 className="t-heading-16">{t('marketing.pricing.paymentTitle')}</h3>
               <p className="mt-1 text-copy-14 text-ink-2">{t('marketing.pricing.paymentBody')}</p>
-              <p className="mt-3 text-label-12 font-normal text-ink-3">
-                {t('marketing.pricing.note')}
-              </p>
+              <p className="mt-3 text-label-12 font-normal text-ink-3">{t('marketing.pricing.note')}</p>
             </div>
           </div>
         </Wrap>
@@ -593,13 +431,13 @@ export default async function LandingPage() {
       <section aria-labelledby="h-final" className="bg-inverse text-inverse-ink">
         <Wrap className="grid gap-8 py-20 lg:grid-cols-12 lg:items-end lg:py-24">
           <h2 id="h-final" className="t-heading-40 text-balance lg:col-span-8">
-            {t('ui.landing.finalTitle')}
+            {t('v2.landing.finalTitle')}
           </h2>
           <div className="grid gap-3 lg:col-span-4 lg:justify-items-end">
             <Link href="/signup" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-              {t('marketing.hero.cta')}
+              {t('v2.landing.cta')}
             </Link>
-            <p className="text-label-13 font-normal text-inverse-2">{t('marketing.hero.fine')}</p>
+            <p className="text-label-13 font-normal text-inverse-2">{t('v2.landing.fine')}</p>
           </div>
         </Wrap>
       </section>

@@ -725,6 +725,7 @@ export const v2Fr = {
     users: '{n} utilisateur(s)',
     rpm: '{n} requêtes / min',
     current: 'Offre actuelle',
+    unlimited: 'Crédits illimités',
     choose: 'Choisir',
     start: 'Commencer gratuitement',
     talk: 'Nous écrire',

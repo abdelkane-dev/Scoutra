@@ -19,7 +19,7 @@ import {
   cn,
   toast,
 } from '@scoutra/ui';
-import { apiSend } from '@/lib/api';
+import { apiFetch, apiSend } from '@/lib/api';
 import { useFormat, useT } from '@/lib/i18n/client';
 import { useLevel } from '@/lib/level';
 import { safeHref } from '@/lib/safe-url';
@@ -340,8 +340,20 @@ function CoachStep({
       countries: answers.countries,
     }).then((r) => {
       if (ctrl.signal.aborted) return;
-      if (isUnavailable(r.error)) return setState('unavailable');
-      if (r.error) return setState('error');
+      if (r.error) {
+        setState(isUnavailable(r.error) ? 'unavailable' : 'error');
+        // Sans coach : aperçu direct de l'index avec la cible saisie (gratuit, sans crédit).
+        const qs = new URLSearchParams({ country: answers.countries[0] ?? '', q: answers.whom.trim() });
+        if (answers.city.trim()) qs.set('city', answers.city.trim());
+        setPreviewState('loading');
+        void apiFetch<PreviewResult>(`${V2.preview}?${qs.toString()}`, { signal: ctrl.signal }).then((p) => {
+          if (ctrl.signal.aborted) return;
+          if (p.error) return setPreviewState(isUnavailable(p.error) ? 'unavailable' : 'error');
+          setPreview(p.data);
+          setPreviewState('ready');
+        });
+        return;
+      }
       setItems((r.data.suggestions ?? []).slice(0, 3));
       setState('ready');
     });
@@ -479,7 +491,7 @@ function CoachStep({
         </ol>
       )}
 
-      {chosen ? (
+      {chosen || previewState !== 'idle' ? (
         <Panel aria-labelledby="h-preview">
           <PanelHeader>
             <PanelTitle id="h-preview">{t('v2.start.preview.title')}</PanelTitle>
@@ -499,7 +511,7 @@ function CoachStep({
               ))}
             </div>
           ) : previewState === 'unavailable' || previewState === 'error' ? (
-            <NotYet art="search" />
+            chosen ? <NotYet art="search" /> : <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.empty')}</p>
           ) : preview && preview.items.length === 0 ? (
             <p className="px-4 py-5 text-copy-14 text-ink-2">{t('v2.start.preview.empty')}</p>
           ) : preview ? (
@@ -545,9 +557,15 @@ function CoachStep({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
-            <Button variant="primary" onClick={() => void launch()} disabled={launching}>
-              {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
-            </Button>
+            {chosen ? (
+              <Button variant="primary" onClick={() => void launch()} disabled={launching}>
+                {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
+              </Button>
+            ) : (
+              <Link href={missionHref()} className={buttonVariants({ variant: 'primary' })}>
+                {t('v2.start.preview.launch')}
+              </Link>
+            )}
             <Link href={missionHref(chosen)} className={buttonVariants({ variant: 'secondary' })}>
               {t('v2.missions.form.title')}
             </Link>
