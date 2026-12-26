@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from '../lib/cn';
 
 export const fieldBase =
-  'w-full min-w-0 rounded-sm border border-line-strong bg-surface text-copy-14 text-ink placeholder:text-ink-3 outline-none transition-[border-color,box-shadow] duration-[120ms] focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/35 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3 aria-[invalid=true]:border-bad';
+  'w-full min-w-0 rounded-md border border-line-strong bg-surface text-copy-14 text-ink shadow-[0_1px_1px_rgba(0,0,0,0.03)] placeholder:text-ink-3 outline-none transition-[border-color,box-shadow] duration-[120ms] hover:border-ink-3/60 focus-visible:border-ink-3 focus-visible:ring-4 focus-visible:ring-accent-soft disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3 aria-[invalid=true]:border-bad';
 
 export function Input({ className, type = 'text', ...props }: React.ComponentProps<'input'>) {
   return (

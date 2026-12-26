@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { cn, Tooltip } from '@scoutra/ui';
+import { cn } from '@scoutra/ui';
 import { useT } from '@/lib/i18n/client';
 import { applyTheme, parseTheme, THEME_COOKIE, type ThemePref } from '@/lib/theme';
 
@@ -25,6 +25,7 @@ export function ThemeToggle({ className, withLabel }: { className?: string; with
     <button
       type="button"
       aria-label={label}
+      title={label}
       onClick={() => {
         applyTheme(next);
         setPref(next);
@@ -39,5 +40,5 @@ export function ThemeToggle({ className, withLabel }: { className?: string; with
       {withLabel ? <span>{t(`ui.theme.${pref}`)}</span> : null}
     </button>
   );
-  return withLabel ? button : <Tooltip content={label}>{button}</Tooltip>;
+  return button;
 }

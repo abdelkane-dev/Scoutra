@@ -17,16 +17,17 @@ export const buttonVariants = cva(
       variant: {
         primary: 'border-transparent bg-accent text-on-accent hover:bg-accent-hover',
         ink: 'border-transparent bg-ink text-surface hover:bg-ink/85',
-        secondary: 'border-line-strong bg-surface text-ink hover:border-ink-3',
+        secondary:
+          'border-line-strong bg-surface text-ink shadow-[0_1px_1px_rgba(0,0,0,0.04)] hover:border-ink-3 hover:bg-canvas',
         ghost: 'border-transparent bg-transparent text-ink-2 hover:bg-hover hover:text-ink',
         danger: 'border-transparent bg-bad text-surface hover:bg-bad/90',
         link: 'h-auto border-0 p-0 text-accent-text underline-offset-[3px] hover:underline',
       },
       size: {
-        sm: 'h-8 rounded-sm px-2.5 text-[13px] max-sm:h-10',
-        md: 'h-8 rounded-sm px-3 text-label-14 max-sm:h-10',
-        lg: 'h-10 rounded-md px-4 text-label-14 max-sm:h-11',
-        icon: 'size-8 rounded-sm max-sm:size-10',
+        sm: 'h-8 rounded-md px-2.5 text-[13px] max-sm:h-10',
+        md: 'h-8 rounded-md px-3 text-label-14 max-sm:h-10',
+        lg: 'h-11 rounded-lg px-5 text-label-14 max-sm:h-11',
+        icon: 'size-8 rounded-md max-sm:size-10',
         'icon-sm': 'size-7 rounded-sm',
       },
     },
