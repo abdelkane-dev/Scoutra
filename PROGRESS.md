@@ -63,4 +63,5 @@
 - [x] Design system, coquille, landing, auth, accueils par rôle, console opérateur, toutes les pages sur la nouvelle coquille
 - [x] Console opérateur (serveur), constats bas, purge, notifications email, export XLSX
 - [x] Revue sécurité opérateur : C1/H1 (2FA via Google) et autres corrigés, 336 tests
-- [ ] Passe 2 design : disposition interne écran par écran, états vides illustrés, données de démo locales pour les captures (en cours)
+- [x] Passes 2 et 3 design : composition propre à chaque écran, 30 états vides illustrés, seed-dev local, étiquette d'essai exacte, étape réelle sur la fiche
+- [ ] Conformité : règles par pays par région et filtre du journal d'audit ; santé par source dans Intégrations ; 2FA des autres membres dans Équipe (API à exposer)
