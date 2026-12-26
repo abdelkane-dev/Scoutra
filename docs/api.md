@@ -985,3 +985,35 @@ Variables : `GOOGLE_OAUTH_CLIENT_ID|SECRET`, `MICROSOFT_OAUTH_CLIENT_ID|SECRET|T
   seulement (`not_approved`). Offre gratuite : une mission, au plus hebdomadaire.
 - Colonnes IA : plafond quotidien par offre et garde-fou de coût (`source` : `daily_cap`,
   `cost_guard`).
+
+## Hub de connecteurs et bus d'événements (`docs/architecture/systeme.md`)
+
+Toutes les routes : session, organisation active, corps validé (Zod), erreurs au format commun.
+`integration:manage` et `prospect:export` exigent la 2FA.
+
+| Route | Permission | Corps → réponse |
+|---|---|---|
+| `GET /api/connectors` | `org:read` | → `{items:[{id,name,category,auth,capabilities,scopes,dataRights,countries,rateLimitPerMinute,docs,defaultMapping,configured,connection}],excluded:[{id,name,reason}],noticeEvents}` |
+| `POST /api/connections` | `integration:manage` | `{connector,credentials?,config?}` → 201 `{connection,inbound?:{url,secret?}}` (secret montré une fois) |
+| `POST /api/connections/oauth` | `integration:manage` | `{connector}` → `{url}` ; retour sur `/integrations?connector=connected\|refused\|error` |
+| `GET\|PATCH\|DELETE /api/connections/{id}` | `integration:manage` | PATCH `{config}` (remplace tous les réglages) |
+| `POST /api/connections/{id}/test` | `integration:manage` | → `{ok,code?}` |
+| `GET /api/connections/{id}/runs` | `integration:manage` | → `{items:[{kind,status,created,updated,skipped,failed,errorCode,log,startedAt,finishedAt}]}` |
+| `POST /api/connections/{id}/sync` | `prospect:export` | `{kind:"push"\|"pull",prospectIds?}` → 202 `{runId}` |
+| `POST /api/connections/{id}/outreach` | `prospect:export` | `{prospectIds (≤50),confirm:true,consentConfirmed?}` → journal |
+| `GET /api/connections/{id}/templates` | `message:write` | → `{items:[{name,language}]}` (WhatsApp) |
+| `POST /api/connections/{id}/whatsapp` | `message:write` | `{prospectId,template,language,parameters?,confirm:true}` → `{sent,messageId}` |
+| `POST /api/optins` | `message:write` | `{prospectId,proof,givenAt}` → 201 |
+| `POST /api/connections/{id}/enrich` | `contact:write` | `{prospectId}` → `{contactsAdded,attributes}` |
+| `GET /api/events/failures` | `integration:manage` | → `{items:[{id,consumer,event,prospectId,attempts,errorCode,occurredAt,failedAt}]}` |
+| `POST /api/events/failures/{id}/replay` | `integration:manage` | → `{replayed:true}` |
+| `GET\|POST /api/hooks/{jeton}` | jeton signé + signature du fournisseur | webhooks entrants (Calendly, Cal.com, WhatsApp) |
+
+Réglages communs (`config`) : `mapping`, `overwrite`, `autoPush`, `syncActivity`, `events`
+(salons) ; propres au connecteur : `docs/integrations/connecteurs.md`. Raisons de refus d'envoi :
+`opposition`, `not_approved`, `individual_without_consent`, `channel_not_allowed`, `no_optin`,
+`no_phone`, `no_email`, `not_exportable`.
+
+API publique : `GET /api/public/v1/events?after=&limit=&type=` (portée `prospects:read`, vue
+d'équipe) → `{items:[{id,type,prospectId,data,occurredAt}],nextAfter}`. Nouveaux événements de
+webhook : `message.approved`, `message.sent`, `meeting.booked`, `task.due`.

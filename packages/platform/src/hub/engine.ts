@@ -6,6 +6,7 @@ import { legalAudience, playbookFor } from '@scoutra/agents';
 import { evaluate } from '@scoutra/compliance';
 import {
   PermanentDeliveryError,
+  RetryLaterError,
   emitEvent,
   isDomainSuppressed,
   logActivity,
@@ -517,7 +518,7 @@ export async function pushToOutreach(
     ]);
   const ids = [...new Set(input.prospectIds)];
   const runId = await openRun(deps, actor.orgId, id, 'outreach');
-  const run = await journal(deps, actor.orgId, runId, async (log) => {
+  const work = journal(deps, actor.orgId, runId, async (log) => {
     const ready: OutRecord[] = [];
     await withTenant(deps.db, scope, async (tx) => {
       const { records, excluded } = await outRecords(deps, tx, actor.orgId, ids);
@@ -544,7 +545,18 @@ export async function pushToOutreach(
       for (const r of ready) await pushOne(deps, conn, ctx, r, log);
     });
   });
-  return { runId, ...run };
+  return { runId, ...(await asUserCall(work)) };
+}
+
+/** Appel demandé par un utilisateur : panne ou refus du fournisseur en erreur lisible. */
+async function asUserCall<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (err) {
+    if (err instanceof RetryLaterError) throw new AppError('rate_limited');
+    if (err instanceof ProviderError) throw new AppError('conflict', 'refusé par le fournisseur');
+    throw err;
+  }
 }
 
 // ---- WhatsApp ----------------------------------------------------------------------------------
@@ -618,7 +630,7 @@ export async function recordOptIn(
 export async function listTemplates(deps: HubDeps, o: Who, id: string) {
   const conn = await withTenant(deps.db, o, (tx) => connectionOr404(tx, id));
   if (conn.connector !== 'whatsapp') throw new AppError('invalid_input', 'WhatsApp attendu');
-  return execute(deps, conn, approvedTemplates);
+  return asUserCall(execute(deps, conn, approvedTemplates));
 }
 
 export const whatsappInputSchema = z
@@ -642,7 +654,7 @@ export async function sendWhatsApp(
   const conn = await withTenant(deps.db, scope, (tx) => connectionOr404(tx, id));
   if (conn.connector !== 'whatsapp') throw new AppError('invalid_input', 'WhatsApp attendu');
   if (conn.status !== 'connected') throw new AppError('conflict', 'connexion à rétablir');
-  const approved = await execute(deps, conn, approvedTemplates);
+  const approved = await asUserCall(execute(deps, conn, approvedTemplates));
   if (!approved.some((t) => t.name === input.template && t.language === input.language))
     throw new AppError('invalid_input', 'modèle non approuvé', [
       { path: 'template', code: 'not_approved_template' },
@@ -727,8 +739,7 @@ export async function sendWhatsApp(
     await withTenant(deps.db, scope, (tx) =>
       tx.update(m).set({ status: 'discarded' }).where(eq(m.id, prep.messageId)),
     );
-    if (err instanceof ProviderError) throw new AppError('conflict', 'envoi refusé');
-    throw err;
+    return asUserCall(Promise.reject(err));
   }
   await withTenant(deps.db, scope, async (tx) => {
     await tx
@@ -786,12 +797,14 @@ export async function enrichProspect(
   if (!adapter.enrich) throw new AppError('invalid_input', 'enrichissement non pris en charge');
   if (isIndividualKind(pr.kind)) throw new AppError('forbidden', 'particulier');
   if (!pr.websiteDomain) throw new AppError('conflict', 'aucun site pour ce prospect');
-  const found = await execute(deps, conn, (ctx) =>
-    adapter.enrich!(ctx, {
-      domain: pr.websiteDomain!,
-      name: pr.displayName,
-      country: pr.countryCode,
-    }),
+  const found = await asUserCall(
+    execute(deps, conn, (ctx) =>
+      adapter.enrich!(ctx, {
+        domain: pr.websiteDomain!,
+        name: pr.displayName,
+        country: pr.countryCode,
+      }),
+    ),
   );
   let added = 0;
   await withTenant(deps.db, scope, async (tx) => {

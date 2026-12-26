@@ -172,3 +172,17 @@ Probabilité / impact : F (faible), M (moyen), É (élevé), C (critique).
 | Reacher/Crawl4AI repris tels quels | Durcir leur configuration dans le Compose |
 
 Limite : analyse du plan seul. À revoir à chaque étape (security-auditor), puis semgrep/codeql et tests d'isolation dès que le socle existe. Tests d'attaque uniquement sur localhost.
+
+## 6. Bus d'événements et connecteurs (26/12/2026)
+
+| Menace | Mesure |
+|---|---|
+| Jeton d'un fournisseur envoyé à un hôte piégé (`instance_url`, URL de webhook) | hôtes épinglés par manifeste, `safeFetch`, redirections refusées |
+| Vol d'identifiants en base | enveloppe liée organisation + connecteur, jamais renvoyés ni journalisés |
+| Faux rendez-vous ou faux « STOP » | jeton d'adresse signé + signature du fournisseur, rejeu ignoré |
+| CSRF / détournement OAuth | état à usage unique lié à l'utilisateur, PKCE, adresse de retour fixe |
+| Envoi illégal ou massif via un outil tiers | geste explicite, garde-fou pays, opposition, consentement WhatsApp, plafonds |
+| Fuite de données non redistribuables | tout envoi passe par la projection `api` (refus par défaut) |
+| Fuite entre organisations par le répartiteur | fonctions SQL ne renvoyant que des identifiants, traitement sous `withTenant` |
+
+Restant : essais avec de vrais fournisseurs ; revue de sécurité indépendante de ce lot.

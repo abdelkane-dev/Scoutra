@@ -87,3 +87,10 @@ B2, B3, B6, B12, B16, B17.
 - [x] Image Docker construite et démarrée (web, worker, postgres sains ; `node dist/operator.js` vérifié)
 - [ ] Restant (code) : détection des personnes nommées (heuristique) ; e2e en boucle de rechargement sur `/signup` avec `pnpm dev:web` (réussissent sur le build de production, cause non cherchée)
 - [ ] Restant (comptes ou tiers requis) : OAuth Google/Microsoft réels (vérification d'apps), n8n dans un vrai n8n, index ML/FR (téléchargement Overture), transport email en production (`RESEND_API_KEY`, sans lui pas de vérification d'adresse), prestataire de paiement, contrats
+
+## Étape 6 — Système d'information et hub de connecteurs (26/12/2026)
+- [x] Bus d'événements (migration 0031), automatisations et webhooks branchés, file des échecs rejouable
+- [x] 22 connecteurs + recettes Zapier/Make/n8n, OAuth générique, synchronisation, webhooks entrants, routes, `GET /events`
+- [x] Vérifié dans l'application locale : Cal.com (connexion, signature, étape, notification), `GET /events`, catalogue ; fournisseurs simulés en test
+- [x] docs/architecture/systeme.md, docs/integrations/connecteurs.md, docs/api.md
+- [ ] Essais avec de vrais comptes ; applications OAuth à créer ; revue de sécurité du lot ; interface (agent front)
