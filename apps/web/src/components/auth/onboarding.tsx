@@ -131,7 +131,7 @@ export function Onboarding({
             setPending(false);
             if (err) return setError(err.message || msg(err.code));
             toast(t('auth.onboarding.saved'));
-            router.replace('/home');
+            router.replace('/start');
             router.refresh();
           }}
         >
@@ -224,7 +224,7 @@ export function Onboarding({
               variant="ghost"
               size="lg"
               onClick={() => {
-                router.replace('/home');
+                router.replace('/start');
                 router.refresh();
               }}
             >

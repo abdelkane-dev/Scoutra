@@ -26,6 +26,11 @@ import {
   Gauge,
   Building2,
   CalendarDays,
+  Target,
+  Sparkles,
+  LayoutTemplate,
+  Table2,
+  Code2,
   type LucideIcon,
 } from 'lucide-react';
 import type { Action } from '@scoutra/auth';
@@ -225,12 +230,26 @@ export const SECTIONS: NavSection[] = [
   },
 ];
 
+/** Pages du concept v2 (missions, démarrage, modèles, tables, développeurs). */
+export const V2_ITEMS: NavItem[] = [
+  { id: 'missions', href: '/missions', label: 'v2.nav.missions', icon: Target, perm: ['campaign:read'], key: 'o' },
+  { id: 'start', href: '/start', label: 'v2.nav.start', icon: Sparkles, perm: ['campaign:write'], key: 'd' },
+  { id: 'templates', href: '/templates', label: 'v2.nav.templates', icon: LayoutTemplate, perm: ['campaign:read'] },
+  { id: 'tables', href: '/tables', label: 'v2.nav.tables', icon: Table2, perm: ['prospect:read'], key: 'r' },
+  { id: 'developers', href: '/settings/developers', label: 'v2.nav.developers', icon: Code2, perm: ['apikey:manage'] },
+];
+
 export const HELP: NavItem[] = [
   { id: 'docs', href: '/docs', label: 'app.nav.docs', icon: FileText },
   { id: 'help', href: '/help', label: 'app.nav.helpCenter', icon: LifeBuoy },
 ];
 
-export const ALL_ITEMS: NavItem[] = [...PRIMARY, ...SECTIONS.flatMap((s) => s.items), ...HELP];
+export const ALL_ITEMS: NavItem[] = [
+  ...PRIMARY,
+  ...SECTIONS.flatMap((s) => s.items),
+  ...V2_ITEMS,
+  ...HELP,
+];
 
 /* ------------------------------------------------------------------------------------------ */
 /* Navigation v2 : six espaces (rail) contenant chacun leurs pages (panneau). Charte v2 §8.     */
@@ -252,7 +271,12 @@ export const SPACES: NavSpace[] = [
     label: 'ui.spaces.home',
     hint: 'ui.spaces.homeHint',
     icon: Home,
-    items: [byId('home'), byId('inbox'), { ...byId('tasks'), icon: CalendarDays }],
+    items: [
+      { ...byId('home'), label: 'v2.nav.today' },
+      byId('missions'),
+      byId('inbox'),
+      { ...byId('tasks'), icon: CalendarDays },
+    ],
   },
   {
     id: 'prospect',
@@ -260,7 +284,9 @@ export const SPACES: NavSpace[] = [
     hint: 'ui.spaces.prospectHint',
     icon: Compass,
     items: [
+      byId('start'),
       { ...byId('search'), label: 'ui.nav.newSearch' },
+      byId('templates'),
       byId('saved'),
       byId('playbooks'),
       byId('signals'),
@@ -272,7 +298,7 @@ export const SPACES: NavSpace[] = [
     label: 'ui.spaces.base',
     hint: 'ui.spaces.baseHint',
     icon: Database,
-    items: [byId('prospects'), byId('leads'), byId('contacts')],
+    items: [byId('prospects'), byId('tables'), byId('leads'), byId('contacts')],
   },
   {
     id: 'engage',
@@ -293,7 +319,14 @@ export const SPACES: NavSpace[] = [
     label: 'ui.spaces.org',
     hint: 'ui.spaces.orgHint',
     icon: Building2,
-    items: [byId('integrations'), byId('compliance'), byId('settings'), byId('docs'), byId('help')],
+    items: [
+      byId('integrations'),
+      byId('developers'),
+      byId('compliance'),
+      byId('settings'),
+      byId('docs'),
+      byId('help'),
+    ],
   },
 ];
 

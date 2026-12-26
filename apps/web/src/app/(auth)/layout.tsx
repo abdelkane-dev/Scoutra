@@ -8,7 +8,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   return (
     <I18nProvider
       locale={locale}
-      messages={pickMessages(locale, ['common', 'auth', 'app', 'crm', 'ui'])}
+      messages={pickMessages(locale, ['common', 'auth', 'app', 'crm', 'ui', 'v2'])}
     >
       <AuthShell>{children}</AuthShell>
       <Toaster />

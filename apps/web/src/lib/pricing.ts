@@ -5,6 +5,8 @@
  * message standard). Pas de résultat, pas de débit.
  */
 export const PLANS = {
+  /** Offre gratuite permanente (décision du 26/12/2026) : fonctions de base, sans API. */
+  free: { priceUsd: 0, creditsPerMonth: 50, usersIncluded: 1, concurrentCampaigns: 1 },
   search: { priceUsd: 19.99, creditsPerMonth: 1000, usersIncluded: 1, concurrentCampaigns: 2 },
   pipeline: {
     priceUsd: 49.99,
@@ -13,6 +15,10 @@ export const PLANS = {
     extraSeat: { priceUsd: 9.99, credits: 500 },
     concurrentCampaigns: 5,
   },
+  /** Offres API (concept v2 §6) : volume par API, travaux par lots. */
+  apiScale: { priceUsd: 249, creditsPerMonth: 15000, requestsPerMinute: 300, usersIncluded: 5 },
+  apiVolume: { priceUsd: 749, creditsPerMonth: 50000, requestsPerMinute: 600, usersIncluded: 10 },
+  /** Licence auto-hébergée, par pays et par an. */
   license: { priceUsdPerYear: 1990, usersIncluded: 10, extraUserUsdPerYear: 99 },
 } as const;
 

@@ -3,7 +3,8 @@ import { suggestPlaybooks } from '@scoutra/agents';
 import type { AccountType, Sector } from '@scoutra/core';
 import { pageKit, AppHeader } from '@/components/app/page-kit';
 import { PageBody } from '@/components/app/page-header';
-import { BillingHome, HomeDashboard } from '@/components/app/home-dashboard';
+import { BillingHome } from '@/components/app/home-dashboard';
+import { HomeLevel, HomeV2 } from '@/components/app/v2/home';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await pageKit();
@@ -26,9 +27,12 @@ export default async function HomePage() {
       title={t('home.greeting', { name: first })}
       meta={date}
       actions={
-        <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-label-12 text-ink-2">
-          {t(`app.roles.${ctx.org.role}`)}
-        </span>
+        <>
+          <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-label-12 text-ink-2">
+            {t(`app.roles.${ctx.org.role}`)}
+          </span>
+          {ctx.org.dataScope !== 'none' ? <HomeLevel /> : null}
+        </>
       }
     />
   );
@@ -55,7 +59,7 @@ export default async function HomePage() {
     <>
       {header}
       <PageBody>
-        <HomeDashboard suggested={suggested} />
+        <HomeV2 suggested={suggested} />
       </PageBody>
     </>
   );

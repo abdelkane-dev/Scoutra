@@ -4,6 +4,7 @@ import { getLocale, pickMessages } from '@/lib/i18n/server';
 import { getAppContext } from '@/lib/app-context';
 import { AppProvider } from '@/components/app/app-provider';
 import { AppShell } from '@/components/app/app-shell';
+import { LevelProvider } from '@/lib/level';
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -27,11 +28,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     'live',
     'crm',
     'ui',
+    'v2',
   ]);
   return (
     <I18nProvider locale={locale} messages={messages}>
       <AppProvider value={ctx}>
-        <AppShell>{children}</AppShell>
+        <LevelProvider>
+          <AppShell>{children}</AppShell>
+        </LevelProvider>
       </AppProvider>
     </I18nProvider>
   );
