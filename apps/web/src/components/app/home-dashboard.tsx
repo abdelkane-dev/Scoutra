@@ -476,7 +476,7 @@ export function HomeDashboard({ suggested }: { suggested: string[] }) {
             credits.data?.balance === 0 && !credits.data.buckets?.length
               ? t('ui.shell.trialHint')
               : credits.data?.plan
-                ? t('home.kpi.ofTotal', { total: fmt.n(credits.data.plan.monthlyCredits) })
+                ? t('ui.home.planMonthly', { n: fmt.n(credits.data.plan.monthlyCredits) })
                 : t('ui.home.creditsNote'),
         },
   ];

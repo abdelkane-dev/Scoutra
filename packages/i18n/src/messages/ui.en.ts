@@ -64,6 +64,7 @@ export const uiEn: Widen<typeof uiFr> = {
     scopeTeam: 'Team, last 30 days',
     scopeOwn: 'Your prospects, last 30 days',
     repliesOf: '{n} replies out of {total} sent',
+    planMonthly: 'Plan: {n} credits per month',
     creditsNote: 'Balance this month',
     viewerNote: 'Read-only access: you can view the team’s results but not change them.',
     licenseNoCredits: 'Self-hosted license: no credits, usage is not billed.',

@@ -61,6 +61,7 @@ export const uiFr = {
     scopeTeam: 'Équipe, 30 derniers jours',
     scopeOwn: 'Vos prospects, 30 derniers jours',
     repliesOf: '{n} réponses sur {total} envois',
+    planMonthly: 'Formule : {n} crédits par mois',
     creditsNote: 'Solde du mois',
     viewerNote:
       'Accès en lecture seule : vous consultez les résultats de l’équipe sans pouvoir les modifier.',
