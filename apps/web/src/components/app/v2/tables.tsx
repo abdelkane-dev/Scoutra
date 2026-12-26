@@ -145,12 +145,26 @@ export function NewTableButton() {
   const [name, setName] = React.useState('');
   const [source, setSource] = React.useState<'prospects' | 'list' | 'mission'>('prospects');
   const [busy, setBusy] = React.useState(false);
+  const [sourceId, setSourceId] = React.useState('');
+  const lists = useApi<{ items: { id: string; name: string }[] }>(
+    open && source === 'list' ? '/api/lists' : null,
+  );
+  const missions = useApi<{ items: { id: string; name: string }[] }>(
+    open && source === 'mission' ? V2.missions : null,
+  );
+  const options =
+    source === 'list'
+      ? (lists.data?.items ?? [])
+      : source === 'mission'
+        ? (missions.data?.items ?? [])
+        : [];
   if (!can('prospect:write')) return null;
+  const needsId = source !== 'prospects';
   const create = async () => {
     setBusy(true);
     const r = await apiSend<DataTable>(V2.tables, 'POST', {
       name: name.trim(),
-      source: { type: source },
+      source: needsId ? { type: source, id: sourceId } : { type: source },
     });
     setBusy(false);
     if (r.error)
@@ -183,7 +197,10 @@ export function NewTableButton() {
               <Segmented
                 label={t('v2.tables.source')}
                 value={source}
-                onChange={setSource}
+                onChange={(v) => {
+                  setSource(v);
+                  setSourceId('');
+                }}
                 options={[
                   { value: 'prospects', label: t('v2.tables.sourceProspects') },
                   { value: 'list', label: t('v2.tables.sourceList') },
@@ -191,12 +208,35 @@ export function NewTableButton() {
                 ]}
               />
             </div>
+            {needsId ? (
+              <Field
+                id="tb-src"
+                label={source === 'list' ? t('v2.tables.sourceList') : t('v2.tables.sourceMission')}
+              >
+                <select
+                  value={sourceId}
+                  onChange={(e) => setSourceId(e.target.value)}
+                  className="h-9 w-full rounded-md border border-line-strong bg-surface px-2.5 text-copy-14"
+                >
+                  <option value="">—</option>
+                  {options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {t('v2.today.cancel')}
             </Button>
-            <Button variant="primary" disabled={busy || !name.trim()} onClick={() => void create()}>
+            <Button
+              variant="primary"
+              disabled={busy || !name.trim() || (needsId && !sourceId)}
+              onClick={() => void create()}
+            >
               {t('v2.tables.create')}
             </Button>
           </DialogFooter>
@@ -334,6 +374,8 @@ export function TableGrid({ id }: { id: string }) {
             const rows = tb.data.rows ?? [];
             const cols = tb.data.columns;
             const template = `56px repeat(${cols.length}, minmax(180px, 1fr))${canWrite ? ' 160px' : ''}`;
+            // En-tête et lignes partagent la même largeur minimale : colonnes alignées au défilement.
+            const minWidth = 56 + cols.length * 180 + (canWrite ? 160 : 0);
             const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
             const last = Math.min(rows.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN);
             return (
@@ -359,8 +401,8 @@ export function TableGrid({ id }: { id: string }) {
                   className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface"
                 >
                   <div
-                    style={{ gridTemplateColumns: template }}
-                    className="sticky top-0 z-10 grid min-w-max border-b border-line-strong bg-canvas"
+                    style={{ gridTemplateColumns: template, minWidth }}
+                    className="sticky top-0 z-10 grid border-b border-line-strong bg-canvas"
                     role="row"
                     aria-rowindex={1}
                   >
@@ -369,7 +411,7 @@ export function TableGrid({ id }: { id: string }) {
                     </div>
                     {cols.map((c) => {
                       const I = KIND_ICON[c.kind];
-                      const runnable = c.kind !== 'field' && canWrite;
+                      const runnable = (c.kind === 'cascade' || c.kind === 'ai') && canWrite;
                       return (
                         <div
                           key={c.id}
@@ -414,10 +456,7 @@ export function TableGrid({ id }: { id: string }) {
                   {rows.length === 0 ? (
                     <p className="px-4 py-6 text-copy-14 text-ink-3">{t('v2.tables.noRows')}</p>
                   ) : (
-                    <div
-                      style={{ height: rows.length * ROW_H, position: 'relative' }}
-                      className="min-w-max"
-                    >
+                    <div style={{ height: rows.length * ROW_H, position: 'relative', minWidth }}>
                       {rows.slice(first, last).map((r, i) => {
                         const idx = first + i;
                         return (
@@ -546,7 +585,10 @@ function AddColumnDialog({
   const [formula, setFormula] = React.useState('');
   const [chain, setChain] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
-  const providers = (integ.data?.items ?? []).filter((i) => i.status !== 'not_configured');
+  // Fournisseurs de cascade acceptés par le serveur (docs/api.md, lot 8).
+  const providers = (integ.data?.items ?? []).filter(
+    (i) => ['scoutra_index', 'website'].includes(i.code) && i.status !== 'not_configured',
+  );
   const label = (c: string) => {
     const n = providers.find((p) => p.code === c)?.name ?? c;
     return typeof n === 'string' ? n : n[locale];
