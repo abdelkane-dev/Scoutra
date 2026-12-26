@@ -21,6 +21,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { organizations, users } from './auth';
+import { prospects } from './tenant';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const orgId = () =>
@@ -200,5 +201,101 @@ export const webhookDeliveries = pgTable(
       foreignColumns: [webhooks.organizationId, webhooks.id],
     }).onDelete('cascade'),
     check('webhook_deliveries_state_valid', sql`${t.state} in ('pending', 'delivered', 'failed')`),
+  ],
+);
+
+/** Objectif continu : recherches planifiées, plafond de crédits, validation humaine. */
+export const missions = pgTable(
+  'missions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    name: varchar('name', { length: 200 }).notNull(),
+    objective: varchar('objective', { length: 2000 }).notNull(),
+    countries: text('countries').array().notNull(),
+    /** Cible structurée (coach ou index), sinon interprétation déterministe de l'objectif. */
+    target: jsonb('target'),
+    cadence: varchar('cadence', { length: 10 }).notNull().default('daily'),
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    /** Plafond total de la mission, en crédits ; `consumedMc` ne le dépasse jamais. */
+    creditCap: integer('credit_cap').notNull(),
+    consumedMc: bigint('consumed_mc', { mode: 'number' }).notNull().default(0),
+    perRun: integer('per_run').notNull().default(20),
+    validateProspects: boolean('validate_prospects').notNull().default(false),
+    pauseWhenIdle: boolean('pause_when_idle').notNull().default(true),
+    alertEmail: boolean('alert_email').notNull().default(false),
+    nextRunAt: ts('next_run_at'),
+    lastRunAt: ts('last_run_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('missions_org_id_unique').on(t.organizationId, t.id),
+    index('missions_org_idx').on(t.organizationId, t.createdAt),
+    check('missions_cadence_valid', sql`${t.cadence} in ('daily', 'weekdays', 'weekly', 'manual')`),
+    check(
+      'missions_status_valid',
+      sql`${t.status} in ('draft', 'active', 'paused', 'stopped', 'budget_reached')`,
+    ),
+    check('missions_budget_valid', sql`${t.creditCap} > 0 and ${t.perRun} > 0`),
+  ],
+);
+
+export const missionRuns = pgTable(
+  'mission_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    missionId: uuid('mission_id').notNull(),
+    campaignId: uuid('campaign_id'),
+    status: varchar('status', { length: 10 }).notNull().default('queued'),
+    found: integer('found').notNull().default(0),
+    fresh: integer('fresh').notNull().default(0),
+    creditsMc: bigint('credits_mc', { mode: 'number' }).notNull().default(0),
+    /** Journal lisible de la mission (codes, sans donnée personnelle). */
+    log: text('log').array().notNull().default([]),
+    startedAt: ts('started_at').notNull().defaultNow(),
+    finishedAt: ts('finished_at'),
+  },
+  (t) => [
+    index('mission_runs_mission_idx').on(t.organizationId, t.missionId, t.startedAt),
+    index('mission_runs_campaign_idx').on(t.organizationId, t.campaignId),
+    foreignKey({
+      name: 'mission_runs_mission_fk',
+      columns: [t.organizationId, t.missionId],
+      foreignColumns: [missions.organizationId, missions.id],
+    }).onDelete('cascade'),
+    check(
+      'mission_runs_status_valid',
+      sql`${t.status} in ('queued', 'running', 'done', 'failed', 'skipped')`,
+    ),
+  ],
+);
+
+/** Décisions de la file « Aujourd'hui » et de la validation des prospects d'une mission. */
+export const todayActions = pgTable(
+  'today_actions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    organizationId: orgId(),
+    prospectId: uuid('prospect_id').notNull(),
+    userId: uuid('user_id'),
+    action: varchar('action', { length: 10 }).notNull(),
+    reason: varchar('reason', { length: 200 }),
+    until: ts('until'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('today_actions_prospect_idx').on(t.organizationId, t.prospectId),
+    foreignKey({
+      name: 'today_actions_prospect_fk',
+      columns: [t.organizationId, t.prospectId],
+      foreignColumns: [prospects.organizationId, prospects.id],
+    }).onDelete('cascade'),
+    check(
+      'today_actions_action_valid',
+      sql`${t.action} in ('contacted', 'snooze', 'skip', 'approved', 'rejected')`,
+    ),
   ],
 );

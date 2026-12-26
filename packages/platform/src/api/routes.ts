@@ -48,6 +48,8 @@ import {
   suppressionFor,
   toPlaceFilters,
 } from '../index-service';
+import { createMission, getMission, listMissions, listRuns, missionInputSchema } from '../missions';
+import { todayQueue } from '../today';
 import { usageSummary } from '../tokens';
 import { createWebhook, deleteWebhook, listWebhooks, webhookInputSchema } from '../webhooks';
 import { route, type Caller, type Route } from './types';
@@ -445,6 +447,87 @@ export const ROUTES: Route[] = [
       await cancelCampaign(await deps.boss(), deps.db, { ...tenant(caller), campaignId: id });
       return { status: 202, data: { id, status: 'cancelling' } };
     },
+  }),
+
+  // ---- Missions et file du jour ----------------------------------------------------------------
+  route({
+    method: 'GET',
+    path: '/missions',
+    scope: 'missions:read',
+    action: 'campaign:read',
+    summary: 'Missions',
+    handler: async ({ deps, caller }) =>
+      withTenant(deps.db, tenant(caller), async (tx) => ({
+        data: { items: await listMissions(tx, actorFor(caller).ownerOnly) },
+      })),
+  }),
+  route({
+    method: 'POST',
+    path: '/missions',
+    scope: 'missions:write',
+    action: 'campaign:write',
+    summary: 'Crée une mission (premier passage immédiat, plafond de crédits obligatoire)',
+    body: missionInputSchema,
+    handler: async ({ deps, caller, body }) =>
+      withTenant(deps.db, tenant(caller), async (tx) => ({
+        status: 201,
+        data: await createMission(tx, tenant(caller), body),
+      })),
+  }),
+  route({
+    method: 'GET',
+    path: '/missions/:id',
+    scope: 'missions:read',
+    action: 'campaign:read',
+    summary: 'Mission et passages récents',
+    handler: async ({ deps, caller, params }) => {
+      const id = idParam(params.id);
+      return withTenant(deps.db, tenant(caller), async (tx) => {
+        const owner = actorFor(caller).ownerOnly;
+        return {
+          data: {
+            ...(await getMission(tx, id, owner)),
+            runs: await listRuns(tx, id, owner),
+          },
+        };
+      });
+    },
+  }),
+  route({
+    method: 'GET',
+    path: '/today',
+    scope: 'prospects:read',
+    action: 'prospect:read',
+    summary: 'File du jour : qui contacter et pourquoi',
+    query: z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) }).strict(),
+    handler: async ({ deps, caller, query, locale }) =>
+      withTenant(deps.db, tenant(caller), async (tx) => {
+        const queue = await todayQueue(tx, actorFor(caller), { locale, limit: query.limit });
+        const rows = queue.items.length
+          ? await tx
+              .select()
+              .from(schema.prospects)
+              .where(sql`${schema.prospects.id} in ${queue.items.map((i) => i.prospectId)}`)
+          : [];
+        // Droits des sources : la file exposée à l'extérieur n'a que les champs redistribuables.
+        const out = await outputProspects(tx, rows, {
+          orgId: caller.orgId,
+          channel: 'api',
+          keyring: deps.keyring,
+        });
+        const allowed = new Map(out.items.map((i) => [i.id, i]));
+        return {
+          data: {
+            items: queue.items.flatMap((i) => {
+              const p = allowed.get(i.prospectId);
+              return p
+                ? [{ prospect: p, priority: i.priority, reason: i.reason, mission: i.mission }]
+                : [];
+            }),
+            doneToday: queue.doneToday,
+          },
+        };
+      }),
   }),
 
   // ---- Prospects et signaux -------------------------------------------------------------------

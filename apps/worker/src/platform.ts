@@ -1,9 +1,10 @@
 /** Tâches de la plateforme : livraisons de webhooks et enrichissements en masse. */
-import { dueWebhookDeliveries } from '@scoutra/db';
-import { deliverWebhook, runBulkBatch } from '@scoutra/platform';
+import { dueMissions, dueWebhookDeliveries } from '@scoutra/db';
+import { deliverWebhook, runBulkBatch, runMission } from '@scoutra/platform';
 import {
   Deferred,
   bulkRunJob,
+  missionRunJob,
   publishTenantJob,
   webhookDeliverJob,
   workTenant,
@@ -26,6 +27,9 @@ export async function registerPlatformWorkers(
     const r = await runBulkBatch({ db, mode, keyring, hashKey }, p.organizationId, p.jobId);
     return r === 'more' ? new Deferred(1) : r;
   });
+  await workTenant(boss, db, missionRunJob, (p) =>
+    runMission({ db, boss, mode }, p.organizationId, p.missionId),
+  );
   let running = false;
   const tick = async () => {
     if (running) return;
@@ -43,8 +47,19 @@ export async function registerPlatformWorkers(
             singletonKey: `hook:${d.deliveryId}`,
           },
         );
+      for (const m of await dueMissions(db))
+        await publishTenantJob(
+          boss,
+          db,
+          missionRunJob,
+          { organizationId: m.organizationId, missionId: m.missionId },
+          { refType: 'mission', refId: m.missionId, singletonKey: `mission:${m.missionId}` },
+        );
     } catch (err) {
-      console.error('[worker] webhooks :', err instanceof Error ? err.message : 'erreur');
+      console.error(
+        '[worker] webhooks et missions :',
+        err instanceof Error ? err.message : 'erreur',
+      );
     } finally {
       running = false;
     }

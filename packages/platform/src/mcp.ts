@@ -159,6 +159,31 @@ export const MCP_TOOLS: McpTool[] = [
     })),
   }),
   tool({
+    name: 'create_mission',
+    title: 'Create a mission (recurring search)',
+    description:
+      'A goal searched again on a schedule, within a hard credit cap. Messages are only drafted, never sent.',
+    input: z.object({
+      objective: z.string().min(6).max(2000),
+      countries: z.array(isoCountrySchema).min(1).max(10),
+      cadence: z.enum(['daily', 'weekdays', 'weekly', 'manual']).default('weekly'),
+      creditCap: z.int().min(1).max(10_000).default(100),
+      perRun: z.int().min(5).max(100).default(20),
+    }),
+    readOnly: false,
+    ...spec('POST', '/missions'),
+    run: viaRoute('POST', '/missions', (a) => ({ body: a })),
+  }),
+  tool({
+    name: 'list_today',
+    title: 'Who to contact today',
+    description: 'Prioritised queue of prospects with the reason for each.',
+    input: z.object({ limit: z.int().min(1).max(50).default(10) }),
+    readOnly: true,
+    ...spec('GET', '/today'),
+    run: viaRoute('GET', '/today', (a) => ({ query: a })),
+  }),
+  tool({
     name: 'get_prospects',
     title: 'List delivered prospects',
     description: 'Delivered prospects, newest first. Page with cursor.',

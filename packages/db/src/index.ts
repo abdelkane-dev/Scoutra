@@ -67,6 +67,9 @@ export const TENANT_TABLES = [
   'bulk_items',
   'webhooks',
   'webhook_deliveries',
+  'missions',
+  'mission_runs',
+  'today_actions',
 ] as const;
 export * from './playbooks';
 export * from './wallet';

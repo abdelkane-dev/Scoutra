@@ -89,3 +89,12 @@ export async function dueWebhookDeliveries(
   );
   return res.rows.map((r) => ({ organizationId: r.organization_id, deliveryId: r.delivery_id }));
 }
+
+export async function dueMissions(
+  db: Database,
+): Promise<{ organizationId: string; missionId: string }[]> {
+  const res = await db.execute<{ organization_id: string; mission_id: string }>(
+    sql`select organization_id, mission_id from app_due_missions()`,
+  );
+  return res.rows.map((r) => ({ organizationId: r.organization_id, missionId: r.mission_id }));
+}

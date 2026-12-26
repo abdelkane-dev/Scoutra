@@ -12,6 +12,7 @@ import {
   withTenant,
 } from '@scoutra/db';
 import { emitEvent } from '@scoutra/crm';
+import { closeMissionRun } from '@scoutra/platform';
 import { campaignFinalizeJob, publishTenantJob, type JobPayload } from '@scoutra/queue';
 import { emit } from './context';
 import type { CampaignDeps } from './deps';
@@ -86,6 +87,7 @@ export async function handleFinalize(
         consumedMc: schema.campaigns.consumedMc,
       });
     if (c) await emitEvent(tx, orgId, 'campaign.completed', { campaignId: p.campaignId });
+    if (c) await closeMissionRun(tx, orgId, p.campaignId);
     if (c && deps.mode === 'saas' && (await walletBalanceMc(tx, orgId)) < 100_000)
       await emitEvent(tx, orgId, 'credits.low', {});
     if (c)

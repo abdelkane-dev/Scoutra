@@ -857,3 +857,30 @@ export function verify(secret, headers, rawBody) {
   `list_today`. Aucun outil d'envoi.
 - API publique : `GET/POST /webhooks`, `DELETE /webhooks/:id` (portée `webhooks:manage`).
 - n8n : `packages/n8n-nodes-scoutra`, modèles dans `docs/integrations/n8n/`.
+
+## Missions et file « Aujourd'hui » (lot 3)
+
+Actions `campaign:read|write` (missions), `prospect:read|write` (file). Portée par rôle : un membre
+ne voit que ses missions et prospects.
+
+- `GET /api/missions` → `{items:[Mission]}` ; `POST {objective, countries[], name?, cadence?
+  (daily|weekdays|weekly|manual), creditCap?, perRun?, validateProspects?, pauseWhenIdle?,
+  alertEmail?, target?: {country?,category?,city?,q?,noWebsite?}}` → `201 Mission`.
+  `Mission = {id,name,objective,status (active|paused|stopped|budget_reached),cadence,countries,
+  creditCap,creditsUsed,perRun,delivered,validateProspects,pauseWhenIdle,alertEmail,nextRunAt,
+  lastRunAt,createdAt}`.
+- `GET|PATCH /api/missions/:id` ; `POST /api/missions/:id/(run|pause|resume|stop)` → `Mission`.
+- `GET /api/missions/:id/runs` → `{items:[{id,status (running|done|failed|skipped),startedAt,
+  finishedAt,found,fresh,credits,log[]}]}` (codes : `queue_not_processed`, `budget_reached`,
+  `insufficient_credits`, `quota_exceeded`, `delivered:N`, `sources:free|all`).
+- `GET /api/missions/:id/review` → `{items:[{id,name,city,countryCode,reason,score}]}` ;
+  `POST {id, decision:"approve"|"reject"}`.
+- `GET /api/today?limit=20` → `{items:[{id,prospectId,name,city,countryCode,priority (0-100),
+  reason,signal:{type,label,at}|null,channel,draft:{subject,body}|null,mission:{id,name}|null}],
+  total,doneToday,generatedAt,alerts:[{id,title,body,at,href}]}`.
+- `POST /api/today/:id {action:"contacted"|"snooze"|"skip", reason?}` (`contacted` passe le
+  prospect à l'étape « contacté » ; `snooze` le reporte au lendemain).
+- Le plafond de la mission n'est jamais dépassé ; avec `pauseWhenIdle`, aucun nouveau passage tant
+  que la file contient 3 fois `perRun` prospects non traités. Détection quotidienne (06:00 UTC) :
+  ne pas écrire « temps réel ».
+- API publique : `GET/POST /missions`, `GET /missions/:id`, `GET /today`.

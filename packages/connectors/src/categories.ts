@@ -64,6 +64,8 @@ const MAP: [RegExp, string[]][] = [
 
 /** Catégories d'index correspondant à un mot-clé (vide si inconnu). */
 export function indexCategoriesFor(keyword: string): string[] {
+  // Code de catégorie de l'index saisi tel quel (ex. « hair_salon »).
+  if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(keyword.trim())) return [keyword.trim()];
   const k = normalizeSearch(keyword);
   return [...new Set(MAP.filter(([re]) => re.test(k)).flatMap(([, c]) => c))];
 }

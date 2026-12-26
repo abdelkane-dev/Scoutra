@@ -97,7 +97,15 @@ export const bulkRunJob = defineJob({
   queue: { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 600 },
 });
 
+/** Un passage de mission : crée et lance la recherche du jour. */
+export const missionRunJob = defineJob({
+  name: 'mission.run',
+  schema: tracked.extend({ missionId: z.uuid() }).strict(),
+  queue: { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 120 },
+});
+
 export const ALL_JOBS = [
+  missionRunJob,
   webhookDeliverJob,
   bulkRunJob,
   pingJob,
