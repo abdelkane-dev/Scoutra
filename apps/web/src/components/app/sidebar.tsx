@@ -348,10 +348,12 @@ export function CreditsMeter({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <span className="flex items-baseline justify-between gap-2 text-label-12 text-ink-3">
         <span>{t('app.shell.credits')}</span>
-        <span className={cn('tnum', low && 'text-warn')}>
+        <span className={cn('tnum', low && !noGrant && 'text-warn')}>
           {left === null
             ? '—'
-            : t('ui.shell.creditsOfTotal', { left: fmt.n(left), total: fmt.n(total) })}
+            : noGrant
+              ? fmt.n(0)
+              : t('ui.shell.creditsOfTotal', { left: fmt.n(left), total: fmt.n(total) })}
         </span>
       </span>
       <span

@@ -223,8 +223,8 @@ async function main() {
               { criterion: 'size', points: 10, max: 14, finding: 'Taille dans la cible' },
             ],
             channelDecisions: [
-              { channel: 'email', outcome: 'allowed' },
-              { channel: 'phone', outcome: cc === 'US' ? 'blocked' : 'allowed' },
+              { channel: 'email', outcome: 'allow' },
+              { channel: 'phone', outcome: cc === 'US' ? 'deny' : 'allow' },
             ],
             sourceCodes: ['osm_overpass', 'website'],
             deliveredAt: ago(deliveredDays),
@@ -269,7 +269,7 @@ async function main() {
           status: replied ? 'replied' : sent ? 'sent_manually' : 'draft',
           sentAt: sent ? ago(Math.max(0, deliveredDays - 1)) : null,
           repliedAt: replied ? ago(Math.max(0, deliveredDays - 3)) : null,
-          complianceDecision: { outcome: 'allowed', demo: true },
+          complianceDecision: { outcome: 'allow', demo: true },
           createdBy: userId,
           createdAt: ago(deliveredDays),
         });
