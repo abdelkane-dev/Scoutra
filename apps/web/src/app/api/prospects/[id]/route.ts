@@ -4,7 +4,7 @@ import { allowedChannelsOf, canDisclose, discloseContact } from '@scoutra/agents
 import { AppError } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
 import { and, desc, eq, schema, withTenant, writeAudit } from '@scoutra/db';
-import { prospectPatchSchema, patchProspect } from '@scoutra/crm';
+import { listStages, prospectPatchSchema, patchProspect, stageView } from '@scoutra/crm';
 import { actorOf, cryptoKeys, scopeOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -42,6 +42,7 @@ export const GET = apiRoute(
         .from(schema.messages)
         .where(eq(schema.messages.prospectId, pr.id))
         .orderBy(desc(schema.messages.createdAt));
+      const stages = await listStages(tx, ctx.orgId);
       const allowed = allowedChannelsOf(pr.channelDecisions);
       const contactViews = contacts.map((c) => {
         // Déchiffrement seulement si la coordonnée peut être montrée (minimisation).
@@ -107,6 +108,9 @@ export const GET = apiRoute(
           city: pr.city,
           websiteDomain: pr.websiteDomain,
           status: pr.status,
+          ...stageView(stages, pr.stageKey),
+          qualification: pr.qualification,
+          valueAmount: pr.valueAmount,
           rejectionReason: pr.rejectionReason,
           attributes: pr.attributes,
           sourceCodes: pr.sourceCodes,

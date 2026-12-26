@@ -8,6 +8,7 @@ import {
   dsrInputSchema,
   erasedHint,
   patchMessage,
+  stageView,
   enroll,
   listStages,
   memberNames,
@@ -256,6 +257,17 @@ describe.skipIf(!info.available)('CRM : prospects, pipeline, automatisations, s�
     ).toBe(1);
     const notes = await T((tx) => tx.select().from(schema.notifications));
     expect(notes[0]).toMatchObject({ userId: O.userId });
+  });
+
+  it('étape affichée : clé, libellés et position de la configuration', async () => {
+    const stages = await T((tx) => listStages(tx, O.orgId));
+    const first = stages.find((x) => x.key === 'new')!;
+    expect(stageView(stages, 'new')).toEqual({
+      stage: 'new',
+      stageLabel: { fr: first.labelFr, en: first.labelEn },
+      stagePosition: first.position,
+    });
+    expect(stageView(stages, 'disparue')).toMatchObject({ stage: 'disparue', stageLabel: null });
   });
 
   it('plafonds, transitions de message, attribution et dates bornées', async () => {

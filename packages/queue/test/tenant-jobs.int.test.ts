@@ -374,3 +374,25 @@ describe.skipIf(!info.available)('campagnes : pause et reprise', async () => {
     }
   });
 });
+
+describe.skipIf(!info.available)('essai : état exposé comme il est octroyé', () => {
+  it('première organisation éligible puis octroyé une fois ; sinon non éligible', async () => {
+    const { ensureTrialCredits, trialStatus } = await import('../src');
+    const h5 = handles(info);
+    try {
+      const A = await seedOrgAndOwner(h5.auth, 'essai-oui');
+      const B = await seedOrgAndOwner(h5.auth, 'essai-non');
+      await h5.auth.db
+        .update(schema.organizations)
+        .set({ trialEligible: true })
+        .where(eq(schema.organizations.id, A.orgId));
+      const state = (o: typeof A) => withTenant(h5.app.db, o, (tx) => trialStatus(tx));
+      expect(await state(A)).toEqual({ eligible: true, granted: false, amount: 100 });
+      await withTenant(h5.app.db, A, (tx) => ensureTrialCredits(tx, A.orgId));
+      expect(await state(A)).toEqual({ eligible: true, granted: true, amount: 100 });
+      expect(await state(B)).toEqual({ eligible: false, granted: false, amount: 100 });
+    } finally {
+      await Promise.all([h5.app.close(), h5.auth.close(), h5.migrator.close()]);
+    }
+  });
+});

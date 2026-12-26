@@ -1,6 +1,6 @@
 import { DELIVERY_CREDITS, PACKS } from '@scoutra/billing';
 import { asc, gt, schema, walletBalanceMc, withTenant } from '@scoutra/db';
-import { currentCostMode, planFor } from '@scoutra/queue';
+import { currentCostMode, planFor, trialStatus } from '@scoutra/queue';
 import { appDb } from '@/server/db';
 import { getEnv } from '@/server/env';
 import { apiRoute, json } from '@/server/http';
@@ -41,6 +41,7 @@ export const GET = apiRoute({ action: 'credits:read' }, async ({ ctx }) => {
         pipeline: plan.pipeline,
       },
       periodStart,
+      trial: await trialStatus(tx),
       costMode: await currentCostMode(tx, 'saas', now),
       deliveryCredits: DELIVERY_CREDITS,
       packs: PACKS.map((p) => ({

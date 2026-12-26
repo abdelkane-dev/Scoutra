@@ -78,16 +78,27 @@ export async function campaignCostMode(
 }
 
 /**
+ * État de l'essai pour l'organisation courante. `eligible` : première organisation de son
+ * propriétaire et pas d'abonnement ; `granted` : l'essai a déjà été octroyé (une seule fois).
+ */
+export async function trialStatus(tx: Transaction) {
+  const [s] = await tx.select({ id: schema.subscriptions.id }).from(schema.subscriptions);
+  const [org] = await tx
+    .select({ eligible: schema.organizations.trialEligible })
+    .from(schema.organizations);
+  const [bucket] = await tx
+    .select({ id: schema.creditBuckets.id })
+    .from(schema.creditBuckets)
+    .where(eq(schema.creditBuckets.ref, 'trial'));
+  return { eligible: !s && !!org?.eligible, granted: !!bucket, amount: TRIAL.credits };
+}
+
+/**
  * Essai sans carte (barème : 100 crédits, coût réel plafonné à 1 $) : octroyé une seule fois
  * (clé d'idempotence `trial`) à une organisation sans abonnement.
  */
 export async function ensureTrialCredits(tx: Transaction, orgId: string): Promise<void> {
-  const [s] = await tx.select({ id: schema.subscriptions.id }).from(schema.subscriptions);
-  if (s) return;
-  const [org] = await tx
-    .select({ eligible: schema.organizations.trialEligible })
-    .from(schema.organizations);
-  if (!org?.eligible) return; // pas la première organisation de son propriétaire
+  if (!(await trialStatus(tx)).eligible) return;
   await grantCredits(tx, {
     orgId,
     origin: 'trial',

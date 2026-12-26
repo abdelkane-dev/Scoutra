@@ -223,7 +223,8 @@ Aucune coordonnée en clair dans la liste.
 
 ```json
 {
-  "prospect": { "id", "displayName", "kind", "countryCode", "city", "websiteDomain", "status", "attributes": {}, "deliveredAt": "…" },
+  "prospect": { "id", "displayName", "kind", "countryCode", "city", "websiteDomain", "status", "stage": "new", "stageLabel": { "fr": "Nouveau", "en": "New" },
+    "stagePosition": 0, "qualification": "unqualified", "valueAmount": null, "attributes": {}, "deliveredAt": "…" },
   "score": { "value": 82, "reasons": [{ "criterion": "fit|signals|reachability|quality|ai_adjustment|exclusion",
              "points": 25, "max": 35, "finding": "keywords_matched", "params": { "matched": "restaurant" } }] },
   "channels": [{ "channel": "email", "outcome": "allow_with_conditions", "conditions": { "requireOptOut": true, "footer": "eu_notice", "retentionDays": 1095, "maxFollowUps": 2 },
@@ -250,8 +251,10 @@ Aucune coordonnée en clair dans la liste.
 
 SaaS : `{ "mode": "saas", "balance": 90, "buckets": [{ "origin": "trial|plan|rollover|pack|adjustment", "remaining": 90, "expiresAt": "…" }],
 "plan": { "code": "research", "monthlyCredits": 1000, "concurrentCampaigns": 2, "maxProspectsPerCampaign": 500, "dailyProspectCap": 150, "pipeline": false },
-"periodStart": "…", "costMode": "normal", "deliveryCredits": { "standard": 1, "careful": 2, "premium": 4 },
+"periodStart": "…", "trial": { "eligible": true, "granted": false, "amount": 100 }, "costMode": "normal", "deliveryCredits": { "standard": 1, "careful": 2, "premium": 4 },
 "packs": [{ "code": "pack_500", "credits": 500, "priceUsd": 14.99, "validityMonths": 12 }] }`.
+`trial` : `eligible` = première organisation de son propriétaire et sans abonnement ; `granted` =
+essai déjà octroyé (au premier lancement, une seule fois). « Essai disponible » : `eligible && !granted`.
 Licence : `{ "mode": "license", "credits": null }`. Le barème vient d'une configuration unique
 (`packages/billing/src/plans.ts`).
 

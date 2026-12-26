@@ -38,6 +38,16 @@ async function ensureStages(tx: Transaction, orgId: string): Promise<Stage[]> {
   return tx.select().from(schema.pipelineStages).orderBy(asc(schema.pipelineStages.position));
 }
 
+/** Étape d'un prospect pour l'affichage : clé (comme la liste), libellés et position. */
+export function stageView(stages: Stage[], key: string) {
+  const s = stages.find((x) => x.key === key);
+  return {
+    stage: key,
+    stageLabel: s ? { fr: s.labelFr, en: s.labelEn } : null,
+    stagePosition: s?.position ?? null,
+  };
+}
+
 export async function assertStage(tx: Transaction, orgId: string, key: string): Promise<Stage> {
   const stage = (await listStages(tx, orgId)).find((s) => s.key === key);
   if (!stage)
