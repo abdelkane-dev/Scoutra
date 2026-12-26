@@ -55,12 +55,14 @@ export function HeroLedger() {
       className="relative overflow-hidden rounded-xl bg-inverse text-inverse-ink shadow-[0_40px_80px_-40px_rgba(20,22,27,0.55)] ring-1 ring-inverse-line"
     >
       <div className="flex items-center gap-3 border-b border-inverse-line px-4 py-3 sm:px-5">
-        <span className="flex gap-1.5" aria-hidden>
+        <span className="flex gap-1.5 max-sm:hidden" aria-hidden>
           <i className="size-2.5 rounded-full bg-inverse-line" />
           <i className="size-2.5 rounded-full bg-inverse-line" />
           <i className="size-2.5 rounded-full bg-inverse-line" />
         </span>
-        <span className="text-label-12 text-inverse-2">{t('ui.landing.ledgerTitle')}</span>
+        <span className="text-label-12 text-inverse-2 max-sm:hidden">
+          {t('ui.landing.ledgerTitle')}
+        </span>
         <span className="ml-auto inline-flex h-6 items-center rounded-xs border border-dashed border-inverse-2/50 px-1.5 text-label-12 text-inverse-2">
           {t('marketing.hero.demo')}
         </span>

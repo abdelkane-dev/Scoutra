@@ -38,9 +38,10 @@ export function AppHeader({
   demo?: boolean;
   extraCrumbs?: Crumb[];
 }) {
+  // La section est déjà indiquée par l'espace actif (rail + panneau) : seul le chemin utile reste.
+  void section;
   const crumbs: Crumb[] = [
     { label: ctx.org.name, href: '/home' },
-    ...(section ? [section] : []),
     ...extraCrumbs,
     { label: title },
   ];
