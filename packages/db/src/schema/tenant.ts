@@ -626,7 +626,10 @@ export const subscriptions = pgTable(
   },
   (t) => [
     unique('subscriptions_org_unique').on(t.organizationId),
-    check('subscriptions_plan_valid', sql`${t.plan} in ('research', 'pipeline')`),
+    check(
+      'subscriptions_plan_valid',
+      sql`${t.plan} in ('research', 'pipeline', 'api_scale', 'api_volume')`,
+    ),
     check(
       'subscriptions_status_valid',
       sql`${t.status} in ('trialing', 'active', 'past_due', 'canceled')`,

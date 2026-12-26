@@ -190,6 +190,13 @@
       "when": 1798318751760,
       "tag": "0026_key_rotation_all",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798318917372,
+      "tag": "0027_plans",
+      "breakpoints": true
     }
   ]
 }

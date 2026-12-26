@@ -5,7 +5,8 @@
  */
 export const MILLICREDITS_PER_CREDIT = 1000;
 
-export type PlanCode = 'research' | 'pipeline';
+export const PLAN_CODES = ['free', 'research', 'pipeline', 'api_scale', 'api_volume'] as const;
+export type PlanCode = (typeof PLAN_CODES)[number];
 
 export interface PlanConfig {
   code: PlanCode;
@@ -23,9 +24,28 @@ export interface PlanConfig {
   costGuardUsd: number;
   pipeline: boolean;
   interpretationsPerDay: number;
+  /** Requêtes par minute et par clé sur l'API publique ; 0 : pas d'accès à l'API. */
+  apiRequestsPerMinute: number;
 }
 
 export const PLANS: Record<PlanCode, PlanConfig> = {
+  // Offre gratuite permanente (décision du 26/12/2026) : un utilisateur, fonctions de base.
+  free: {
+    code: 'free',
+    priceUsdMonthly: 0,
+    monthlyCredits: 50,
+    includedSeats: 1,
+    extraSeatPriceUsd: null,
+    extraSeatCredits: 0,
+    concurrentCampaigns: 1,
+    maxProspectsPerCampaign: 50,
+    dailyProspectCap: 25,
+    rolloverRatio: 0,
+    costGuardUsd: 0.5,
+    pipeline: false,
+    interpretationsPerDay: 5,
+    apiRequestsPerMinute: 0,
+  },
   research: {
     code: 'research',
     priceUsdMonthly: 19.99,
@@ -40,6 +60,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     costGuardUsd: 9,
     pipeline: false,
     interpretationsPerDay: 20,
+    apiRequestsPerMinute: 60,
   },
   pipeline: {
     code: 'pipeline',
@@ -55,6 +76,40 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     costGuardUsd: 26,
     pipeline: true,
     interpretationsPerDay: 50,
+    apiRequestsPerMinute: 120,
+  },
+  // Offres API (concept v2 §6).
+  api_scale: {
+    code: 'api_scale',
+    priceUsdMonthly: 249,
+    monthlyCredits: 15_000,
+    includedSeats: 5,
+    extraSeatPriceUsd: 9.99,
+    extraSeatCredits: 0,
+    concurrentCampaigns: 10,
+    maxProspectsPerCampaign: 1500,
+    dailyProspectCap: 2000,
+    rolloverRatio: 0.5,
+    costGuardUsd: 124,
+    pipeline: true,
+    interpretationsPerDay: 200,
+    apiRequestsPerMinute: 300,
+  },
+  api_volume: {
+    code: 'api_volume',
+    priceUsdMonthly: 749,
+    monthlyCredits: 50_000,
+    includedSeats: 10,
+    extraSeatPriceUsd: 9.99,
+    extraSeatCredits: 0,
+    concurrentCampaigns: 20,
+    maxProspectsPerCampaign: 1500,
+    dailyProspectCap: 6000,
+    rolloverRatio: 0.5,
+    costGuardUsd: 374,
+    pipeline: true,
+    interpretationsPerDay: 500,
+    apiRequestsPerMinute: 600,
   },
 };
 

@@ -90,3 +90,17 @@ describe('webhooks de paiement', () => {
     ).toBe(false);
   });
 });
+
+describe('offres gratuite et API (décision du 26/12/2026)', () => {
+  it('prix, crédits et accès API', () => {
+    expect(PLANS.free).toMatchObject({
+      monthlyCredits: 50,
+      includedSeats: 1,
+      apiRequestsPerMinute: 0,
+    });
+    expect([PLANS.api_scale.priceUsdMonthly, PLANS.api_scale.monthlyCredits]).toEqual([249, 15000]);
+    expect([PLANS.api_volume.priceUsdMonthly, PLANS.api_volume.monthlyCredits]).toEqual([
+      749, 50000,
+    ]);
+  });
+});

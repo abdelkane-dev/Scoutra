@@ -133,6 +133,18 @@ export const webEnvSchema = baseSchema
         message: 'HTTPS obligatoire en production',
       });
     }
+    // Inscription publique : l'adresse doit être vérifiée.
+    if (
+      env.NODE_ENV === 'production' &&
+      env.SCOUTRA_ALLOW_SIGNUP &&
+      !env.SCOUTRA_REQUIRE_EMAIL_VERIFICATION
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SCOUTRA_REQUIRE_EMAIL_VERIFICATION'],
+        message: 'obligatoire avec l’inscription publique',
+      });
+    }
     // Audit B5 : la 2FA des actions sensibles ne se désactive jamais en production.
     if (env.NODE_ENV === 'production' && !env.SCOUTRA_ENFORCE_ADMIN_2FA) {
       ctx.addIssue({

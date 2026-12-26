@@ -37,7 +37,34 @@ export async function planFor(
     return { plan, periodStart: s.periodStart, costCapUsd: plan.costGuardUsd };
   }
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  return { plan: PLANS[TRIAL.plan], periodStart: start, costCapUsd: TRIAL.costGuardUsd };
+  // Pack payé en cours : limites de l'offre « research ». Essai disponible ou en cours : ses
+  // limites. Sinon : offre gratuite.
+  const [pack] = await tx
+    .select({ id: schema.creditBuckets.id })
+    .from(schema.creditBuckets)
+    .where(
+      sql`${schema.creditBuckets.origin} = 'pack' and ${schema.creditBuckets.expiresAt} > ${now}`,
+    )
+    .limit(1);
+  if (pack)
+    return { plan: PLANS.research, periodStart: start, costCapUsd: PLANS.research.costGuardUsd };
+  if (await trialActive(tx, now))
+    return { plan: PLANS[TRIAL.plan], periodStart: start, costCapUsd: TRIAL.costGuardUsd };
+  return { plan: PLANS.free, periodStart: start, costCapUsd: PLANS.free.costGuardUsd };
+}
+
+async function trialActive(tx: Transaction, now: Date): Promise<boolean> {
+  const b = schema.creditBuckets;
+  const [trial] = await tx
+    .select({ remaining: b.remainingMc, expiresAt: b.expiresAt })
+    .from(b)
+    .where(eq(b.ref, 'trial'));
+  if (trial) return trial.remaining > 0 && trial.expiresAt > now;
+  const [org] = await tx
+    .select({ eligible: schema.organizations.trialEligible })
+    .from(schema.organizations);
+  // Pas encore octroyé : l'organisation y a droit (première de son propriétaire).
+  return !!org?.eligible;
 }
 
 /** Garde-fou de coût réel : licence = toujours normal (le client paie ses clés). */
@@ -98,7 +125,20 @@ export async function trialStatus(tx: Transaction) {
  * (clé d'idempotence `trial`) à une organisation sans abonnement.
  */
 export async function ensureTrialCredits(tx: Transaction, orgId: string): Promise<void> {
-  if (!(await trialStatus(tx)).eligible) return;
+  const status = await trialStatus(tx);
+  if (!status.eligible) return;
+  // Essai terminé : octroi gratuit mensuel (idempotent, expire à la fin du mois).
+  const now = new Date();
+  if (status.granted && !(await trialActive(tx, now))) {
+    await grantCredits(tx, {
+      orgId,
+      origin: 'plan',
+      amountMc: PLANS.free.monthlyCredits * MILLICREDITS_PER_CREDIT,
+      expiresAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+      ref: `free:${now.toISOString().slice(0, 7)}`,
+    });
+    return;
+  }
   await grantCredits(tx, {
     orgId,
     origin: 'trial',

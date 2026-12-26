@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createKeyring, encryptSecret, keyedHash } from '@scoutra/crypto';
 import { eq, grantCredits, schema, walletBalanceMc, withTenant } from '@scoutra/db';
-import { createBoss, type Boss } from '@scoutra/queue';
+import { createBoss, ensureTrialCredits, planFor, type Boss } from '@scoutra/queue';
 import { importPlaces } from '../../../apps/worker/src/index-import';
 import {
   createToken,
@@ -313,6 +313,11 @@ describe.skipIf(!info.available)('serveur MCP', () => {
   it('clé obligatoire ; outils filtrés par portée ; appel avec les mêmes contrôles', async () => {
     h = handles(info);
     const O = await seedOrgAndOwner(h.auth, 'mcp', 'SN');
+    // L'API et le MCP ne sont pas compris dans l'offre gratuite : organisation en essai.
+    await h.auth.db
+      .update(schema.organizations)
+      .set({ trialEligible: true })
+      .where(eq(schema.organizations.id, O.orgId));
     const { secret } = await withTenant(h.app.db, O, (tx) =>
       createToken(tx, O, {
         name: 'mcp',
@@ -360,5 +365,47 @@ describe.skipIf(!info.available)('serveur MCP', () => {
       channels: { channel: string; allowed: boolean }[];
     };
     expect(data.channels.find((c) => c.channel === 'email')!.allowed).toBe(false);
+  });
+});
+
+describe.skipIf(!info.available)('offre gratuite', () => {
+  let h: ReturnType<typeof handles>;
+  afterAll(async () => {
+    if (h) await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
+  });
+
+  it('pas d’API en gratuit ; 50 crédits par mois une fois l’essai terminé', async () => {
+    h = handles(info);
+    const O = await seedOrgAndOwner(h.auth, 'free', 'SN');
+    await h.auth.db
+      .update(schema.organizations)
+      .set({ trialEligible: true })
+      .where(eq(schema.organizations.id, O.orgId));
+    await withTenant(h.app.db, O, async (tx) => {
+      await ensureTrialCredits(tx, O.orgId);
+      expect((await planFor(tx, new Date())).plan.code).toBe('research');
+      await tx.update(schema.creditBuckets).set({ remainingMc: 0 });
+      expect((await planFor(tx, new Date())).plan.code).toBe('free');
+      await ensureTrialCredits(tx, O.orgId);
+      await ensureTrialCredits(tx, O.orgId);
+      expect(await walletBalanceMc(tx, O.orgId)).toBe(50_000);
+    });
+    const { secret } = await withTenant(h.app.db, O, (tx) =>
+      createToken(tx, O, {
+        name: 'f',
+        scopes: ['usage:read'],
+        expiresInDays: 1,
+        ratePerMinute: 60,
+      }),
+    );
+    const res = await handlePublicRequest(
+      { db: h.app.db, boss: () => Promise.reject(new Error()), mode: 'saas', keyring, hashKey },
+      new Request('https://app.test.invalid/api/public/v1/usage', {
+        headers: { authorization: `Bearer ${secret}` },
+      }),
+      '/usage',
+      'https://app.test.invalid',
+    );
+    expect(res.status).toBe(403);
   });
 });

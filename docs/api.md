@@ -927,3 +927,22 @@ Actions `message:read|write`. Chaque utilisateur ne voit et n'utilise QUE ses bo
 
 Variables : `GOOGLE_OAUTH_CLIENT_ID|SECRET`, `MICROSOFT_OAUTH_CLIENT_ID|SECRET|TENANT`
 (mode test : `docs/integrations/verification-apps.md`).
+
+## Offres, inscription et API (lot 9)
+
+| Code | Prix/mois | Crédits | Utilisateurs | API (req/min par clé) |
+| --- | --- | --- | --- | --- |
+| `free` | 0 $ | 50 | 1 | non |
+| `research` | 19,99 $ | 1 000 | 1 | 60 |
+| `pipeline` | 49,99 $ | 3 000 | 3 | 120 |
+| `api_scale` | 249 $ | 15 000 | 5 | 300 |
+| `api_volume` | 749 $ | 50 000 | 10 | 600 |
+
+- Sans abonnement : essai de 100 crédits (limites `research`), puis offre gratuite (50 crédits par
+  mois, 1 recherche à la fois, 50 prospects par recherche, pas d'API ni de MCP). Un pack payé en
+  cours donne les limites `research`. L'offre gratuite n'est ouverte qu'à la première organisation
+  d'une personne. Après 30 jours sans abonnement, l'invitation de membres est refusée.
+- Inscription publique (`SCOUTRA_ALLOW_SIGNUP=true`) : email vérifié obligatoire en production,
+  adresses jetables refusées (`disposable_email`), mots de passe compromis refusés
+  (`PASSWORD_COMPROMISED`), 5 inscriptions par heure et par IP.
+- Aucun prestataire de paiement n'est branché : ces offres ne sont pas encore achetables.

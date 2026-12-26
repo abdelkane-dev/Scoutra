@@ -1,3 +1,4 @@
+import { DISPOSABLE_DOMAINS } from '@scoutra/core';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import type { VerificationStatus } from '@scoutra/core';
 
@@ -19,15 +20,6 @@ const WEBMAIL = new Set([
   'gmx.com',
   'proton.me',
   'protonmail.com',
-]);
-const DISPOSABLE = new Set([
-  'mailinator.com',
-  'yopmail.com',
-  'guerrillamail.com',
-  '10minutemail.com',
-  'tempmail.com',
-  'trashmail.com',
-  'temp-mail.org',
 ]);
 const ROLE_LOCALS =
   /^(contact|info|infos|hello|bonjour|sales|ventes|commercial|admin|office|accueil|support|service|team|equipe|direction|secretariat|marketing|rh|hr|jobs|recrutement)$/i;
@@ -62,7 +54,7 @@ export async function verifyEmail(raw: string, deps: VerifyDeps): Promise<EmailC
     syntax,
     mx: null,
     smtp: null,
-    disposable: DISPOSABLE.has(domain),
+    disposable: DISPOSABLE_DOMAINS.has(domain),
     webmail: WEBMAIL.has(domain),
   };
   if (!syntax) return { ...base, status: 'invalid', checks };

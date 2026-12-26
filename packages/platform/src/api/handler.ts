@@ -10,6 +10,7 @@ import { decryptSecret, encryptSecret, sha256Hex, type EncryptedSecret } from '@
 import { and, apiTokenByHash, eq, lt, schema, sql, withTenant } from '@scoutra/db';
 import { t, type MessageKey } from '@scoutra/i18n';
 import type { z } from 'zod';
+import { planFor } from '@scoutra/queue';
 import { tokenHash } from '../tokens';
 import { openApiDocument } from './openapi';
 import { ROUTES } from './routes';
@@ -51,6 +52,16 @@ export async function authenticate(
   const licenseStatus = deps.licenseStatus
     ? await deps.licenseStatus(rec.orgId, rec.countryCode)
     : 'valid';
+  // L'offre fixe l'accès à l'API et son débit maximal (licence : tout).
+  let planRate = 600;
+  if (deps.mode === 'saas') {
+    planRate = await withTenant(
+      deps.db,
+      { orgId: rec.orgId },
+      async (tx) => (await planFor(tx, new Date())).plan.apiRequestsPerMinute,
+    );
+    if (planRate === 0) throw new AppError('forbidden', 'API non comprise dans l’offre');
+  }
   return {
     orgId: rec.orgId,
     userId: rec.createdBy,
@@ -58,7 +69,7 @@ export async function authenticate(
     tokenId: rec.tokenId,
     scopes: rec.scopes,
     countryCode: rec.countryCode,
-    ratePerMinute: rec.ratePerMinute,
+    ratePerMinute: Math.min(rec.ratePerMinute, planRate),
     licenseStatus,
   };
 }

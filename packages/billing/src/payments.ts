@@ -13,7 +13,7 @@ export const billingEventSchema = z.discriminatedUnion('type', [
     /** Date de l'événement chez le prestataire : sert à l'ordre (constat 9). */
     occurredAt: z.iso.datetime(),
     organizationId: z.uuid(),
-    plan: z.enum(['research', 'pipeline']),
+    plan: z.enum(['research', 'pipeline', 'api_scale', 'api_volume']),
     seats: z.int().min(1).max(500),
     periodStart: z.iso.datetime(),
     periodEnd: z.iso.datetime(),

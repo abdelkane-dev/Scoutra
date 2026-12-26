@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { domainChain, emailDomain, isFreeMailDomain, normalizeDomainName } from '../src';
+import {
+  domainChain,
+  emailDomain,
+  isFreeMailDomain,
+  normalizeDomainName,
+  isDisposableEmail,
+} from '../src';
 
 describe('domaines (oppositions)', () => {
   it('normalise : minuscules, sans www., sans schéma ni chemin', () => {
@@ -36,5 +42,13 @@ describe('domaines (oppositions)', () => {
       expect(isFreeMailDomain(d), d).toBe(true);
     for (const d of ['exemple.com', 'hotmail.exemple.com', 'monlive.com', 'gmail.exemple.fr'])
       expect(isFreeMailDomain(d), d).toBe(false);
+  });
+});
+
+describe('adresses jetables', () => {
+  it('domaine et sous-domaines', () => {
+    expect(isDisposableEmail('a@yopmail.com')).toBe(true);
+    expect(isDisposableEmail('a@x.mailinator.com')).toBe(true);
+    expect(isDisposableEmail('a@gmail.com')).toBe(false);
   });
 });

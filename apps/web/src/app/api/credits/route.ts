@@ -1,6 +1,6 @@
 import { DELIVERY_CREDITS, PACKS } from '@scoutra/billing';
 import { asc, gt, schema, walletBalanceMc, withTenant } from '@scoutra/db';
-import { currentCostMode, planFor, trialStatus } from '@scoutra/queue';
+import { currentCostMode, ensureTrialCredits, planFor, trialStatus } from '@scoutra/queue';
 import { appDb } from '@/server/db';
 import { getEnv } from '@/server/env';
 import { apiRoute, json } from '@/server/http';
@@ -14,6 +14,8 @@ export const GET = apiRoute({ action: 'credits:read' }, async ({ ctx }) => {
   const db = await appDb();
   const out = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
     const now = new Date();
+    // Octroi mensuel de l'offre gratuite (idempotent) une fois l'essai terminé.
+    if ((await trialStatus(tx)).granted) await ensureTrialCredits(tx, ctx.orgId);
     const { plan, periodStart } = await planFor(tx, now);
     const buckets = await tx
       .select({

@@ -3,7 +3,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { organization, twoFactor } from 'better-auth/plugins';
 import { BETTER_AUTH_ROLES } from './roles';
-import { isoCountrySchema, type OrgRole } from '@scoutra/core';
+import { isDisposableEmail, isoCountrySchema, type OrgRole } from '@scoutra/core';
 import { sha256Hex } from '@scoutra/crypto';
 import type { WebEnv } from '@scoutra/config';
 import type { Database } from '@scoutra/db';
@@ -127,6 +127,13 @@ export function createAuth({
       deny('two_factor_required');
     }
     return a.role;
+  }
+
+  async function isSoloPlan(orgId: string): Promise<boolean> {
+    const res = await authDb.execute<{ solo: boolean }>(
+      sql`select app_org_is_free(${orgId}::uuid) as solo`,
+    );
+    return res.rows[0]?.solo === true;
   }
 
   async function assertNotSuspended(orgId: string): Promise<void> {
@@ -441,6 +448,9 @@ export function createAuth({
           // Inscription fermée par défaut : seul le PREMIER compte (installation) ou une
           // personne invitée (invitation en attente, non expirée) peut créer un compte.
           before: async (user) => {
+            // Anti-abus de l'inscription publique : adresses jetables refusées.
+            if (env.SCOUTRA_MODE === 'saas' && isDisposableEmail(user.email))
+              throw new APIError('BAD_REQUEST', { message: 'disposable_email' });
             if (env.SCOUTRA_ALLOW_SIGNUP) return;
             const [{ n } = { n: 0 }] = await authDb.select({ n: count() }).from(schema.users);
             if (n === 0) return;
@@ -532,7 +542,9 @@ export function createAuth({
           beforeDeleteOrganization: async ({ organization: org, user }) => {
             await authorize(org.id, user.id, 'org:delete');
           },
-          beforeCreateInvitation: async ({ invitation, inviter }) => {
+          beforeCreateInvitation: async ({ invitation, inviter, organization: org }) => {
+            // Offre gratuite (après les 30 jours d'essai, sans abonnement) : un seul utilisateur.
+            if (env.SCOUTRA_MODE === 'saas' && (await isSoloPlan(org.id))) deny('forbidden');
             const role = await authorize(invitation.organizationId, inviter.id, 'member:invite');
             if (!(assignableRoles(role) as string[]).includes(invitation.role)) deny('forbidden');
           },
