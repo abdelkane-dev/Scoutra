@@ -24,6 +24,7 @@ import {
   toast,
   SkeletonRows,
   EmptyState,
+  Switch,
 } from '@scoutra/ui';
 import type { Locale, MessageKey } from '@scoutra/i18n';
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
@@ -32,6 +33,8 @@ import { saveOrganizationProfile } from '@/lib/onboarding';
 import { setLocaleCookie } from '@/lib/locale-cookie';
 import { CREDIT_PACKS, PLANS, ROLLOVER_SHARE, WRITING_SURCHARGE } from '@/lib/pricing';
 import { useApi } from '@/lib/use-api';
+import { apiSend } from '@/lib/api';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { safeHref } from '@/lib/safe-url';
 import { useAuthErrorMessage, PasswordInput } from '@/components/auth/form-bits';
 import { useApp, usePerm } from './app-provider';
@@ -251,52 +254,114 @@ export function ProfileSettings() {
   const app = useApp();
   const [name, setName] = React.useState(app.user.name);
   return (
+    <>
+      <Panel>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await authClient.updateUser({ name });
+            toast(t('prefs.profile.saved'));
+            router.refresh();
+          }}
+        >
+          <Row label={t('prefs.profile.name')}>
+            <Input
+              className="max-w-md"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-label={t('prefs.profile.name')}
+              autoComplete="name"
+            />
+          </Row>
+          <Row label={t('prefs.profile.email')} hint={t('prefs.profile.emailHint')}>
+            <Input
+              className="max-w-md"
+              value={app.user.email}
+              disabled
+              aria-label={t('prefs.profile.email')}
+            />
+          </Row>
+          <Row label={t('prefs.profile.language')}>
+            <Segmented<Locale>
+              label={t('prefs.profile.language')}
+              value={locale}
+              onChange={(l) => {
+                setLocaleCookie(l);
+                router.refresh();
+              }}
+              options={[
+                { value: 'fr', label: 'Français' },
+                { value: 'en', label: 'English' },
+              ]}
+            />
+          </Row>
+          <Row label={t('ui.prefs.theme')} hint={t('ui.prefs.themeHint')}>
+            <ThemeToggle withLabel className="border border-line-strong" />
+          </Row>
+          <div className="flex justify-end border-t border-line px-4 py-3">
+            <Button type="submit" variant="primary">
+              {t('prefs.profile.save')}
+            </Button>
+          </div>
+        </form>
+      </Panel>
+      <NotificationPrefs />
+    </>
+  );
+}
+
+interface NotifPrefs {
+  email: { taskDue: boolean; reply: boolean; campaignDone: boolean };
+  emailAvailable: boolean;
+  emailVerified: boolean;
+}
+
+/** Notifications par email (GET/PUT /api/notifications/preferences) ; masquées sans transport configuré. */
+function NotificationPrefs() {
+  const t = useT();
+  const prefs = useApi<NotifPrefs>('/api/notifications/preferences');
+  const d = prefs.data;
+  if (prefs.loading || prefs.error || !d) return null;
+  const keys = ['taskDue', 'reply', 'campaignDone'] as const;
+  return (
     <Panel>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await authClient.updateUser({ name });
-          toast(t('prefs.profile.saved'));
-          router.refresh();
-        }}
-      >
-        <Row label={t('prefs.profile.name')}>
-          <Input
-            className="max-w-md"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label={t('prefs.profile.name')}
-            autoComplete="name"
-          />
-        </Row>
-        <Row label={t('prefs.profile.email')} hint={t('prefs.profile.emailHint')}>
-          <Input
-            className="max-w-md"
-            value={app.user.email}
-            disabled
-            aria-label={t('prefs.profile.email')}
-          />
-        </Row>
-        <Row label={t('prefs.profile.language')}>
-          <Segmented<Locale>
-            label={t('prefs.profile.language')}
-            value={locale}
-            onChange={(l) => {
-              setLocaleCookie(l);
-              router.refresh();
-            }}
-            options={[
-              { value: 'fr', label: 'Français' },
-              { value: 'en', label: 'English' },
-            ]}
-          />
-        </Row>
-        <div className="flex justify-end border-t border-line px-4 py-3">
-          <Button type="submit" variant="primary">
-            {t('prefs.profile.save')}
-          </Button>
-        </div>
-      </form>
+      <PanelHeader>
+        <PanelTitle>{t('ui.prefs.notifTitle')}</PanelTitle>
+      </PanelHeader>
+      {!d.emailAvailable ? (
+        <p className="px-4 py-4 text-copy-14 text-ink-2">{t('ui.prefs.notifUnavailable')}</p>
+      ) : (
+        <>
+          {!d.emailVerified ? (
+            <p className="border-b border-line bg-warn-soft px-4 py-2.5 text-label-13 text-warn">
+              {t('ui.prefs.notifUnverified')}
+            </p>
+          ) : null}
+          {keys.map((k) => (
+            <Row key={k} label={t(`ui.prefs.notif.${k}`)} hint={t(`ui.prefs.notifHint.${k}`)}>
+              <Switch
+                checked={d.email[k]}
+                aria-label={t(`ui.prefs.notif.${k}`)}
+                onCheckedChange={async (v) => {
+                  const next = { ...d.email, [k]: v };
+                  prefs.setData({ ...d, email: next });
+                  const r = await apiSend<NotifPrefs>(
+                    '/api/notifications/preferences',
+                    'PUT',
+                    next,
+                  );
+                  if (r.error) {
+                    prefs.setData(d);
+                    return toast(r.error.message || t('auth.errors.unknown'));
+                  }
+                  prefs.setData(r.data);
+                  toast(t('ui.prefs.notifSaved'));
+                }}
+              />
+            </Row>
+          ))}
+        </>
+      )}
     </Panel>
   );
 }

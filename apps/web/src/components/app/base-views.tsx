@@ -480,18 +480,26 @@ export function ProspectsView() {
             activeId={open}
             bulkActions={can('prospect:write') ? bulk.render : undefined}
             caption={t('work.base.prospectsTitle')}
-            onSaveView={async ({ q, filters }) => {
-              const name = window.prompt(t('crm.viewName'));
-              if (!name) return;
-              const r = await apiSend('/api/views', 'POST', {
-                name,
-                shared: false,
-                filters: { q: q || undefined, country: filters.cc?.[0], stage: filters.stage?.[0] },
-              });
-              if (r.error) return toast(r.error.message || t('auth.errors.unknown'));
-              toast(t('crm.viewSaved'));
-              views.reload();
-            }}
+            onSaveView={
+              !can('prospect:write')
+                ? undefined
+                : async ({ q, filters }) => {
+                    const name = window.prompt(t('crm.viewName'));
+                    if (!name) return;
+                    const r = await apiSend('/api/views', 'POST', {
+                      name,
+                      shared: false,
+                      filters: {
+                        q: q || undefined,
+                        country: filters.cc?.[0],
+                        stage: filters.stage?.[0],
+                      },
+                    });
+                    if (r.error) return toast(r.error.message || t('auth.errors.unknown'));
+                    toast(t('crm.viewSaved'));
+                    views.reload();
+                  }
+            }
           />
         )}
       </TabsContent>

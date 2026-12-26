@@ -196,4 +196,31 @@ export const uiFr = {
     latest: 'Plus récentes',
     older: 'Plus anciennes',
   },
+  suspended: {
+    title: 'Organisation suspendue',
+    lede: 'L’accès à cette organisation a été suspendu par l’équipe Scoutra. Vos données sont conservées.',
+    point1: 'Les recherches en cours sont en pause et les séquences arrêtées.',
+    point2: 'Écrivez au support pour connaître le motif et rétablir l’accès.',
+    switch: 'Ouvrir une autre organisation',
+    contact: 'Écrire au support',
+  },
+  exports: { format: 'Format', csv: 'CSV', xlsx: 'Excel (.xlsx)' },
+  prefs: {
+    theme: 'Thème',
+    themeHint: 'Clair, sombre ou celui de votre système.',
+    notifTitle: 'Notifications par email',
+    notifUnavailable: 'L’envoi d’emails n’est pas configuré sur cette installation.',
+    notifUnverified: 'Vérifiez votre adresse email pour recevoir ces notifications.',
+    notifSaved: 'Préférence enregistrée',
+    notif: {
+      taskDue: 'Relances à faire',
+      reply: 'Réponses de prospects',
+      campaignDone: 'Recherche terminée',
+    },
+    notifHint: {
+      taskDue: 'Un email le matin quand des relances arrivent à échéance.',
+      reply: 'Un email quand un prospect répond à un message.',
+      campaignDone: 'Un email quand les agents ont fini une recherche.',
+    },
+  },
 };

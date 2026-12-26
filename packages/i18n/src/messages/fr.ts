@@ -16,7 +16,8 @@ export const fr = {
       'Activez la double authentification (2FA) sur votre compte pour effectuer cette action.',
     not_found: 'Introuvable.',
     invalid_input: 'Certaines informations sont invalides.',
-    conflict: 'Cette action entre en conflit avec l’état actuel.',
+    conflict:
+      'Cette action n’est plus possible dans l’état actuel (déjà envoyé, déjà traité ou déjà lancé). Rechargez la page.',
     rate_limited: 'Trop de tentatives. Réessayez dans quelques minutes.',
     read_only: 'Licence expirée : l’application est en lecture seule.',
     blocked_url: 'Cette adresse web n’est pas autorisée.',
@@ -24,7 +25,7 @@ export const fr = {
     insufficient_credits:
       'Crédits insuffisants pour lancer cette recherche. Ajoutez un pack ou réduisez le volume.',
     quota_exceeded:
-      'Limite de votre formule atteinte (campagnes simultanées ou plafond journalier).',
+      'Limite atteinte pour cette action (formule, nombre maximal d’éléments ou d’essais). Supprimez des éléments ou réessayez plus tard.',
     no_active_organization: 'Choisissez d’abord une organisation.',
   },
   roles: {

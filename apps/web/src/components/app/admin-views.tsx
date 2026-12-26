@@ -797,8 +797,9 @@ export function ExportsView() {
               const f = new FormData(e.currentTarget);
               const name = String(f.get('name'));
               const min = Number(f.get('min') || 0);
+              const format = f.get('format') === 'xlsx' ? 'xlsx' : 'csv';
               setBusy(true);
-              // Le serveur renvoie directement le fichier CSV (jamais de lien externe).
+              // Le serveur renvoie directement le fichier CSV ou XLSX (jamais de lien externe).
               const res = await fetch('/api/exports', {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -806,6 +807,7 @@ export function ExportsView() {
                 body: JSON.stringify({
                   name,
                   includeContacts: f.get('contacts') === 'on',
+                  format,
                   ...(min ? { filters: { minScore: min } } : {}),
                 }),
               });
@@ -819,7 +821,7 @@ export function ExportsView() {
               const blob = await res.blob();
               const a = document.createElement('a');
               a.href = URL.createObjectURL(blob);
-              a.download = `${name.replace(/[^\w.-]+/g, '_') || 'export'}.csv`;
+              a.download = `${name.replace(/[^\w.-]+/g, '_') || 'export'}.${format}`;
               a.click();
               URL.revokeObjectURL(a.href);
               setOpen(false);
@@ -833,6 +835,26 @@ export function ExportsView() {
             <Field id="ex-min" label={t('crm.savedMinScore')}>
               <Input name="min" type="number" min={0} max={100} />
             </Field>
+            <fieldset className="grid gap-1.5">
+              <legend className="mb-1.5 text-label-13">{t('ui.exports.format')}</legend>
+              <div className="flex gap-2">
+                {(['csv', 'xlsx'] as const).map((fmtId) => (
+                  <label
+                    key={fmtId}
+                    className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 text-label-13 has-[:checked]:border-ink has-[:checked]:bg-canvas"
+                  >
+                    <input
+                      type="radio"
+                      name="format"
+                      value={fmtId}
+                      defaultChecked={fmtId === 'csv'}
+                      className="accent-ink"
+                    />
+                    {t(`ui.exports.${fmtId}`)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="flex items-center gap-2.5 text-copy-14">
               <input type="checkbox" name="contacts" className="size-4 accent-ink" />
               {t('crm.includeContacts')}

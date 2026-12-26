@@ -13,14 +13,16 @@ export const en: Messages = {
     two_factor_required: 'Enable two-factor authentication (2FA) on your account to do this.',
     not_found: 'Not found.',
     invalid_input: 'Some information is invalid.',
-    conflict: 'This action conflicts with the current state.',
+    conflict:
+      'This action is no longer possible in the current state (already sent, processed or launched). Reload the page.',
     rate_limited: 'Too many attempts. Try again in a few minutes.',
     read_only: 'License expired: the application is read-only.',
     blocked_url: 'This web address is not allowed.',
     internal: 'Something went wrong. Please try again later.',
     insufficient_credits:
       'Not enough credits to launch this search. Add a pack or reduce the volume.',
-    quota_exceeded: 'Your plan limit has been reached (concurrent campaigns or daily cap).',
+    quota_exceeded:
+      'Limit reached for this action (plan, maximum number of items or attempts). Delete some items or try again later.',
     no_active_organization: 'Select an organization first.',
   },
   roles: {

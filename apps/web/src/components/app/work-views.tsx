@@ -114,6 +114,8 @@ export function SavedSearchesView() {
   const t = useT();
   const fmt = useFormat();
   const { can } = usePerm();
+  // Créer, modifier, supprimer exige prospect:write (lecture seule : consulter et marquer comme vue).
+  const canWrite = can('prospect:write');
   const saved = useApi<{ items: Saved[] }>('/api/saved-searches');
   const [create, setCreate] = React.useState(false);
   const patch = async (id: string, body: Record<string, unknown>, ok: string) => {
@@ -183,6 +185,7 @@ export function SavedSearchesView() {
         <span onClick={(e) => e.stopPropagation()} className="inline-flex">
           <Switch
             checked={s.alert}
+            disabled={!canWrite}
             aria-label={`${t('work.saved.colAlert')} : ${s.name}`}
             onCheckedChange={(v) =>
               void patch(s.id, { alert: v }, v ? t('work.saved.alertOn') : t('work.saved.alertOff'))
@@ -206,17 +209,19 @@ export function SavedSearchesView() {
               <span className="max-lg:sr-only">{t('crm.markSeen')}</span>
             </Button>
           ) : null}
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`${t('app.common.delete')} : ${s.name}`}
-            onClick={async () => {
-              await apiSend(`/api/saved-searches/${s.id}`, 'DELETE');
-              saved.reload();
-            }}
-          >
-            <Trash2 aria-hidden strokeWidth={1.75} />
-          </Button>
+          {canWrite ? (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`${t('app.common.delete')} : ${s.name}`}
+              onClick={async () => {
+                await apiSend(`/api/saved-searches/${s.id}`, 'DELETE');
+                saved.reload();
+              }}
+            >
+              <Trash2 aria-hidden strokeWidth={1.75} />
+            </Button>
+          ) : null}
         </span>
       ),
     },
@@ -224,12 +229,14 @@ export function SavedSearchesView() {
   if (saved.loading || saved.error) return <Loading error={saved.error} reload={saved.reload} />;
   return (
     <>
-      <div className="flex justify-end">
-        <Button variant="primary" onClick={() => setCreate(true)}>
-          <Plus aria-hidden strokeWidth={1.75} />
-          {t('crm.newSaved')}
-        </Button>
-      </div>
+      {canWrite ? (
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => setCreate(true)}>
+            <Plus aria-hidden strokeWidth={1.75} />
+            {t('crm.newSaved')}
+          </Button>
+        </div>
+      ) : null}
       {saved.data?.items.length ? (
         <DataTable
           rows={saved.data.items}

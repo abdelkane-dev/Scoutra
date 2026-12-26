@@ -196,4 +196,31 @@ export const uiEn: Widen<typeof uiFr> = {
     latest: 'Newest',
     older: 'Older',
   },
+  suspended: {
+    title: 'Organization suspended',
+    lede: 'Access to this organization has been suspended by the Scoutra team. Your data is kept.',
+    point1: 'Running searches are paused and sequences stopped.',
+    point2: 'Write to support to learn the reason and restore access.',
+    switch: 'Open another organization',
+    contact: 'Write to support',
+  },
+  exports: { format: 'Format', csv: 'CSV', xlsx: 'Excel (.xlsx)' },
+  prefs: {
+    theme: 'Theme',
+    themeHint: 'Light, dark or your system setting.',
+    notifTitle: 'Email notifications',
+    notifUnavailable: 'Email sending is not configured on this installation.',
+    notifUnverified: 'Verify your email address to receive these notifications.',
+    notifSaved: 'Preference saved',
+    notif: {
+      taskDue: 'Follow-ups due',
+      reply: 'Prospect replies',
+      campaignDone: 'Search finished',
+    },
+    notifHint: {
+      taskDue: 'An email in the morning when follow-ups are due.',
+      reply: 'An email when a prospect replies to a message.',
+      campaignDone: 'An email when the agents finish a search.',
+    },
+  },
 };

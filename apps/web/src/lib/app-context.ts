@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { effectivePermissions, isOrgRole, isPlatformOperator, type Action } from '@scoutra/auth';
-import type { OrgRole } from '@scoutra/core';
+import { AppError, type OrgRole } from '@scoutra/core';
 import { getAuth } from '@/server/auth';
 import { getEnv } from '@/server/env';
 import { getSession, requireOrgAccess, toUser } from '@/server/session';
@@ -50,7 +50,14 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
   if (!s.session.activeOrganizationId) redirect('/onboarding');
   const env = getEnv();
   const user = toUser(s.user);
-  const ctx = await requireOrgAccess('org:read');
+  let ctx: Awaited<ReturnType<typeof requireOrgAccess>>;
+  try {
+    ctx = await requireOrgAccess('org:read');
+  } catch (e) {
+    // Organisation suspendue par un opérateur : écran dédié plutôt qu'une erreur.
+    if (e instanceof AppError && e.code === 'organization_suspended') redirect('/suspended');
+    throw e;
+  }
 
   // Aperçu d'un autre rôle (développement uniquement, interface seulement).
   let role: OrgRole = ctx.role;
