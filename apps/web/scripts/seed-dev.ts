@@ -307,6 +307,41 @@ async function main() {
           createdBy: userId,
         });
       }
+      // Une séquence et deux règles « quand → alors » (démonstration).
+      await tx.insert(schema.sequences).values({
+        organizationId: orgId,
+        name: 'Premier contact, cliniques privées',
+        steps: [
+          { day: 0, channel: 'email', kind: 'draft', title: 'Premier message personnalisé' },
+          { day: 3, channel: 'phone', kind: 'task', title: 'Appel de qualification' },
+          { day: 7, channel: 'whatsapp', kind: 'task', title: 'Relance WhatsApp Business' },
+          { day: 14, channel: 'email', kind: 'draft', title: 'Dernière relance avec étude de cas' },
+        ],
+        createdBy: userId,
+      });
+      await tx.insert(schema.automations).values([
+        {
+          organizationId: orgId,
+          name: 'Relancer les réponses',
+          trigger: 'replied',
+          action: 'create_task',
+          actionArg: 'Rappeler sous 24 heures',
+          runs: 8,
+          lastRunAt: ago(1),
+          createdBy: userId,
+        },
+        {
+          organizationId: orgId,
+          name: 'Prospects chauds',
+          trigger: 'score_above',
+          triggerArg: '85',
+          action: 'move_stage',
+          actionArg: 'contacted',
+          runs: 5,
+          lastRunAt: ago(3),
+          createdBy: userId,
+        },
+      ]);
       await tx.execute(sql`select 1`);
     });
     console.log(`[seed-dev] données de démonstration ajoutées à l’organisation de ${email}.`);

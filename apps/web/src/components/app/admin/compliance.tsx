@@ -130,13 +130,19 @@ export function ComplianceView() {
           className="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-line [gap:1px]"
         >
           {[
-            [t('ui.compliance.suppressions'), supp.data?.items.length],
-            [t('ui.compliance.openRequests'), openReqs.length],
-            [t('ui.compliance.auditEvents'), audit.data?.items.length],
+            [
+              t('ui.compliance.suppressions'),
+              supp.loading ? '…' : (supp.data?.items.length ?? '—'),
+            ],
+            [t('ui.compliance.openRequests'), reqs.loading ? '…' : openReqs.length],
+            [
+              t('ui.compliance.auditEvents'),
+              audit.loading ? '…' : (audit.data?.items.length ?? '—'),
+            ],
           ].map(([label, v]) => (
             <div key={label as string} className="grid content-between gap-3 bg-surface px-5 py-4">
               <p className="text-label-13 font-normal text-ink-2">{label}</p>
-              <p className="t-figure">{v ?? '…'}</p>
+              <p className="t-figure">{v}</p>
             </div>
           ))}
         </section>
