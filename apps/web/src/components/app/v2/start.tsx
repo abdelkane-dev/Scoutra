@@ -408,12 +408,28 @@ function CoachStep({
       name: s?.title ?? '',
     }).toString()}`;
 
-  const launch = async () => {
-    if (!chosen) return;
+  // Sans coach : la cible saisie devient directement la mission (filtres de l'index).
+  const direct: CoachSuggestion = {
+    id: 'direct',
+    title: answers.whom.trim().slice(0, 80),
+    reason: objectiveText,
+    countries: answers.countries,
+    target: {
+      country: answers.countries[0],
+      q: answers.whom.trim(),
+      ...(answers.city.trim() ? { city: answers.city.trim() } : {}),
+    },
+  };
+  const launch = async (pick: CoachSuggestion | null = chosen) => {
+    if (!pick) return;
+    const chosen = pick;
     setLaunching(true);
     const r = await apiSend<Mission>(V2.missions, 'POST', {
       name: chosen.title.slice(0, 80),
-      objective: `${chosen.title}. ${chosen.reason}`.slice(0, 600),
+      objective: (chosen.id === 'direct'
+        ? objectiveText
+        : `${chosen.title}. ${chosen.reason}`
+      ).slice(0, 600),
       countries: chosen.countries ?? answers.countries,
       target: chosen.target ?? null,
       cadence: 'daily',
@@ -612,9 +628,9 @@ function CoachStep({
                 {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
               </Button>
             ) : (
-              <Link href={missionHref()} className={buttonVariants({ variant: 'primary' })}>
-                {t('v2.start.preview.launch')}
-              </Link>
+              <Button variant="primary" onClick={() => void launch(direct)} disabled={launching}>
+                {launching ? t('v2.start.preview.launching') : t('v2.start.preview.launch')}
+              </Button>
             )}
             <Link href={missionHref(chosen)} className={buttonVariants({ variant: 'secondary' })}>
               {t('v2.missions.form.title')}

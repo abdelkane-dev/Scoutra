@@ -223,6 +223,15 @@ export const v2En: Widen<typeof v2Fr> = {
       'Availability depends on plan. No tool sends messages on your behalf: sending stays a human decision.',
     finalTitle: 'Tomorrow morning, your first queue is waiting.',
   },
+  channels: {
+    email: 'Email',
+    phone: 'Phone',
+    whatsapp: 'WhatsApp',
+    sms: 'SMS',
+    linkedin: 'LinkedIn',
+    form: 'Website form',
+    visit: 'Visit',
+  },
   start: {
     title: 'Get started',
     meta: 'Three questions, then a target, a preview and a first message.',
@@ -447,6 +456,15 @@ export const v2En: Widen<typeof v2Fr> = {
         skipped: 'Skipped',
       },
       log: 'Agent log',
+      logCodes: {
+        queue_not_processed: 'Run skipped: today’s queue is not handled',
+        budget_reached: 'Credit cap reached: mission stopped',
+        insufficient_credits: 'Not enough credits',
+        quota_exceeded: 'Quota exceeded',
+        delivered: '{n} prospects delivered',
+        sourcesFree: 'Free sources only',
+        sourcesAll: 'All allowed sources',
+      },
     },
   },
   dev: {

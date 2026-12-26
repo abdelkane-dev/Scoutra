@@ -43,14 +43,17 @@ const SKIP = ['not_fit', 'already_client', 'bad_data', 'no_need', 'other'] as co
 type Act = 'contacted' | 'snooze' | 'skip';
 
 /** Canal affiché avec son icône : l'e-mail ouvre l'envoi validé, le reste reste manuel. */
+const CHANNELS = ['email', 'phone', 'whatsapp', 'sms', 'linkedin', 'form', 'visit'] as const;
 function ChannelTag({ channel }: { channel?: string | null }) {
+  const t = useT();
   if (!channel) return null;
+  const known = CHANNELS.find((c) => c === channel.toLowerCase());
   const email = /mail/i.test(channel);
   const Icon = email ? Mail : Phone;
   return (
     <span className="inline-flex h-6 items-center gap-1.5 rounded-xs border border-line px-1.5 text-label-12 text-ink-2">
       <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
-      {channel}
+      {known ? t(`v2.channels.${known}`) : channel}
     </span>
   );
 }
@@ -224,7 +227,7 @@ export function TodayView() {
                             </span>
                             <span className="text-copy-14 text-ink-2">{it.reason}</span>
                             <span className="flex flex-wrap items-center gap-2 pt-0.5">
-                              {it.signal ? (
+                              {it.signal && it.signal.label !== it.reason ? (
                                 <span className="inline-flex items-center gap-1.5 text-label-12 text-accent-text">
                                   <Radio className="size-3.5" strokeWidth={1.75} aria-hidden />
                                   {it.signal.label}

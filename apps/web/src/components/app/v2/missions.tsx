@@ -21,6 +21,7 @@ import {
   cn,
   toast,
 } from '@scoutra/ui';
+import type { MessageKey } from '@scoutra/i18n';
 import { apiSend } from '@/lib/api';
 import { useFormat, useT } from '@/lib/i18n/client';
 import { useLevel } from '@/lib/level';
@@ -334,8 +335,40 @@ export function MissionDetail({ id }: { id: string }) {
     m.data?.validateProspects ? V2.missionReview(id) : null,
   );
   const [confirmStop, setConfirmStop] = React.useState(false);
+  // Suivi d'un passage en cours : relecture toutes les 4 s jusqu'à la fin.
+  const running = (runs.data?.items ?? []).some(
+    (r) => r.status === 'running' || r.status === 'queued',
+  );
+  React.useEffect(() => {
+    if (!running) return;
+    const h = window.setInterval(() => {
+      runs.reload();
+      m.reload();
+    }, 4000);
+    return () => window.clearInterval(h);
+  }, [running, runs.reload, m.reload]);
   const [openRun, setOpenRun] = React.useState<string | null>(null);
   const canWrite = can('campaign:write');
+  // Codes du journal (docs/api.md, lot 3) traduits ; un code inconnu reste affiché tel quel.
+  const logLabel = (l: string) => {
+    const [code, arg = ''] = l.split(':');
+    const known = [
+      'queue_not_processed',
+      'budget_reached',
+      'insufficient_credits',
+      'quota_exceeded',
+      'delivered',
+      'sources',
+    ];
+    if (!code || !known.includes(code)) return l;
+    if (code === 'sources')
+      return t(
+        arg === 'free'
+          ? 'v2.missions.detail.logCodes.sourcesFree'
+          : 'v2.missions.detail.logCodes.sourcesAll',
+      );
+    return t(`v2.missions.detail.logCodes.${code}` as MessageKey, { n: arg });
+  };
 
   const action = async (a: 'run' | 'pause' | 'resume' | 'stop') => {
     const r = await apiSend<Mission>(V2.missionAction(id, a), 'POST', {});
@@ -380,7 +413,8 @@ export function MissionDetail({ id }: { id: string }) {
             <Panel>
               <div className="grid gap-4 p-4 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <div className="grid min-w-0 gap-2">
+                    <h2 className="t-heading-20">{m.data.name}</h2>
                     <p className="text-label-12 text-ink-3">{t('v2.missions.detail.objective')}</p>
                     <p className="max-w-[68ch] text-copy-16 text-ink">{m.data.objective}</p>
                   </div>
@@ -575,7 +609,7 @@ export function MissionDetail({ id }: { id: string }) {
                               </summary>
                               <ol className="mt-2 grid gap-1 border-l-2 border-line pl-3 text-label-12 font-normal text-ink-2">
                                 {r.log.map((l, i) => (
-                                  <li key={i}>{l}</li>
+                                  <li key={i}>{logLabel(l)}</li>
                                 ))}
                               </ol>
                             </details>

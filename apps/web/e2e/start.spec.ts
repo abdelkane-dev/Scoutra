@@ -46,6 +46,12 @@ test('démarrage guidé : profil, offre, pays, puis cibles et aperçu', async ({
     timeout: 30_000,
   });
 
+  // « Lancer ma mission » crée une vraie mission (plafond, rythme quotidien) et ouvre sa page.
+  await page.getByRole('button', { name: 'Lancer ma mission' }).click();
+  await expect(page).toHaveURL(/\/missions\/[0-9a-f-]{36}/, { timeout: 30_000 });
+  await expect(page.getByText('Active', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/sur 200 crédits ce mois/)).toBeVisible();
+
   // Le profil « débutant » applique le niveau Guidé : l'accueil n'affiche que la file du jour.
   await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'Aujourd’hui', level: 2 })).toBeVisible();

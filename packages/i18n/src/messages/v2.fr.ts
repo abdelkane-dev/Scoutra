@@ -227,6 +227,15 @@ export const v2Fr = {
       'Disponibilité selon l’offre. Aucun outil n’envoie de message à votre place : l’envoi reste une décision humaine.',
     finalTitle: 'Demain matin, votre première file vous attend.',
   },
+  channels: {
+    email: 'E-mail',
+    phone: 'Téléphone',
+    whatsapp: 'WhatsApp',
+    sms: 'SMS',
+    linkedin: 'LinkedIn',
+    form: 'Formulaire du site',
+    visit: 'Visite',
+  },
   start: {
     title: 'Démarrer',
     meta: 'Trois questions, puis une cible, un aperçu et un premier message.',
@@ -459,6 +468,15 @@ export const v2Fr = {
         skipped: 'Ignoré',
       },
       log: 'Journal de l’agent',
+      logCodes: {
+        queue_not_processed: 'Passage sauté : la file du jour n’est pas traitée',
+        budget_reached: 'Plafond de crédits atteint : mission arrêtée',
+        insufficient_credits: 'Crédits insuffisants',
+        quota_exceeded: 'Quota dépassé',
+        delivered: '{n} prospects livrés',
+        sourcesFree: 'Sources gratuites seulement',
+        sourcesAll: 'Toutes les sources autorisées',
+      },
     },
   },
   dev: {
