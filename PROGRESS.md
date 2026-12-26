@@ -76,3 +76,10 @@ réelles (SN, CI) : mission, file du jour, API publique, MCP, export.
 Reste : importer ML et FR ; tester OAuth Gmail/Outlook et le nœud n8n avec de vrais comptes ;
 prestataire de paiement ; audit de sécurité des nouveaux lots ; B1 (`safeNext`, côté interface),
 B2, B3, B6, B12, B16, B17.
+
+## Étape 5 — Concept v2 (26-27/12/2026)
+- [x] Audit complet (ASVS 5.0 N2 + OWASP LLM, 89 contrôles) : haut et moyens corrigés (docs/securite/audit-complet.md)
+- [x] Lots 0-9 : redistribution/Google Places, index Overture, coach + 30 modèles, missions + « Aujourd'hui », API publique v1 + OpenAPI, webhooks signés, MCP, nœud n8n, tables + cascade, OAuth Gmail/Outlook/Sheets (envoi validé), offres (gratuit, API 249/749 $), inscription publique
+- [x] Interface v2 : page publique repositionnée, /start, missions, Développeurs, tables, intégrations
+- [x] Revue sécurité concept v2 : 2 hauts + 7 moyens corrigés (404 tests) ; redirection ouverte safeNext corrigée
+- [ ] Restant : portée credits:spend (B5), alias email et essais, webhooks après rétrogradation, détection des personnes nommées (heuristique), OAuth réel Google/Microsoft (vérification d'apps), n8n testé dans un vrai n8n, index ML/FR, image Docker reconstruite, prestataire de paiement, contrats
