@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Button, Checkbox, Field, Input, Label } from '@scoutra/ui';
+import { Button, Field, Input, Label } from '@scoutra/ui';
 import { useT } from '@/lib/i18n/client';
 import { authClient, safeNext } from '@/lib/auth-client';
 import { FormAlert, PasswordInput, useAuthErrorMessage } from './form-bits';
@@ -29,6 +29,15 @@ export function LoginForm() {
   const msg = useAuthErrorMessage();
   const { pending, error, setError, run } = useSubmit();
   const next = safeNext(params.get('next'));
+  // Retour d'une connexion Google refusée (?error=…) : 2FA exigée, ou compte existant non lié.
+  const oauthError = params.get('error');
+  React.useEffect(() => {
+    if (!oauthError) return;
+    const code = oauthError.toLowerCase();
+    if (code === 'two_factor_required') setError(t('auth.errors.GOOGLE_TWO_FACTOR'));
+    else if (code === 'account_not_linked') setError(t('auth.errors.ACCOUNT_NOT_LINKED'));
+    else setError(msg(oauthError));
+  }, [oauthError, setError, t, msg]);
 
   return (
     <form
@@ -305,7 +314,6 @@ export function TwoFactorForm() {
   const msg = useAuthErrorMessage();
   const { pending, error, setError, run } = useSubmit();
   const [backup, setBackup] = React.useState(false);
-  const [trust, setTrust] = React.useState(false);
   const next = safeNext(params.get('next'));
   return (
     <form
@@ -316,8 +324,8 @@ export function TwoFactorForm() {
         const code = String(new FormData(e.currentTarget).get('code') ?? '').replace(/\s/g, '');
         void run(async () => {
           const { error: err } = backup
-            ? await authClient.twoFactor.verifyBackupCode({ code, trustDevice: trust })
-            : await authClient.twoFactor.verifyTotp({ code, trustDevice: trust });
+            ? await authClient.twoFactor.verifyBackupCode({ code, trustDevice: false })
+            : await authClient.twoFactor.verifyTotp({ code, trustDevice: false });
           if (err)
             return setError(
               msg(backup && err.code === 'INVALID_CODE' ? 'INVALID_BACKUP_CODE' : err),
@@ -341,10 +349,6 @@ export function TwoFactorForm() {
           className="text-[18px] tracking-[0.2em] tnum"
         />
       </Field>
-      <label className="flex items-center gap-2.5 text-copy-14 text-ink-2">
-        <Checkbox checked={trust} onCheckedChange={(v) => setTrust(v === true)} />
-        {t('auth.twoFactor.trust')}
-      </label>
       <Button type="submit" variant="ink" size="lg" disabled={pending} className="w-full">
         {t('auth.twoFactor.submit')}
       </Button>

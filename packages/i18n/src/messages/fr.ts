@@ -595,6 +595,10 @@ export const fr = {
       INVITATION_NOT_FOUND: 'Cette invitation a expiré ou n’est plus valable.',
       YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
         'Cette invitation a été envoyée à une autre adresse. Connectez-vous avec le bon compte.',
+      GOOGLE_TWO_FACTOR:
+        'Votre compte est protégé par la double authentification : connectez-vous avec votre email et votre mot de passe, puis saisissez le code.',
+      ACCOUNT_NOT_LINKED:
+        'Un compte existe déjà avec cette adresse email. Connectez-vous avec votre email et votre mot de passe.',
       network: 'Connexion impossible. Vérifiez votre réseau et réessayez.',
       unknown: 'L’opération n’a pas abouti. Réessayez dans un instant.',
     },

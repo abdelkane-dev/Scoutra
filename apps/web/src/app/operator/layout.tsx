@@ -18,12 +18,13 @@ export default async function OperatorLayout({ children }: { children: React.Rea
   if (!s) redirect('/login');
   const user = toUser(s.user, s.session);
   if (!isPlatformOperator(user.platformRole, getEnv().SCOUTRA_MODE)) notFound();
+  // La console exige une session vérifiée par 2FA (comme /api/operator/*).
+  if (!user.mfaVerified)
+    redirect(user.twoFactorEnabled ? '/login?next=/operator' : '/two-factor/setup?next=/operator');
   const locale = await getLocale();
   return (
     <I18nProvider locale={locale} messages={pickMessages(locale, ['common', 'app', 'ui'])}>
-      <OperatorShell
-        user={{ name: user.name, email: user.email, twoFactor: user.twoFactorEnabled }}
-      >
+      <OperatorShell user={{ name: user.name, email: user.email, twoFactor: user.mfaVerified }}>
         {children}
       </OperatorShell>
     </I18nProvider>

@@ -586,6 +586,10 @@ export const en: Messages = {
       INVITATION_NOT_FOUND: 'This invitation has expired or is no longer valid.',
       YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
         'This invitation was sent to another address. Sign in with the right account.',
+      GOOGLE_TWO_FACTOR:
+        'Your account is protected by two-factor authentication: sign in with your email and password, then enter the code.',
+      ACCOUNT_NOT_LINKED:
+        'An account already exists with this email address. Sign in with your email and password.',
       network: 'Unable to connect. Check your network and try again.',
       unknown: 'The operation did not complete. Try again in a moment.',
     },

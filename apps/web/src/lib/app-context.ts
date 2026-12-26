@@ -69,9 +69,10 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
       rolePreview = true;
     }
   }
+  // Permissions sensibles : 2FA activée ET vérifiée dans CETTE session (même règle que l'API).
   const perms = effectivePermissions({
     role,
-    twoFactorEnabled: user.twoFactorEnabled,
+    twoFactorEnabled: user.mfaVerified,
     enforceTwoFactor: env.SCOUTRA_ENFORCE_ADMIN_2FA,
     licenseStatus: ctx.license.status,
   });
