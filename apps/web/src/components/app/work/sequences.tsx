@@ -15,6 +15,7 @@ import {
   Input,
   Panel,
   toast,
+  cn,
 } from '@scoutra/ui';
 import type { MessageKey } from '@scoutra/i18n';
 import { useFormat, useT } from '@/lib/i18n/client';
@@ -82,38 +83,67 @@ export function SequencesView() {
             aria-labelledby="h-seq"
             className="overflow-hidden rounded-lg border border-line bg-surface"
           >
-            <header className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-              <h2 id="h-seq" className="t-heading-20">
-                {seq.name}
-              </h2>
-              <span className="text-label-13 font-normal text-ink-3 tnum">
-                {t('work.sequences.enrolled', { n: seq.enrolled })},{' '}
-                {t('work.sequences.active', { n: seq.active })}
-              </span>
-              <Badge className="ml-auto">{seq.status}</Badge>
+            <header className="grid gap-4 border-b border-line px-5 py-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 id="h-seq" className="t-heading-20">
+                  {seq.name}
+                </h2>
+                <Badge className="ml-auto">{seq.status}</Badge>
+              </div>
+              <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line">
+                {[
+                  [t('ui.sequences.enrolled'), fmt.n(seq.enrolled)],
+                  [t('ui.sequences.active'), fmt.n(seq.active)],
+                  [t('ui.sequences.replyRate'), fmt.pct(seq.replyRate)],
+                ].map(([label, v]) => (
+                  <div key={label} className="bg-canvas px-4 py-3">
+                    <dt className="text-label-12 font-normal text-ink-3">{label}</dt>
+                    <dd className="t-figure text-[24px] leading-7">{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </header>
-            <ol className="px-5 py-4">
+            <ol className="relative px-5 py-6" aria-label={t('ui.sequences.steps')}>
+              <span
+                aria-hidden
+                className="absolute bottom-10 left-[39px] top-10 w-0 border-l border-dashed border-line-strong"
+              />
               {seq.steps.map((s, i) => {
                 const Icon = seqIcon[s.channel] ?? CalendarClock;
+                const gap = i === 0 ? s.day : s.day - (seq.steps[i - 1]?.day ?? 0);
                 return (
                   <li
                     key={i}
-                    className="grid grid-cols-[56px_32px_minmax(0,1fr)] items-start gap-3 pb-4 last:pb-0"
+                    className="relative grid grid-cols-[40px_minmax(0,1fr)] gap-4 pb-5 last:pb-0"
                   >
-                    <span className="pt-1.5 text-label-13 text-ink-3 tnum">
-                      {t('work.sequences.step', { n: s.day })}
+                    <span
+                      className={cn(
+                        'relative z-10 grid size-10 place-items-center rounded-full border bg-surface',
+                        i === 0
+                          ? 'border-accent text-accent-text'
+                          : 'border-line-strong text-ink-2',
+                      )}
+                    >
+                      <Icon className="size-4" strokeWidth={1.75} aria-hidden />
                     </span>
-                    <span className="grid size-8 place-items-center rounded-full border border-line">
-                      <Icon className="size-4 text-ink-2" strokeWidth={1.75} aria-hidden />
-                    </span>
-                    <div className="rounded-md border border-line px-3 py-2.5">
-                      <p className="flex flex-wrap items-baseline gap-2 text-label-14 font-semibold">
-                        {s.title}
-                        <span className="text-label-12 font-normal text-ink-3">
-                          {t(`crm.stepKinds.${s.kind}`)},{' '}
-                          {t(`app.channels.${s.channel}` as MessageKey)}
-                        </span>
+                    <div className="grid gap-2">
+                      <p className="text-label-12 font-normal text-ink-3 tnum">
+                        {i === 0
+                          ? t('ui.sequences.dayStart', { n: s.day })
+                          : t('ui.sequences.after', { n: gap })}
                       </p>
+                      <div className="rounded-lg border border-line bg-surface px-4 py-3 shadow-[0_1px_1px_rgba(0,0,0,0.03)]">
+                        <p className="text-label-14 font-semibold">{s.title}</p>
+                        <p className="mt-1 flex flex-wrap gap-1.5">
+                          <Badge tone="outline">{t(`crm.stepKinds.${s.kind}`)}</Badge>
+                          <Badge tone="outline">
+                            {t(`app.channels.${s.channel}` as MessageKey)}
+                          </Badge>
+                          <Badge tone="outline" className="tnum">
+                            {t('work.sequences.step', { n: s.day })}
+                          </Badge>
+                        </p>
+                      </div>
                     </div>
                   </li>
                 );

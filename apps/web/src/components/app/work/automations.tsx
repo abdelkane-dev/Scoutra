@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Plus, Zap, Trash2 } from 'lucide-react';
+import { ArrowDown, Plus, Zap, Trash2 } from 'lucide-react';
 import {
   Button,
   Dialog,
@@ -101,51 +101,76 @@ export function AutomationsView() {
           </EmptyState>
         </Panel>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {rules.data.items.map((r) => (
             <li
               key={r.id}
               className={cn(
-                'grid items-center gap-x-4 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_160px_auto_auto]',
+                'grid gap-4 rounded-xl border border-line bg-surface p-5',
                 !r.enabled && 'opacity-60',
               )}
             >
-              <p className="flex items-center gap-2 text-copy-14">
-                <Zap className="size-4 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
-                <span className="text-label-12 text-ink-3">{t('work.automations.when')}</span>
-                <b className="font-semibold">
-                  {t(`crm.trigger.${r.trigger}`, { arg: argLabel(r.trigger, r.triggerArg) })}
-                </b>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-label-13 font-semibold text-ink-2">{r.name}</p>
+                <span className="flex items-center gap-1">
+                  <Switch
+                    checked={r.enabled}
+                    disabled={!manage}
+                    aria-label={r.name}
+                    onCheckedChange={(v) => void save(r, { enabled: v })}
+                  />
+                  {manage ? (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`${t('app.common.delete')} : ${r.name}`}
+                      onClick={async () => {
+                        await apiSend(`/api/automations/${r.id}`, 'DELETE');
+                        toast(t('crm.ruleDeleted'));
+                        rules.reload();
+                      }}
+                    >
+                      <Trash2 aria-hidden strokeWidth={1.75} />
+                    </Button>
+                  ) : null}
+                </span>
+              </div>
+              {/* La règle se lit comme une phrase : quand … alors … */}
+              <ol className="relative grid gap-3 pl-8">
+                <span
+                  aria-hidden
+                  className="absolute bottom-3 left-[11px] top-3 w-0 border-l border-dashed border-line-strong"
+                />
+                <li className="relative">
+                  <span className="absolute -left-8 top-0.5 grid size-[22px] place-items-center rounded-full border border-line-strong bg-surface">
+                    <Zap className="size-3 text-ink-3" strokeWidth={2} aria-hidden />
+                  </span>
+                  <span className="text-label-12 text-ink-3">{t('work.automations.when')}</span>
+                  <p className="text-copy-16 font-semibold [font-stretch:104%]">
+                    {t(`crm.trigger.${r.trigger}`, { arg: argLabel(r.trigger, r.triggerArg) })}
+                  </p>
+                </li>
+                <li className="relative">
+                  <span className="absolute -left-8 top-0.5 grid size-[22px] place-items-center rounded-full bg-accent text-on-accent">
+                    <ArrowDown className="size-3" strokeWidth={2.5} aria-hidden />
+                  </span>
+                  <span className="text-label-12 text-ink-3">{t('work.automations.then')}</span>
+                  <p className="text-copy-16 [font-stretch:104%]">
+                    {t(`crm.action.${r.action}`, { arg: argLabel(r.action, r.actionArg) })}
+                  </p>
+                </li>
+              </ol>
+              <p className="flex items-center justify-between gap-3 border-t border-line pt-3 text-label-12 font-normal text-ink-3">
+                <span className="tnum">
+                  <b className="mr-1 text-[15px] font-semibold text-ink">{r.runs}</b>
+                  {t('ui.automations.runsLabel')}
+                </span>
+                <span>
+                  {r.lastRunAt
+                    ? t('work.automations.last', { when: dt(fmt.tag, r.lastRunAt) })
+                    : t('ui.automations.neverRun')}
+                </span>
               </p>
-              <p className="flex items-center gap-2 text-copy-14">
-                <span className="text-label-12 text-ink-3">{t('work.automations.then')}</span>
-                {t(`crm.action.${r.action}`, { arg: argLabel(r.action, r.actionArg) })}
-              </p>
-              <p className="text-label-12 font-normal text-ink-3 tnum">
-                {t('work.automations.runs', { n: r.runs })}
-                <br />
-                {r.lastRunAt ? t('work.automations.last', { when: dt(fmt.tag, r.lastRunAt) }) : ''}
-              </p>
-              <Switch
-                checked={r.enabled}
-                disabled={!manage}
-                aria-label={r.name}
-                onCheckedChange={(v) => void save(r, { enabled: v })}
-              />
-              {manage ? (
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={`${t('app.common.delete')} : ${r.name}`}
-                  onClick={async () => {
-                    await apiSend(`/api/automations/${r.id}`, 'DELETE');
-                    toast(t('crm.ruleDeleted'));
-                    rules.reload();
-                  }}
-                >
-                  <Trash2 aria-hidden strokeWidth={1.75} />
-                </Button>
-              ) : null}
             </li>
           ))}
         </ul>

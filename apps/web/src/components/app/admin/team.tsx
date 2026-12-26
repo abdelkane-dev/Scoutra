@@ -34,6 +34,7 @@ import {
   TabsList,
   TabsTrigger,
   toast,
+  Status,
 } from '@scoutra/ui';
 import { useFormat, useT } from '@/lib/i18n/client';
 import { authClient } from '@/lib/auth-client';
@@ -108,125 +109,150 @@ export function TeamView() {
           </Button>
         ) : null}
       </div>
-      <TabsContent value="members" className="grid gap-2">
-        <Panel className="overflow-hidden">
-          {members === null ? (
+      <TabsContent value="members" className="grid gap-4">
+        {members === null ? (
+          <Panel>
             <SkeletonRows rows={4} />
-          ) : (
-            <table className="w-full text-copy-14">
-              <caption className="sr-only">{t('insight.team.tabMembers')}</caption>
-              <thead className="bg-sunken text-left text-label-13 text-ink-3">
-                <tr className="h-9">
-                  <th scope="col" className="pl-4 font-medium">
-                    {t('insight.team.colMember')}
-                  </th>
-                  <th scope="col" className="px-3 font-medium">
-                    {t('insight.team.colRole')}
-                  </th>
-                  <th scope="col" className="px-3 font-medium max-sm:hidden">
-                    {t('insight.team.colProspects')}
-                  </th>
-                  <th scope="col" className="w-12 pr-4">
-                    <span className="sr-only">{t('app.common.more')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((m) => {
-                  const self = m.user.id === app.user.id;
-                  const manageable =
-                    !self &&
-                    assignable(actor).includes(m.role as Role) &&
-                    (actor === 'owner' || m.role !== 'owner');
-                  return (
-                    <tr key={m.id} className="h-14 border-t border-line">
-                      <th scope="row" className="pl-4 text-left font-normal">
-                        <span className="flex items-center gap-2.5">
-                          <Avatar name={m.user.name} />
-                          <span className="min-w-0">
-                            <b className="block truncate font-semibold">
-                              {m.user.name}
-                              {self ? (
-                                <span className="ml-1.5 font-normal text-ink-3">
-                                  ({t('insight.team.you')})
-                                </span>
-                              ) : null}
-                            </b>
-                            <span className="block truncate text-label-12 font-normal text-ink-3">
-                              {m.user.email}
-                            </span>
+          </Panel>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {members.map((m) => {
+              const self = m.user.id === app.user.id;
+              const manageable =
+                !self &&
+                assignable(actor).includes(m.role as Role) &&
+                (actor === 'owner' || m.role !== 'owner');
+              const st = statsOf(m.user.id);
+              return (
+                <li
+                  key={m.id}
+                  className="grid content-between gap-5 rounded-xl border border-line bg-surface p-5"
+                >
+                  <div className="flex items-start gap-3">
+                    <Avatar name={m.user.name} size="lg" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-label-14 font-semibold">
+                        {m.user.name}
+                        {self ? (
+                          <span className="ml-1.5 font-normal text-ink-3">
+                            ({t('insight.team.you')})
                           </span>
-                        </span>
-                      </th>
-                      <td className="px-3">
+                        ) : null}
+                      </p>
+                      <p className="truncate text-label-12 font-normal text-ink-3">
+                        {m.user.email}
+                      </p>
+                      <p className="mt-2 flex flex-wrap items-center gap-2">
                         <Badge tone={m.role === 'owner' ? 'ink' : 'neutral'}>
                           {t(`app.roles.${m.role as Role}`)}
                         </Badge>
-                      </td>
-                      <td className="px-3 text-ink-2 tnum max-sm:hidden">
-                        {statsOf(m.user.id)?.prospects ?? '—'}
-                      </td>
-                      <td className="pr-4 text-right">
-                        {manageable &&
-                        (can('member:change_role') ||
-                          can('member:remove') ||
-                          needs2fa('member:remove')) ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={`${t('app.common.more')} : ${m.user.name}`}
-                              >
-                                <MoreHorizontal aria-hidden strokeWidth={1.75} />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>{t('insight.team.changeRole')}</DropdownMenuLabel>
-                              {assignable(actor).map((r) => (
-                                <DropdownMenuItem
-                                  key={r}
-                                  disabled={r === m.role}
-                                  onSelect={async () => {
-                                    const { error } =
-                                      await authClient.organization.updateMemberRole({
-                                        memberId: m.id,
-                                        role: r,
-                                      });
-                                    if (error) return onError(error);
-                                    toast(t('insight.team.roleChanged'));
-                                    void load();
-                                  }}
-                                >
-                                  {t(`app.roles.${r}`)}
-                                </DropdownMenuItem>
-                              ))}
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                destructive
-                                onSelect={async () => {
-                                  const { error } = await authClient.organization.removeMember({
-                                    memberIdOrEmail: m.id,
-                                  });
-                                  if (error) return onError(error);
-                                  toast(t('insight.team.removed'));
-                                  void load();
-                                }}
-                              >
-                                <Trash2 strokeWidth={1.75} aria-hidden />
-                                {t('insight.team.remove')}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                        {self ? (
+                          <Status tone={app.user.twoFactorEnabled ? 'ok' : 'warn'}>
+                            {t(app.user.twoFactorEnabled ? 'ui.team.twoFaOn' : 'ui.team.twoFaOff')}
+                          </Status>
                         ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </Panel>
+                      </p>
+                    </div>
+                    {manageable &&
+                    (can('member:change_role') ||
+                      can('member:remove') ||
+                      needs2fa('member:remove')) ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={`${t('app.common.more')} : ${m.user.name}`}
+                          >
+                            <MoreHorizontal aria-hidden strokeWidth={1.75} />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>{t('insight.team.changeRole')}</DropdownMenuLabel>
+                          {assignable(actor).map((r) => (
+                            <DropdownMenuItem
+                              key={r}
+                              disabled={r === m.role}
+                              onSelect={async () => {
+                                const { error } = await authClient.organization.updateMemberRole({
+                                  memberId: m.id,
+                                  role: r,
+                                });
+                                if (error) return onError(error);
+                                toast(t('insight.team.roleChanged'));
+                                void load();
+                              }}
+                            >
+                              {t(`app.roles.${r}`)}
+                            </DropdownMenuItem>
+                          ))}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            destructive
+                            onSelect={async () => {
+                              const { error } = await authClient.organization.removeMember({
+                                memberIdOrEmail: m.id,
+                              });
+                              if (error) return onError(error);
+                              toast(t('insight.team.removed'));
+                              void load();
+                            }}
+                          >
+                            <Trash2 strokeWidth={1.75} aria-hidden />
+                            {t('insight.team.remove')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                  <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line text-center">
+                    {[
+                      [t('home.kpi.delivered'), st?.prospects],
+                      [t('home.kpi.meetings'), st?.meetings],
+                      [t('home.kpi.won'), st?.won],
+                    ].map(([label, v]) => (
+                      <div key={label as string} className="bg-canvas px-2 py-2.5">
+                        <dt className="truncate text-label-12 font-normal text-ink-3">{label}</dt>
+                        <dd className="text-[17px] font-semibold tnum [font-stretch:110%]">
+                          {v ?? '—'}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-label-12 font-normal text-ink-3">
+                    {m.createdAt
+                      ? t('ui.team.since', { date: date(m.createdAt) })
+                      : t('ui.team.last30')}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {invites.length ? (
+          <section aria-labelledby="h-pending" className="grid gap-2">
+            <h2 id="h-pending" className="t-heading-16">
+              {t('ui.team.pending', { n: invites.length })}
+            </h2>
+            <ul className="divide-y divide-line rounded-xl border border-dashed border-line-strong bg-surface">
+              {invites.map((i) => (
+                <li
+                  key={i.id}
+                  className="flex flex-wrap items-center gap-3 px-5 py-3 text-label-13"
+                >
+                  <span className="grid size-7 place-items-center rounded-full border border-dashed border-line-strong text-ink-3">
+                    <UserPlus className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{i.email}</span>
+                  <Badge>{t(`app.roles.${i.role as Role}`)}</Badge>
+                  <span className="text-label-12 font-normal text-ink-3">
+                    {t('ui.team.expires', { date: date(i.expiresAt) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <p className="text-label-12 font-normal text-ink-3">{t('insight.team.realData')}</p>
       </TabsContent>
       <TabsContent value="invites">

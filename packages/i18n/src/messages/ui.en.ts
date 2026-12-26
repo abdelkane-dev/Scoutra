@@ -242,4 +242,21 @@ export const uiEn: Widen<typeof uiFr> = {
     tasks: 'Your follow-ups and meetings, grouped by due date.',
     pipeline: 'Each prospect followed from first contact to sale.',
   },
+  team: {
+    twoFaOn: '2FA on',
+    twoFaOff: '2FA to turn on',
+    since: 'Member since {date}',
+    last30: 'Results over the last 30 days',
+    pending: 'Pending invitations ({n})',
+    expires: 'expires {date}',
+  },
+  automations: { runsLabel: 'runs', neverRun: 'Never run' },
+  sequences: {
+    enrolled: 'Enrolled',
+    active: 'Active',
+    replyRate: 'Reply rate',
+    steps: 'Sequence steps',
+    dayStart: 'Day {n}, at start',
+    after: '{n} days later',
+  },
 };

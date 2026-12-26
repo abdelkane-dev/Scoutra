@@ -243,4 +243,21 @@ export const uiFr = {
     tasks: 'Vos relances et rendez-vous, groupés par échéance.',
     pipeline: 'Chaque prospect suivi de la première prise de contact à la vente.',
   },
+  team: {
+    twoFaOn: '2FA activée',
+    twoFaOff: '2FA à activer',
+    since: 'Membre depuis le {date}',
+    last30: 'Résultats des 30 derniers jours',
+    pending: 'Invitations en attente ({n})',
+    expires: 'expire le {date}',
+  },
+  automations: { runsLabel: 'exécutions', neverRun: 'Jamais exécutée' },
+  sequences: {
+    enrolled: 'Inscrits',
+    active: 'En cours',
+    replyRate: 'Taux de réponse',
+    steps: 'Étapes de la séquence',
+    dayStart: 'Jour {n}, au démarrage',
+    after: '{n} jours plus tard',
+  },
 };
