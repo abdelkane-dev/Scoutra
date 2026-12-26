@@ -153,7 +153,7 @@ export function StartFlow() {
           >
             {step === 1 ? (
               <fieldset className="grid gap-4">
-                <legend className="grid gap-1.5">
+                <legend className="mb-5 grid gap-1.5">
                   <span className="block text-[26px] font-semibold leading-8 tracking-[-0.025em] [font-stretch:112%]">
                     {t('v2.start.profile.title')}
                   </span>
@@ -201,7 +201,7 @@ export function StartFlow() {
               </fieldset>
             ) : step === 2 ? (
               <fieldset className="grid gap-4">
-                <legend className="grid gap-1.5">
+                <legend className="mb-5 grid gap-1.5">
                   <span className="block text-[26px] font-semibold leading-8 tracking-[-0.025em] [font-stretch:112%]">
                     {t('v2.start.offer.title')}
                   </span>
@@ -250,7 +250,7 @@ export function StartFlow() {
               </fieldset>
             ) : (
               <fieldset className="grid gap-4">
-                <legend className="grid gap-1.5">
+                <legend className="mb-5 grid gap-1.5">
                   <span className="block text-[26px] font-semibold leading-8 tracking-[-0.025em] [font-stretch:112%]">
                     {t('v2.start.where.title')}
                   </span>

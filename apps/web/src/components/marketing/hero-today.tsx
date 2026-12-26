@@ -90,6 +90,9 @@ export function HeroToday() {
               ))}
             </p>
           </div>
+          <p className="flex gap-2 border-l-2 border-accent pl-3 text-label-13 font-normal leading-5 text-ink-2">
+            {t('v2.landing.brief.next')}
+          </p>
         </div>
 
         {/* File du matin */}

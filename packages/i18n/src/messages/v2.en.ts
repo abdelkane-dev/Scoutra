@@ -51,6 +51,7 @@ export const v2En: Widen<typeof v2Fr> = {
       cadence: 'Every morning',
       budget: '200 credits / month',
       sources: '3 sources',
+      next: 'Next run tomorrow at 7:30 am. Prospects already delivered are skipped.',
     },
     queue: {
       title: 'Today',
@@ -708,7 +709,7 @@ export const v2En: Widen<typeof v2Fr> = {
     current: 'Current plan',
     unlimited: 'Unlimited credits',
     choose: 'Choose',
-    start: 'Start for free',
+    start: 'Start free',
     talk: 'Contact us',
     names: {
       free: 'Free',

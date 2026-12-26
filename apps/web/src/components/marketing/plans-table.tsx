@@ -33,10 +33,10 @@ export function PlansTable({ current, links = true }: { current?: string | null;
                 <th key={id} scope="col" className={cn('relative p-5 font-normal', i > 0 && 'border-l border-line', hl && 'bg-accent-soft/50')}>
                   {hl ? <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" /> : null}
                   <span className="block t-heading-16">{t(`v2.plans.names.${id}`)}</span>
-                  <span className="mt-1 block min-h-12 text-label-13 font-normal text-ink-2">{t(`v2.plans.for.${id}`)}</span>
+                  <span className="mt-1 block min-h-[60px] text-label-13 font-normal text-ink-2">{t(`v2.plans.for.${id}`)}</span>
                   <span className="mt-3 block">
                     <span className="text-[28px] font-semibold leading-8 tracking-[-0.03em] [font-stretch:112%] tnum">{price(id)}</span>
-                    <span className="ml-1 block text-label-12 font-normal text-ink-3">{per(id)}</span>
+                    <span className="block text-label-12 font-normal text-ink-3">{per(id)}</span>
                   </span>
                   {current === id ? (
                     <span className="mt-4 inline-flex h-6 items-center rounded-xs bg-ink px-1.5 text-label-12 text-surface">{t('v2.plans.current')}</span>

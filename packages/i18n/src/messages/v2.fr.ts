@@ -51,6 +51,7 @@ export const v2Fr = {
       cadence: 'Chaque matin',
       budget: '200 crédits / mois',
       sources: '3 sources',
+      next: 'Prochain passage demain à 7 h 30. Les doublons déjà livrés sont écartés.',
     },
     queue: {
       title: 'Aujourd’hui',
@@ -727,7 +728,7 @@ export const v2Fr = {
     current: 'Offre actuelle',
     unlimited: 'Crédits illimités',
     choose: 'Choisir',
-    start: 'Commencer gratuitement',
+    start: 'Commencer',
     talk: 'Nous écrire',
     names: {
       free: 'Gratuit',

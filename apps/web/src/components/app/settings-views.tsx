@@ -35,6 +35,7 @@ import { CREDIT_PACKS, PLANS, ROLLOVER_SHARE, WRITING_SURCHARGE } from '@/lib/pr
 import { useApi } from '@/lib/use-api';
 import { apiSend } from '@/lib/api';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PlansTable } from '@/components/marketing/plans-table';
 import { safeHref } from '@/lib/safe-url';
 import { useAuthErrorMessage, PasswordInput } from '@/components/auth/form-bits';
 import { useApp, usePerm } from './app-provider';
@@ -745,6 +746,13 @@ export function BillingSettings() {
           </table>
         )}
       </Panel>
+      <section aria-labelledby="h-plans" className="grid gap-2">
+        <h3 id="h-plans" className="t-heading-16">
+          {t('v2.plans.billingTitle')}
+        </h3>
+        <p className="text-copy-14 text-ink-3">{t('v2.plans.billingLede')}</p>
+        <PlansTable current={d.plan?.code ?? null} links={false} />
+      </section>
     </div>
   );
 }

@@ -332,6 +332,8 @@ export const SPACES: NavSpace[] = [
 
 export function isActivePath(pathname: string, href: string) {
   if (href === '/search') return pathname === '/search';
+  // Développeurs a sa propre entrée : Paramètres ne s'allume pas en même temps.
+  if (href === '/settings' && pathname.startsWith('/settings/developers')) return false;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

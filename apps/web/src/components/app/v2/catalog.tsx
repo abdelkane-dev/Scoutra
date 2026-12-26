@@ -83,7 +83,12 @@ export function ConnectCatalog() {
         (Object.keys(ITEMS) as (keyof typeof ITEMS)[]).map((g) => (
           <div key={g} className="grid gap-2">
             <h3 className="text-label-13 text-ink-3">{t(`v2.catalog.groups.${g}`)}</h3>
-            <ul className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+            <ul
+              className={cn(
+                'grid gap-px overflow-hidden rounded-lg border border-line bg-line',
+                ITEMS[g].length === 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3',
+              )}
+            >
               {ITEMS[g].map((i) => {
                 const st = state(i);
                 const href = HREF[i];

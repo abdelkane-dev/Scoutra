@@ -103,12 +103,13 @@ export function TodayView() {
   const hasMissions = (missions.data?.items ?? []).some((m) => m.status === 'active');
   const doneToday = (q.data?.doneToday ?? 0) + handled;
   const visible = level === 'guided' ? items.slice(0, 5) : items;
+  const aside = level !== 'guided' && !(q.unavailable && missions.unavailable);
 
   return (
     <div
       className={cn(
         'grid gap-5',
-        level !== 'guided' && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start',
+        aside && 'xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start',
       )}
     >
       <section aria-labelledby="h-today" className="grid min-w-0 gap-3">
@@ -126,14 +127,30 @@ export function TodayView() {
           ) : null}
         </div>
 
+        {q.unavailable ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-dashed border-line-strong bg-surface px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-label-14 font-semibold">{t('v2.na.title')}</p>
+              <p className="max-w-[72ch] text-copy-14 text-ink-2">{t('v2.today.emptyBody')}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/start" className={buttonVariants({ variant: 'primary' })}>
+                {t('v2.today.start')}
+              </Link>
+              <Link href="/search" className={buttonVariants({ variant: 'secondary' })}>
+                {t('ui.nav.newSearch')}
+              </Link>
+            </div>
+          </div>
+        ) : null}
         <Gate
           loading={q.loading}
           error={q.error}
-          unavailable={q.unavailable}
+          unavailable={false}
           reload={q.reload}
           art="inbox"
         >
-          {items.length === 0 ? (
+          {q.unavailable ? null : items.length === 0 ? (
             <Panel>
               <EmptyState
                 art="inbox"
@@ -321,7 +338,7 @@ export function TodayView() {
         </Gate>
       </section>
 
-      {level !== 'guided' ? (
+      {aside ? (
         <aside className="grid content-start gap-4">
           <MissionsMini missions={missions} />
           <AlertsPanel alerts={q.data?.alerts} unavailable={q.unavailable} />
