@@ -177,6 +177,9 @@ importers:
       '@scoutra/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@scoutra/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@scoutra/billing':
         specifier: workspace:*
         version: link:../../packages/billing

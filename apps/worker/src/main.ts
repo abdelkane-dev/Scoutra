@@ -2,6 +2,7 @@ import http from 'node:http';
 import { loadEnv, workerEnvSchema } from '@scoutra/config';
 import { assertRlsEnforcedRole, createDb } from '@scoutra/db';
 import { createLlmClient } from '@scoutra/ai';
+import { createEmailSender } from '@scoutra/auth/email';
 import { createBoss, pingJob, work } from '@scoutra/queue';
 import {
   createCampaignDeps,
@@ -10,6 +11,7 @@ import {
   startCampaignSweeper,
 } from './campaign';
 import { handlePing } from './handlers/ping';
+import { startNotificationSender } from './notifications';
 import { startRetentionPurge } from './retention';
 
 async function main() {
@@ -27,6 +29,16 @@ async function main() {
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);
   const stopRetention = startRetentionPurge(handle.db);
+  // Emails de notification : seulement si l'URL publique est connue et un transport possible.
+  const emails =
+    env.BETTER_AUTH_URL && (env.RESEND_API_KEY || env.NODE_ENV !== 'production')
+      ? startNotificationSender({
+          db: handle.db,
+          email: createEmailSender(env),
+          appUrl: env.BETTER_AUTH_URL,
+          hashKey: campaignDeps.hashKey,
+        })
+      : undefined;
   if (!llm.available)
     console.warn(
       '[worker] aucun modèle d’IA configuré : interprétation heuristique et messages modèles (mode dégradé)',
@@ -50,6 +62,7 @@ async function main() {
     stopSweeper();
     stopSequences();
     stopRetention();
+    emails?.();
     console.info(`[worker] ${signal} reçu, arrêt propre…`);
     await boss.stop({ graceful: true, timeout: 20_000 });
     await handle.close();

@@ -129,6 +129,10 @@ export const webEnvSchema = baseSchema
   });
 
 export const workerEnvSchema = baseSchema.extend(agentsEnvSchema.shape).extend({
+  /** Emails de notification : URL publique (liens) et transport (mêmes valeurs que le web). */
+  BETTER_AUTH_URL: z.string().url().optional(),
+  RESEND_API_KEY: z.string().min(10).optional(),
+  SCOUTRA_EMAIL_FROM: z.string().min(3).max(320).optional(),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1024).max(65535).default(8081),
 });
 

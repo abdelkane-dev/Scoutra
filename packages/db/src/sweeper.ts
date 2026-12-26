@@ -22,3 +22,13 @@ export async function retentionOrganizations(db: Database): Promise<string[]> {
   );
   return res.rows.map((r) => r.organization_id);
 }
+
+/** Membres ayant activé au moins un email de notification (identifiants seulement). */
+export async function notificationTargets(
+  db: Database,
+): Promise<{ organizationId: string; userId: string }[]> {
+  const res = await db.execute<{ organization_id: string; user_id: string }>(
+    sql`select organization_id, user_id from app_notification_targets()`,
+  );
+  return res.rows.map((r) => ({ organizationId: r.organization_id, userId: r.user_id }));
+}

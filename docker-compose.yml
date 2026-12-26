@@ -75,6 +75,10 @@ services:
       SCOUTRA_SEARXNG_URL: ${SCOUTRA_SEARXNG_URL:-}
       SCOUTRA_OVERPASS_URL: ${SCOUTRA_OVERPASS_URL:-}
       SCOUTRA_REACHER_URL: ${SCOUTRA_REACHER_URL:-}
+      # Emails de notification (facultatifs)
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SCOUTRA_EMAIL_FROM: ${SCOUTRA_EMAIL_FROM:-}
     # egress : accès Internet sortant pour les sources et l'IA (safeFetch bloque toute adresse interne)
     networks: [backend, egress]
     depends_on:

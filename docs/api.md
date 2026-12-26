@@ -646,3 +646,22 @@ candidats **non livrés** après 90 jours. Coordonnées, preuves, messages, hist
 notifications partent avec ; crédits et journaux restent. Les prospects d'une campagne active sont
 épargnés. Chaque purge est journalisée (`compliance.retention_purged`, compteurs seulement).
 L'interface n'a rien à appeler.
+
+## Emails de notification
+
+Désactivés par défaut, choisis par chaque membre pour l'organisation active. Le worker envoie au
+plus un email regroupé toutes les 15 minutes (compteurs seulement, aucune donnée de prospect) :
+tâche qui m'est assignée arrivée à échéance, réponse enregistrée par un collègue sur mon prospect,
+recherche que j'ai lancée terminée. Envoi seulement vers une **adresse vérifiée**, jamais pour une
+organisation suspendue ni un rôle « facturation ».
+
+- `GET /api/notifications/preferences` (action `org:read`) :
+  `{ "email": { "taskDue": false, "reply": false, "campaignDone": false }, "emailAvailable": true,
+  "emailVerified": true }`. `emailAvailable: false` : transport non configuré (ne pas proposer).
+- `PUT /api/notifications/preferences` : corps `{ "taskDue": true, "reply": true,
+  "campaignDone": false }` (les trois champs) ; même réponse.
+- `GET|POST /api/email/unsubscribe?token=` : lien signé des emails (public, page HTML servie par
+  l'API, rien à construire dans l'interface). `GET` demande confirmation, `POST` coupe tout.
+
+Worker : `BETTER_AUTH_URL` (liens), `RESEND_API_KEY`, `SCOUTRA_EMAIL_FROM` ; hors production sans
+clé, les emails s'affichent dans la console.

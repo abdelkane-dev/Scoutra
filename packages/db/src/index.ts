@@ -59,6 +59,7 @@ export const TENANT_TABLES = [
   'data_subject_requests',
   'export_logs',
   'support_requests',
+  'notification_preferences',
 ] as const;
 export * from './playbooks';
 export * from './wallet';

@@ -3,8 +3,11 @@ import { safeFetch, type SafeFetchOptions } from '@scoutra/core';
 
 export interface EmailMessage {
   to: string;
-  kind: 'verify_email' | 'invitation' | 'reset_password';
+  kind: 'verify_email' | 'invitation' | 'reset_password' | 'notification';
   url: string;
+  /** Notification : compteurs seulement (aucun nom de prospect dans un email). */
+  counts?: { tasksDue: number; replies: number; campaignsDone: number };
+  unsubscribeUrl?: string;
 }
 
 export interface EmailSender {
@@ -26,13 +29,15 @@ export function createDevEmailSender(nodeEnv: string | undefined): EmailSender {
   };
 }
 
-const SUBJECTS: Record<EmailMessage['kind'], string> = {
+type AccountKind = Exclude<EmailMessage['kind'], 'notification'>;
+
+const SUBJECTS: Record<AccountKind, string> = {
   verify_email: 'Scoutra : confirmez votre adresse email / Confirm your email',
   invitation: 'Scoutra : vous êtes invité(e) / You have been invited',
   reset_password: 'Scoutra : réinitialisation du mot de passe / Reset your password',
 };
 
-const INTROS: Record<EmailMessage['kind'], string> = {
+const INTROS: Record<AccountKind, string> = {
   verify_email:
     'Confirmez votre adresse email en ouvrant ce lien.\nConfirm your email address by opening this link.',
   invitation:
@@ -43,9 +48,23 @@ const INTROS: Record<EmailMessage['kind'], string> = {
 
 /** Construit le message (texte brut uniquement : aucun HTML, aucune donnée externe). */
 export function buildEmail(message: EmailMessage): { subject: string; text: string } {
+  if (message.kind === 'notification') return buildNotification(message);
   return {
     subject: SUBJECTS[message.kind],
     text: `${INTROS[message.kind]}\n\n${message.url}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet email.\nIf you did not request this, ignore this email.`,
+  };
+}
+
+function buildNotification(message: EmailMessage): { subject: string; text: string } {
+  const c = message.counts ?? { tasksDue: 0, replies: 0, campaignsDone: 0 };
+  const lines = [
+    c.tasksDue > 0 && `- Tâches arrivées à échéance / Tasks due: ${c.tasksDue}`,
+    c.replies > 0 && `- Réponses enregistrées / Replies logged: ${c.replies}`,
+    c.campaignsDone > 0 && `- Recherches terminées / Searches completed: ${c.campaignsDone}`,
+  ].filter(Boolean);
+  return {
+    subject: 'Scoutra : du nouveau dans votre espace / News from your workspace',
+    text: `${lines.join('\n')}\n\nOuvrir Scoutra / Open Scoutra: ${message.url}\n\nNe plus recevoir ces emails / Unsubscribe: ${message.unsubscribeUrl ?? ''}`,
   };
 }
 

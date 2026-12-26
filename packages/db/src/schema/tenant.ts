@@ -946,3 +946,24 @@ export const operatorAuditLog = pgTable(
   },
   (t) => [index('operator_audit_log_created_idx').on(t.createdAt)],
 );
+
+/**
+ * Préférences d'emails de notification, par membre et par organisation. Tout est DÉSACTIVÉ par
+ * défaut (consentement) ; `checkedAt` est le curseur des événements déjà signalés.
+ */
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    taskDue: boolean('task_due').notNull().default(false),
+    reply: boolean('reply').notNull().default(false),
+    campaignDone: boolean('campaign_done').notNull().default(false),
+    checkedAt: ts('checked_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [unique('notification_preferences_org_user_unique').on(t.organizationId, t.userId)],
+);
