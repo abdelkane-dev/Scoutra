@@ -42,7 +42,18 @@
 - [x] Envoi d'emails (Resend), accès Internet du worker, guide docs/DEPLOIEMENT.md
 - [ ] Prestataire de paiement par carte (structure juridique requise)
 - [ ] Contrats (CGU/CGV, licence, DPA, confidentialité) + validation juridique des règles pays
-- [ ] Proxy de sortie filtrant + Crawl4AI ; purge par durée de conservation
-- [ ] Constats bas restants (docs/securite/revue-crm.md 7-20, revue-etape2 12/18)
-- [ ] Jetons d'API publics, connecteurs CRM tiers, export xlsx, notifications email
+- [ ] Proxy de sortie filtrant + Crawl4AI
+- [x] Purge par durée de conservation (26/12)
+- [x] Constats bas (revue-crm 6-19 ; 13 accepté, 20 non détaillé ; revue-etape2 12 documenté, 18 accepté)
+- [x] Export XLSX et emails de notification facultatifs (26/12)
+- [ ] Jetons d'API publics, connecteurs CRM tiers
 - [ ] Vérifier la CI GitHub (dépôt renommé Scoutra : accès à rattacher à la session)
+
+## Étape 4 — Serveur (26/12/2026)
+- [x] Console opérateur SaaS : `/api/operator/*`, suspension, octroi de crédits, santé, journal,
+  `pnpm operator:grant`
+- [ ] Interface `/operator` et réglage des emails de notification (contrat : docs/api.md)
+- [ ] `/security-review` de ce lot (console opérateur, fonctions SECURITY DEFINER)
+- [ ] 2FA non appliquée aux connexions Google (la console la contourne en refusant ces comptes ;
+  les actions sensibles des organisations restent à traiter)
+

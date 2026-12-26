@@ -32,3 +32,8 @@
 - 23/11/2026 — Rédaction au niveau rapide (Haiku, effort low) par défaut ; essai gratuit de 100 crédits.
 - 23/11/2026 — Crawl4AI non branché tant que le proxy de sortie filtrant n'existe pas (protection SSRF).
 - 23/11/2026 — Sécurité étape 2 : un prospect personne est toujours traité comme particulier ; liens retirés des brouillons hors domaines de l'expéditeur ; recherches visant une personne nommée refusées ; robots.txt RFC 9309 (erreur serveur = interdit) ; essai gratuit limité à la première organisation.
+- 26/12/2026 — Console opérateur : accès inter-organisations uniquement par fonctions SECURITY DEFINER qui revérifient l'opérateur (rôle plateforme, 2FA, compte à mot de passe) ; aucune politique RLS élargie pour l'application.
+- 26/12/2026 — Suspension : toutes les routes métier refusées, campagnes mises en pause (jamais relancées seules), séquences arrêtées.
+- 26/12/2026 — Conservation : livrés supprimés après la durée la plus courte (pays du prospect et de l'organisation) depuis la livraison ou la dernière réponse ; écartés après 90 jours.
+- 26/12/2026 — Emails de notification désactivés par défaut, compteurs seulement, adresses vérifiées uniquement.
+- 26/12/2026 — XLSX écrit avec node:zlib (aucune dépendance ajoutée, donc aucun risque d'approvisionnement).

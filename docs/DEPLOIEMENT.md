@@ -97,6 +97,17 @@ sed -i 's/^SCOUTRA_ALLOW_SIGNUP=.*/SCOUTRA_ALLOW_SIGNUP=true/' .env
 docker compose up -d
 ```
 
+### 5 bis. Te donner la console opérateur (mode SaaS)
+
+La console `/operator` (organisations, crédits, suspension, santé) demande un compte **avec mot de
+passe** (pas de connexion Google) et la double authentification activée.
+
+```bash
+cd /opt/scoutra
+docker compose run --rm migrate node dist/operator.js ton@email.com            # accorder
+docker compose run --rm migrate node dist/operator.js ton@email.com --revoke   # retirer
+```
+
 ### 6. Sauvegardes (indispensable)
 
 ```bash
@@ -143,8 +154,7 @@ Le client suit la partie B avec `SCOUTRA_MODE=license`, `SCOUTRA_LICENSE_TOKEN=<
 1. **Paiement par carte** : module prêt, mais aucun prestataire branché. Il faut une structure juridique acceptée par un prestataire de cartes (ex. société créée via Stripe Atlas, ou prestataire acceptant le Mali). D'ici là : bêta gratuite (100 crédits d'essai offerts automatiquement).
 2. **Contrats** : CGU/CGV, licence, accord de traitement des données, politique de confidentialité (pages présentes, marquées « à rédiger »). À faire relire par un avocat.
 3. **Proxy de sortie filtrant** (sécurité réseau du worker) et **Crawl4AI** : recommandés avant l'ouverture à grande échelle.
-4. **Purge automatique** des prospects selon la durée légale de chaque pays.
-5. **Règles juridiques par pays** : à faire valider par un juriste.
+4. **Règles juridiques par pays** : à faire valider par un juriste.
 
 ## E. En cas de problème
 
