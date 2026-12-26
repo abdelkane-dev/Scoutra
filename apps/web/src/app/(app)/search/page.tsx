@@ -15,11 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ model?: string }>;
+  searchParams: Promise<{ model?: string; q?: string }>;
 }) {
   const { ctx, t, allowed } = await pageKit();
   if (!allowed(['campaign:read'])) return <NotAllowed t={t} ctx={ctx} title="search.title" />;
-  const { model } = await searchParams;
+  const { model, q } = await searchParams;
   return (
     <>
       <AppHeader
@@ -39,6 +39,7 @@ export default async function SearchPage({
           models={[...PROSPECTING_MODEL_CODES]}
           defaultCountry={ctx.org.countryCode}
           initialModel={model}
+          initialQuery={typeof q === 'string' ? q : undefined}
         />
       </PageBody>
     </>

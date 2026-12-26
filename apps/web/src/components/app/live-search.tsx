@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Play, X, ShieldAlert, Copy, Mail, Phone, Globe } from 'lucide-react';
+import { Check, Play, X, ShieldAlert, Copy, Mail, Phone, Globe } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -184,34 +184,47 @@ export function LiveRun({ id, onReset }: { id: string; onReset: () => void }) {
             </Button>
           ) : null}
         </PanelHeader>
-        <p className="border-b border-line px-4 py-2.5 text-copy-14">{c.prompt}</p>
+        <p className="border-b border-line px-5 py-4 text-copy-16 [font-stretch:102%]">
+          {c.prompt}
+        </p>
         <ol
           aria-label={t('search.log')}
-          className="grid grid-cols-3 border-b border-line lg:grid-cols-6"
+          className="relative grid grid-cols-2 gap-y-4 border-b border-line px-5 py-5 sm:grid-cols-3 lg:grid-cols-6"
         >
-          {AGENTS.map((a, i) => (
-            <li
-              key={a}
-              className="min-w-0 border-line px-3 py-2.5 [&:not(:nth-child(3n))]:border-r max-lg:[&:nth-child(-n+3)]:border-b lg:[&:not(:last-child)]:border-r"
-            >
-              <b className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-                <i
+          <span
+            aria-hidden
+            className="absolute left-[calc(5%+20px)] right-[calc(8%)] top-[31px] hidden h-0 border-t border-dashed border-line-strong lg:block"
+          />
+          {AGENTS.map((a, i) => {
+            const running =
+              i === agentsDone &&
+              !TERMINAL.includes(c.status) &&
+              c.status !== 'awaiting_confirmation';
+            const state = i < agentsDone ? 'done' : running ? 'run' : 'wait';
+            return (
+              <li key={a} className="relative grid min-w-0 justify-items-start gap-2 pr-2">
+                <span
                   className={cn(
-                    'size-2 rounded-full',
-                    i < agentsDone
-                      ? 'bg-accent'
-                      : i === agentsDone &&
-                          !TERMINAL.includes(c.status) &&
-                          c.status !== 'awaiting_confirmation'
-                        ? 'bg-accent-line'
-                        : 'bg-line-strong',
+                    'relative z-10 grid size-6 place-items-center rounded-full border',
+                    state === 'done' && 'border-accent bg-accent text-on-accent',
+                    state === 'run' && 'border-accent bg-surface',
+                    state === 'wait' && 'border-dashed border-line-strong bg-surface',
                   )}
                   aria-hidden
-                />
-                {t(`app.agents.${a}`)}
-              </b>
-            </li>
-          ))}
+                >
+                  {state === 'done' ? (
+                    <Check className="size-3.5" strokeWidth={3} />
+                  ) : state === 'run' ? (
+                    <i className="size-2 animate-[sc-pulse_1s_ease-in-out_infinite] rounded-full bg-accent" />
+                  ) : null}
+                </span>
+                <span className="text-label-13 font-semibold">{t(`app.agents.${a}`)}</span>
+                <span className="text-label-12 font-normal text-ink-3">
+                  {t(`ui.live.${state}`)}
+                </span>
+              </li>
+            );
+          })}
         </ol>
         {c.counts ? (
           <p className="px-4 py-2.5 text-label-13 font-normal text-ink-2 tnum">

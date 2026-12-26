@@ -104,4 +104,5 @@ export const uiFr = {
     whoTry: 'Essayer cette recherche',
     finalTitle: 'Décrivez votre prochaine cible. Les agents s’occupent du reste.',
   },
+  live: { done: 'Terminé', run: 'En cours…', wait: 'En attente' },
 };

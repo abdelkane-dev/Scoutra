@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
                 <span className="flex-1 max-sm:hidden" />
                 <Notifications />
-                {visible(['campaign:write']) ? (
+                {visible(['campaign:write']) && pathname !== '/search' ? (
                   <Link
                     href="/search"
                     className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-accent px-3 text-label-14 text-on-accent transition-colors hover:bg-accent-hover max-sm:size-9 max-sm:justify-center max-sm:px-0"

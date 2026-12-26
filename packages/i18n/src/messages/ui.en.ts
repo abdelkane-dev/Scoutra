@@ -106,4 +106,5 @@ export const uiEn: Widen<typeof uiFr> = {
     whoTry: 'Try this search',
     finalTitle: 'Describe your next target. The agents handle the rest.',
   },
+  live: { done: 'Done', run: 'Working…', wait: 'Waiting' },
 };
