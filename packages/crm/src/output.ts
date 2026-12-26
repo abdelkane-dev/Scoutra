@@ -85,7 +85,7 @@ export function projectProspect(
     kind: p.kind,
     name: p.displayName,
     countryCode: p.countryCode,
-    city: p.city,
+    city: allAllowed ? p.city : null,
     website: has('website_domain') ? p.websiteDomain : null,
     category: allAllowed && typeof attrs.category === 'string' ? attrs.category : null,
     score: p.score,

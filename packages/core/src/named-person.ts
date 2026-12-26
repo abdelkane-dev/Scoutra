@@ -50,6 +50,18 @@ const NOT_NAMES = new Set(
   ].map((w) => fold(w)),
 );
 
+/** « Trouver Jean Dupont » : un nom juste après un verbe de recherche suffit (revue M2). */
+const SEARCH_NAME =
+  /\b(?:[Tt]rouve[rz]?|[Cc]herche[rz]?|[Rr]etrouve[rz]?|[Ff]ind|[Ll]ocate|[Ll]ook for)\s+(?:moi\s+|me\s+)?(?:(?:M\.|Mme|Mr|Mrs|Ms)\s+)?([A-ZÀ-Ý][a-zà-ÿ'-]{1,20})\s+([A-ZÀ-Ý][a-zà-ÿ'-]{1,25})\b/u;
+const BUSINESS_WORDS =
+  /^(hotel|hôtel|restaurant|cafe|café|bar|salon|garage|boutique|pharmacie|clinique|ecole|école|agence|societe|société|entreprise|groupe|centre|super|maison|chez)$/i;
+
+function searchesForName(text: string): boolean {
+  const m = SEARCH_NAME.exec(text);
+  if (!m) return false;
+  return ![m[1]!, m[2]!].some((w) => NOT_NAMES.has(fold(w)) || BUSINESS_WORDS.test(w));
+}
+
 export function namedPersons(text: string): string[] {
   const out: string[] = [];
   for (const m of text.slice(0, 2000).matchAll(FULL_NAME)) {
@@ -70,6 +82,7 @@ export function targetsNamedPerson(text: string): NamedPersonReason | null {
   if (RELATIONAL.test(t) && (PERSONAL_DATA.test(t) || namedPersons(t).length > 0))
     return 'relational_target';
   if (namedPersons(t).length > 0 && PERSONAL_DATA.test(t)) return 'named_person_personal_data';
+  if (searchesForName(t)) return 'named_person_personal_data';
   return null;
 }
 

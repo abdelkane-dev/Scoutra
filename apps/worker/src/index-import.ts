@@ -9,7 +9,12 @@ import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { loadEnv, migrateEnvSchema } from '@scoutra/config';
-import { applyExclusions, indexExclusionHash, parseOvertureRecord } from '@scoutra/connectors';
+import {
+  applyExclusions,
+  indexExclusionHash,
+  normalizeExclusion,
+  parseOvertureRecord,
+} from '@scoutra/connectors';
 import {
   createDb,
   excludeFromIndex,
@@ -117,7 +122,7 @@ async function main() {
       await excludeFromIndex(
         handle.db,
         values.exclude.map(indexExclusionHash),
-        values.exclude.map((v) => v.trim()),
+        values.exclude.map(normalizeExclusion),
       );
       console.info(
         `[index] ${values.exclude.length} valeur(s) exclue(s) de l’index, maintenant et aux prochains imports`,

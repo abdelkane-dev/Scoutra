@@ -151,9 +151,20 @@ export function parseOvertureRecord(
   };
 }
 
-/** Empreinte d'une valeur retirée de l'index (effacement) : identique à l'import et au retrait. */
+/**
+ * Forme unique d'une valeur à retirer (revue M6) : un numéro est réduit à « + » et aux chiffres,
+ * le reste en minuscules. Utilisée à l'import, à l'exclusion et à la suppression en base.
+ */
+export function normalizeExclusion(value: string): string {
+  const v = value.trim().toLowerCase();
+  if (!/^\+?[\d\s().-]{6,}$/.test(v)) return v;
+  const digits = v.replace(/\D/g, '');
+  return `+${v.startsWith('00') ? digits.slice(2) : digits}`;
+}
+
+/** Empreinte d'une valeur retirée de l'index : identique à l'import et au retrait. */
 export function indexExclusionHash(value: string): string {
-  return createHash('sha256').update(value.trim().toLowerCase()).digest('hex');
+  return createHash('sha256').update(normalizeExclusion(value)).digest('hex');
 }
 
 /** Retire d'une ligne ce qu'une personne a fait retirer ; null si la fiche entière doit sortir. */
@@ -167,6 +178,6 @@ export function applyExclusions(
   return {
     ...p,
     emails: p.emails.filter((e) => !gone(e) && !gone(e.split('@')[1]!)),
-    phones: p.phones.filter((n) => !gone(n.replace(/[^\d+]/g, ''))),
+    phones: p.phones.filter((n) => !gone(n)),
   };
 }

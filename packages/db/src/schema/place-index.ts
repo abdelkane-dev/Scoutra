@@ -49,6 +49,7 @@ export const indexPlaces = pgTable(
     index('index_places_name_trgm_idx').using('gin', sql`${t.nameSearch} gin_trgm_ops`),
     index('index_places_categories_idx').using('gin', t.categories),
     index('index_places_country_rank_idx').on(t.countryCode, t.confidence.desc(), t.id),
+    index('index_places_domain_idx').on(t.websiteDomain),
     index('index_places_country_city_idx').on(t.countryCode, t.citySearch, t.confidence.desc()),
   ],
 );

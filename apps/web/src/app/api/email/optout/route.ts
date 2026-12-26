@@ -1,6 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { SlidingWindowLimiter } from '@scoutra/core';
-import { applyOptOut, readOptOutToken } from '@scoutra/platform';
+import { applyOptOut, optOutToken, readOptOutToken } from '@scoutra/platform';
 import { cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { getEnv } from '@/server/env';
@@ -24,31 +24,42 @@ function page(body: string, status = 200): Response {
   );
 }
 
+/**
+ * Un jeton valide passe toujours (des serveurs de messagerie partagent leur adresse : aucune
+ * opposition ne doit être perdue) ; seuls les jetons INVALIDES sont limités par adresse (B9).
+ */
 function target(req: NextRequest) {
+  const token = req.nextUrl.searchParams.get('token') ?? '';
+  const t = token.length <= 300 ? readOptOutToken(cryptoKeys().hashKey, token) : null;
+  return t;
+}
+
+function invalid(req: NextRequest) {
   const ip =
     req.headers.get(getEnv().SCOUTRA_CLIENT_IP_HEADER)?.split(',').at(-1)?.trim().slice(0, 64) ||
     'inconnue';
-  if (!limiter.take(ip)) return null;
-  const token = req.nextUrl.searchParams.get('token') ?? '';
-  const t = token.length <= 300 ? readOptOutToken(cryptoKeys().hashKey, token) : null;
-  return t ? { ...t, token } : null;
+  if (!limiter.take(ip)) {
+    const res = page('<h1>Trop de requêtes / Too many requests</h1>', 429);
+    res.headers.set('retry-after', '60');
+    return res;
+  }
+  return page('<h1>Lien invalide / Invalid link</h1>', 404);
 }
-
-const invalid = () => page('<h1>Lien invalide / Invalid link</h1>', 404);
 
 /** Le lien n'agit pas tout seul : page de confirmation. */
 export function GET(req: NextRequest) {
   const t = target(req);
-  if (!t) return invalid();
-  // Jeton vérifié (base64url et point) : sans danger dans l'attribut.
+  if (!t) return invalid(req);
+  // Jeton RECONSTRUIT à partir des valeurs vérifiées : la chaîne reçue n'est jamais réfléchie.
+  const token = optOutToken(cryptoKeys().hashKey, t.orgId, t.valueHash);
   return page(
-    `<h1>Ne plus être contacté / Unsubscribe</h1><form method="post" action="/api/email/optout?token=${t.token}"><button type="submit" style="padding:.75rem 1.25rem">Confirmer / Confirm</button></form>`,
+    `<h1>Ne plus être contacté / Unsubscribe</h1><form method="post" action="/api/email/optout?token=${token}"><button type="submit" style="padding:.75rem 1.25rem">Confirmer / Confirm</button></form>`,
   );
 }
 
 export async function POST(req: NextRequest) {
   const t = target(req);
-  if (!t) return invalid();
+  if (!t) return invalid(req);
   await applyOptOut(await appDb(), t);
   return page(
     '<h1>C’est fait</h1><p>Vous ne serez plus contacté. / You will not be contacted again.</p>',

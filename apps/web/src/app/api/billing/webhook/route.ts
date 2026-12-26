@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { applyBillingEvent } from '@scoutra/queue';
 import { appDb } from '@/server/db';
+import { readBounded } from '@/server/http';
 import { getPaymentProvider } from '@/server/payments';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +19,12 @@ const reply = (status: number, body: unknown) =>
 export async function POST(req: NextRequest) {
   const provider = getPaymentProvider();
   if (!provider) return reply(404, { error: { code: 'not_found' } });
-  const declared = Number(req.headers.get('content-length') ?? 0);
-  if (declared > MAX_BODY) return reply(413, { error: { code: 'invalid_input' } });
-  const raw = await req.text();
-  if (Buffer.byteLength(raw) > MAX_BODY) return reply(413, { error: { code: 'invalid_input' } });
+  let raw: string;
+  try {
+    raw = await readBounded(req, MAX_BODY);
+  } catch {
+    return reply(413, { error: { code: 'invalid_input' } });
+  }
   let event;
   try {
     event = await provider.parseWebhook(raw, req.headers);

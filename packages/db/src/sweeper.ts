@@ -98,3 +98,11 @@ export async function dueMissions(
   );
   return res.rows.map((r) => ({ organizationId: r.organization_id, missionId: r.mission_id }));
 }
+
+/** Organisations ayant des traitements en masse expirés. */
+export async function expiredBulkOrgs(db: Database, days: number): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_expired_bulk_orgs(${days})`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

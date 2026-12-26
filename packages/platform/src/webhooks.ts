@@ -12,6 +12,7 @@ import {
   count,
   desc,
   eq,
+  lockOrgQuotas,
   lte,
   schema,
   sql,
@@ -96,8 +97,83 @@ export function verifyWebhook(
 }
 
 type Who = { orgId: string; userId: string };
-const audit = (tx: Transaction, o: Who, action: string, id: string) =>
+
+/** Portée de LECTURE exigée d'une clé pour s'abonner à un événement (revue H2). */
+export const EVENT_SCOPES: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
+  'prospect.delivered': 'prospects:read',
+  'signal.detected': 'prospects:read',
+  'message.drafted': 'prospects:read',
+  'message.replied': 'prospects:read',
+  'prospect.stage_changed': 'prospects:read',
+  'mission.run_completed': 'missions:read',
+  'campaign.completed': 'missions:read',
+  'credits.low': 'usage:read',
+  'suppression.added': 'suppressions:write',
+};
+
+export function assertEventScopes(
+  scopes: readonly string[],
+  events: readonly (typeof WEBHOOK_EVENTS)[number][],
+): void {
+  const missing = events.find((e) => !scopes.includes(EVENT_SCOPES[e]));
+  if (missing) throw new AppError('forbidden', `portée ${EVENT_SCOPES[missing]} requise`);
+}
+
+/** Désactive les webhooks créés par une clé (révocation, rotation). */
+export async function disableTokenWebhooks(tx: Transaction, tokenId: string): Promise<number> {
+  const w = schema.webhooks;
+  const rows = await tx
+    .update(w)
+    .set({ enabled: false, disabledReason: 'api_key_revoked' })
+    .where(eq(w.tokenId, tokenId))
+    .returning({ id: w.id });
+  return rows.length;
+}
+
+/** La clé à l'origine de l'abonnement est-elle toujours valable ? */
+async function tokenStillValid(tx: Transaction, tokenId: string, now: Date): Promise<boolean> {
+  const t = schema.apiTokens;
+  const [row] = await tx
+    .select({
+      revokedAt: t.revokedAt,
+      expiresAt: t.expiresAt,
+      role: schema.members.role,
+    })
+    .from(t)
+    .leftJoin(schema.members, eq(schema.members.userId, t.createdBy))
+    .where(eq(t.id, tokenId));
+  return (
+    !!row &&
+    !row.revokedAt &&
+    (!row.expiresAt || row.expiresAt > now) &&
+    (row.role === 'owner' || row.role === 'admin')
+  );
+}
+async function alertAdmins(tx: Transaction, orgId: string, url: string) {
+  const admins = await tx
+    .select({ userId: schema.members.userId })
+    .from(schema.members)
+    .where(sql`${schema.members.role} in ('owner', 'admin')`);
+  if (admins.length)
+    await tx.insert(schema.notifications).values(
+      admins.map((a) => ({
+        organizationId: orgId,
+        userId: a.userId,
+        title: `Webhook ajouté par une clé d’API : ${new URL(url).host}`.slice(0, 200),
+        link: '/settings/developers',
+      })),
+    );
+}
+
+const audit = (
+  tx: Transaction,
+  o: Who,
+  action: string,
+  id: string,
+  metadata: Record<string, unknown> = {},
+) =>
   writeAudit(tx, {
+    metadata,
     orgId: o.orgId,
     actorType: 'user',
     actorUserId: o.userId,
@@ -113,10 +189,11 @@ export async function listWebhooks(tx: Transaction) {
 
 export async function createWebhook(
   tx: Transaction,
-  o: Who & { keyring: Keyring },
+  o: Who & { keyring: Keyring; tokenId?: string },
   input: z.infer<typeof webhookInputSchema>,
 ) {
   const w = schema.webhooks;
+  await lockOrgQuotas(tx, o.orgId);
   const [n] = await tx.select({ n: count() }).from(w);
   if ((n?.n ?? 0) >= MAX_WEBHOOKS) throw new AppError('quota_exceeded', 'webhooks');
   const secret = newWebhookSecret();
@@ -129,9 +206,11 @@ export async function createWebhook(
       events: [...new Set(input.events)],
       secret: encryptSecret(secret, { orgId: o.orgId, purpose }, o.keyring),
       createdBy: o.userId,
+      tokenId: o.tokenId,
     })
     .returning();
-  await audit(tx, o, 'webhook.created', row!.id);
+  await audit(tx, o, 'webhook.created', row!.id, o.tokenId ? { tokenId: o.tokenId } : {});
+  if (o.tokenId) await alertAdmins(tx, o.orgId, row!.url);
   return { webhook: webhookView(row!), secret };
 }
 
@@ -142,6 +221,9 @@ export async function patchWebhook(
   input: z.infer<typeof webhookPatchSchema>,
 ) {
   const w = schema.webhooks;
+  const cur = await hookOr404(tx, id);
+  if (input.enabled && cur.tokenId && !(await tokenStillValid(tx, cur.tokenId, new Date())))
+    throw new AppError('conflict', 'clé d’origine révoquée : créez un nouveau webhook');
   const [row] = await tx
     .update(w)
     .set({ ...input, ...(input.enabled ? { failures: 0, disabledReason: null } : {}) })
@@ -298,6 +380,12 @@ export async function deliverWebhook(
     if (!row) return null;
     const [hook] = await tx.select().from(w).where(eq(w.id, row.webhookId));
     if (!hook || (!hook.enabled && row.event !== 'webhook.test')) {
+      await tx.update(d).set({ state: 'failed' }).where(eq(d.id, row.id));
+      return null;
+    }
+    // Clé révoquée, expirée ou créateur retiré : l'abonnement s'arrête (revue H2).
+    if (hook.tokenId && !(await tokenStillValid(tx, hook.tokenId, now))) {
+      await disableTokenWebhooks(tx, hook.tokenId);
       await tx.update(d).set({ state: 'failed' }).where(eq(d.id, row.id));
       return null;
     }

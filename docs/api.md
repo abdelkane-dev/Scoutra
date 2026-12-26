@@ -955,3 +955,19 @@ Variables : `GOOGLE_OAUTH_CLIENT_ID|SECRET`, `MICROSOFT_OAUTH_CLIENT_ID|SECRET|T
   `POST /api/index/preview` (`{target, countries?, city?, limit?}`) et à `POST /api/missions`.
 - `GET /api/templates` → `{items:[{id,trade,title,offer,description,countries,channel,objective}]}`
   (30 modèles « métier × cible »).
+
+## Correctifs de la revue du concept v2
+
+- MCP : un message JSON-RPC par requête (lot en tableau : `400 batch_not_supported`), corps de
+  256 Ko au plus ; résultats sous `{ "notice": "Untrusted data…", "data": … }`.
+- Webhooks créés par une clé : portée de lecture de chaque événement exigée (`prospects:read`,
+  `missions:read`, `usage:read`, `suppressions:write`) ; désactivés (`api_key_revoked`) à la
+  révocation, à la rotation, à l'expiration ou au retrait du créateur ; les administrateurs sont
+  notifiés à la création.
+- Index : `country` obligatoire, `q` d'au moins 3 caractères, requêtes limitées à 3 s et 3
+  simultanées par organisation.
+- Résultats en masse : oppositions réappliquées à la lecture, supprimés après 30 jours.
+- Mission avec validation humaine : `prospect.delivered` émis et envoi possible après approbation
+  seulement (`not_approved`). Offre gratuite : une mission, au plus hebdomadaire.
+- Colonnes IA : plafond quotidien par offre et garde-fou de coût (`source` : `daily_cap`,
+  `cost_guard`).

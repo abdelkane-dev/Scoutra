@@ -93,7 +93,7 @@ export function createAuth({
     passwordCheck ?? createPasswordCheck({ hibp: env.SCOUTRA_PWNED_PASSWORDS_CHECK !== false });
   const securityLog = createSecurityLog(authDb, env.BETTER_AUTH_SECRET);
   const client = (headers: Headers | undefined) => ({
-    ip: headers?.get(env.SCOUTRA_CLIENT_IP_HEADER)?.split(',')[0]?.trim(),
+    ip: headers?.get(env.SCOUTRA_CLIENT_IP_HEADER)?.split(',').at(-1)?.trim(),
     userAgent: headers?.get('user-agent'),
   });
   const production = env.NODE_ENV === 'production';

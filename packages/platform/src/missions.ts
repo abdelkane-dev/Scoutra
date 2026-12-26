@@ -11,6 +11,7 @@ import {
   isoCountrySchema,
   targetSpecSchema,
   type TargetSpec,
+  targetsNamedPerson,
 } from '@scoutra/core';
 import {
   and,
@@ -20,6 +21,7 @@ import {
   inArray,
   indexCountries,
   isNull,
+  lockOrgQuotas,
   schema,
   sql,
   withTenant,
@@ -142,6 +144,14 @@ export function missionSpec(
 }
 
 type Who = { orgId: string; userId: string };
+
+/** Même refus que les recherches : jamais de mission visant une personne nommée (revue M2). */
+export function assertNoNamedPerson(fields: Record<string, string | null | undefined>): void {
+  for (const [path, value] of Object.entries(fields)) {
+    const reason = value ? targetsNamedPerson(value) : null;
+    if (reason) throw new AppError('invalid_input', 'personne nommée', [{ path, code: reason }]);
+  }
+}
 const audit = (tx: Transaction, o: Who, action: string, id: string) =>
   writeAudit(tx, {
     orgId: o.orgId,
@@ -195,16 +205,27 @@ export async function getMission(tx: Transaction, id: string, ownerOnly: string 
 
 export async function createMission(
   tx: Transaction,
-  o: Who,
+  o: Who & { mode?: Mode },
   input: z.infer<typeof missionInputSchema>,
 ) {
+  assertNoNamedPerson({
+    objective: input.objective,
+    name: input.name,
+    'target.q': input.target?.q,
+  });
+  await lockOrgQuotas(tx, o.orgId);
   const m = schema.missions;
+  const { plan } = await planFor(tx, new Date());
+  const free = o.mode === 'saas' && plan.code === 'free';
   const [n] = await tx.select({ n: count() }).from(m).where(eq(m.status, 'active'));
-  if ((n?.n ?? 0) >= MAX_ACTIVE_MISSIONS) throw new AppError('quota_exceeded', 'missions');
+  // Offre gratuite : une mission, au plus hebdomadaire (concept §6, revue B13).
+  if ((n?.n ?? 0) >= (free ? 1 : MAX_ACTIVE_MISSIONS))
+    throw new AppError('quota_exceeded', 'missions');
   const [row] = await tx
     .insert(m)
     .values({
       ...input,
+      cadence: free && input.cadence !== 'manual' ? 'weekly' : input.cadence,
       organizationId: o.orgId,
       createdBy: o.userId,
       name: input.name ?? input.objective.slice(0, 60),
@@ -224,6 +245,7 @@ export async function patchMission(
   ownerOnly: string | null,
   input: z.infer<typeof missionPatchSchema>,
 ) {
+  assertNoNamedPerson({ objective: input.objective, name: input.name });
   const cur = await missionOr404(tx, id, ownerOnly);
   const m = schema.missions;
   // Plafond relevé : une mission arrêtée pour budget repart.
@@ -249,6 +271,11 @@ export async function missionAction(
   const m = schema.missions;
   const running = await withTenant(db, o, async (tx) => {
     const cur = await missionOr404(tx, id, ownerOnly);
+    await lockOrgQuotas(tx, o.orgId);
+    if ((action === 'resume' || action === 'run') && cur.status !== 'active') {
+      const [n] = await tx.select({ n: count() }).from(m).where(eq(m.status, 'active'));
+      if ((n?.n ?? 0) >= MAX_ACTIVE_MISSIONS) throw new AppError('quota_exceeded', 'missions');
+    }
     if (cur.status === 'stopped') throw new AppError('conflict', 'mission arrêtée');
     if (cur.status === 'budget_reached' && action !== 'stop')
       throw new AppError('conflict', 'plafond atteint');
@@ -339,6 +366,8 @@ export async function decideReview(
     userId: o.userId,
     action: decision === 'approve' ? 'approved' : 'rejected',
   });
+  // La livraison n'est annoncée aux outils externes qu'après validation (revue B3).
+  if (decision === 'approve') await emitEvent(tx, o.orgId, 'prospect.delivered', { prospectId });
 }
 
 /**
@@ -399,6 +428,11 @@ export async function runMission(
         await skip('queue_not_processed');
         return { outcome: 'skipped' as const };
       }
+    }
+    // Défense en profondeur pour les missions enregistrées avant le contrôle (revue M2).
+    if (targetsNamedPerson(cur.objective) || targetsNamedPerson(cur.name)) {
+      await skip('named_person');
+      return { outcome: 'skipped' as const };
     }
     const [org] = await tx.select().from(schema.organizations);
     const spec = missionSpec(cur, org!.countryCode);

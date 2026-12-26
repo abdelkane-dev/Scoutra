@@ -5,7 +5,7 @@
  */
 import { allowedChannels } from '@scoutra/compliance';
 import { indexCategoriesFor, rightsFor } from '@scoutra/connectors';
-import { isoCountrySchema, normalizeSearch } from '@scoutra/core';
+import { AppError, ConcurrencySlots, isoCountrySchema, normalizeSearch } from '@scoutra/core';
 import { keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import { isDomainSuppressed } from '@scoutra/crm';
 import {
@@ -36,16 +36,21 @@ const flag = z
 /** Critères de recherche dans l'index (paramètres d'URL, corps JSON ou outil MCP). */
 export const indexQuerySchema = z
   .object({
-    country: isoCountrySchema.optional(),
-    q: z.string().trim().min(2).max(100).optional(),
+    /** Obligatoire : aucune requête ne parcourt l'index mondial entier (revue M5). */
+    country: isoCountrySchema,
+    q: z
+      .string()
+      .trim()
+      .max(100)
+      .refine((v) => normalizeSearch(v).length >= 3, '3 caractères au moins')
+      .optional(),
     category: list(z.string().regex(/^[a-z0-9_]{2,80}$/), 10),
     city: z.string().trim().min(2).max(100).optional(),
     has: list(z.enum(['email', 'phone', 'website']), 3),
     noWebsite: flag,
     minConfidence: z.coerce.number().min(0).max(1).optional(),
   })
-  .strict()
-  .refine((v) => v.country || v.q, { message: 'country ou q requis', path: ['country'] });
+  .strict();
 export type IndexQuery = z.infer<typeof indexQuerySchema>;
 
 export function toPlaceFilters(q: IndexQuery): PlaceFilters {
@@ -176,6 +181,18 @@ export function fullRecord(p: PlaceRow, senderCountry: string, sup: SuppressionV
     attribution: rightsFor('scoutra_index').attribution,
     release: p.release,
   };
+}
+
+/** Au plus 3 requêtes d'index simultanées par organisation (pool partagé). */
+const slots = new ConcurrencySlots();
+export async function withIndexSlot<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
+  const release = slots.acquire({ [orgId]: 3 });
+  if (!release) throw new AppError('rate_limited', 'requêtes d’index simultanées');
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 /** Aperçu instantané et gratuit (20 fiches au plus) avec le total. */

@@ -173,6 +173,13 @@ export const refreshTokens = (
   refreshToken: string,
 ) => tokenRequest(http, p, app, { grant_type: 'refresh_token', refresh_token: refreshToken });
 
+export async function revokeGoogleToken(http: MailHttp, token: string): Promise<void> {
+  await http('https://oauth2.googleapis.com/revoke', {
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }).toString(),
+  });
+}
+
 /** En-tête encodé RFC 2047 et sans retour à la ligne (aucune injection d'en-tête). */
 export function headerValue(v: string): string {
   const clean = v.replace(/[\r\n\0]+/g, ' ').trim();

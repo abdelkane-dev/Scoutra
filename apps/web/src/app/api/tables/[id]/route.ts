@@ -25,7 +25,12 @@ export const GET = apiRoute(
       await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
         getTable(
           tx,
-          { orgId: ctx.orgId, ...cryptoKeys(), ownerOnly: actorOf(ctx).ownerOnly },
+          {
+            orgId: ctx.orgId,
+            userId: ctx.user.id,
+            ...cryptoKeys(),
+            ownerOnly: actorOf(ctx).ownerOnly,
+          },
           params.id,
           page,
         ),

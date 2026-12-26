@@ -63,6 +63,17 @@ function where(f: PlaceFilters): (SQL | undefined)[] {
   ];
 }
 
+/** Durée maximale d'une requête d'index (revue M5) : la connexion est rendue au pool. */
+const QUERY_TIMEOUT_MS = 3000;
+function bounded<T>(db: Database | Transaction, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('statement_timeout', ${String(QUERY_TIMEOUT_MS)}, true)`,
+    );
+    return fn(tx);
+  });
+}
+
 /** Page de résultats, meilleure confiance d'abord (curseur : confiance + identifiant). */
 export async function searchPlaces(
   db: Database | Transaction,
@@ -76,12 +87,14 @@ export async function searchPlaces(
         and(eq(t.confidence, o.after.confidence), gt(t.id, o.after.id)),
       )
     : undefined;
-  return db
-    .select()
-    .from(t)
-    .where(and(...where(f), after))
-    .orderBy(desc(t.confidence), asc(t.id))
-    .limit(o.limit);
+  return bounded(db, (tx) =>
+    tx
+      .select()
+      .from(t)
+      .where(and(...where(f), after))
+      .orderBy(desc(t.confidence), asc(t.id))
+      .limit(o.limit),
+  );
 }
 
 export async function placesByIds(db: Database | Transaction, ids: string[]): Promise<PlaceRow[]> {
@@ -113,13 +126,15 @@ export async function countPlaces(
   f: PlaceFilters,
   cap = 10_000,
 ): Promise<{ total: number; capped: boolean }> {
-  const inner = db
-    .select({ x: sql<number>`1`.as('x') })
-    .from(indexPlaces)
-    .where(and(...where(f)))
-    .limit(cap + 1)
-    .as('bounded');
-  const [row] = await db.select({ n: sql<string>`count(*)` }).from(inner);
+  const [row] = await bounded(db, (tx) => {
+    const inner = tx
+      .select({ x: sql<number>`1`.as('x') })
+      .from(indexPlaces)
+      .where(and(...where(f)))
+      .limit(cap + 1)
+      .as('bounded');
+    return tx.select({ n: sql<string>`count(*)` }).from(inner);
+  });
   const n = Number(row?.n ?? 0);
   return { total: Math.min(n, cap), capped: n > cap };
 }
@@ -173,10 +188,16 @@ export async function excludeFromIndex(
       .update(t)
       .set({ emails: sql`array_remove(${t.emails}, ${lower})` })
       .where(arrayOverlaps(t.emails, [lower]));
-    await db
-      .update(t)
-      .set({ phones: sql`array_remove(${t.phones}, ${v})` })
-      .where(arrayOverlaps(t.phones, [v]));
+    // Numéros : comparaison sur la forme réduite, quel que soit le format enregistré.
+    if (/^\+\d{6,}$/.test(v)) {
+      const reduced = sql`'+' || regexp_replace(regexp_replace(x, '[^0-9]', '', 'g'), '^00', '')`;
+      await db
+        .update(t)
+        .set({
+          phones: sql`array(select x from unnest(${t.phones}) x where ${reduced} <> ${v})`,
+        })
+        .where(sql`exists (select 1 from unnest(${t.phones}) x where ${reduced} = ${v})`);
+    }
   }
 }
 

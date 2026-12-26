@@ -169,6 +169,8 @@ export async function addSuppression(
       },
     });
   if (row) await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: row.id });
+  // Réponses d'API rejouables (24 h) : elles pourraient contenir la valeur opposée.
+  await tx.delete(schema.apiIdempotency);
   return {
     id: row?.id ?? null,
     duplicate: !row,
@@ -295,6 +297,7 @@ export async function eraseProspects(
     ),
   );
   const gone = await tx.delete(p).where(inArray(p.id, found)).returning({ id: p.id });
+  await tx.delete(schema.apiIdempotency);
   await writeAudit(tx, {
     orgId: o.orgId,
     actorType: 'user',

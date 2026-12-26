@@ -4,11 +4,30 @@
  */
 import { AppError, isAppError } from '@scoutra/core';
 import { decryptSecret, encryptSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
-import { and, asc, eq, gt, inArray, schema, sql, withTenant, type Database } from '@scoutra/db';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  lockOrgQuotas,
+  lt,
+  schema,
+  sql,
+  withTenant,
+  type Database,
+} from '@scoutra/db';
 import { bulkRunJob, publishTenantJob, type Boss } from '@scoutra/queue';
 import { z } from 'zod';
 import { charge, type Mode } from './billing';
-import { enrichCompany, enrichInputSchema, type EnrichInput, type SiteReader } from './enrich';
+import {
+  enrichCompany,
+  enrichInputSchema,
+  type EnrichInput,
+  type EnrichResult,
+  type SiteReader,
+} from './enrich';
+import { suppressionFor } from './index-service';
 
 export const MAX_BULK_ITEMS = 2000;
 export const BULK_BATCH = 25;
@@ -22,6 +41,21 @@ export const bulkInputSchema = z
   .strict();
 
 const purpose = 'bulk_result';
+/** Durée de conservation des résultats en masse (coordonnées). */
+export const BULK_RETENTION_DAYS = 30;
+
+type Stored = { company: EnrichResult['company']; website: EnrichResult['website'] };
+
+/** Purge des travaux expirés d'une organisation (lignes en cascade). */
+export async function purgeBulkJobs(db: Database, orgId: string): Promise<number> {
+  const rows = await withTenant(db, { orgId }, (tx) =>
+    tx
+      .delete(schema.bulkJobs)
+      .where(lt(schema.bulkJobs.createdAt, new Date(Date.now() - BULK_RETENTION_DAYS * 86_400_000)))
+      .returning({ id: schema.bulkJobs.id }),
+  );
+  return rows.length;
+}
 
 export async function createBulkJob(
   db: Database,
@@ -30,6 +64,7 @@ export async function createBulkJob(
   input: z.infer<typeof bulkInputSchema>,
 ) {
   const job = await withTenant(db, o, async (tx) => {
+    await lockOrgQuotas(tx, o.orgId);
     const running = await tx
       .select({ id: schema.bulkJobs.id })
       .from(schema.bulkJobs)
@@ -92,7 +127,7 @@ export async function bulkResults(
   keyring: Keyring,
   orgId: string,
   id: string,
-  o: { after: number; limit: number },
+  o: { after: number; limit: number; hashKey: Buffer },
 ) {
   await getBulkJob(db, orgId, id);
   const t = schema.bulkItems;
@@ -104,17 +139,55 @@ export async function bulkResults(
       .orderBy(asc(t.position))
       .limit(o.limit + 1),
   );
-  const items = rows.slice(0, o.limit).map((r) => ({
-    position: r.position,
-    input: r.input,
-    status: r.status,
+  const page = rows.slice(0, o.limit).map((r) => ({
+    row: r,
     result: r.result
       ? (JSON.parse(
           decryptSecret(r.result as EncryptedSecret, { orgId, purpose }, keyring),
-        ) as unknown)
+        ) as Stored)
       : null,
-    credits: r.creditsMc / 1000,
   }));
+  // Oppositions et effacements saisis depuis le traitement : réappliqués à chaque lecture (M7).
+  const sup = await withTenant(db, { orgId }, (tx) =>
+    suppressionFor(
+      tx,
+      o.hashKey,
+      page.flatMap((p) =>
+        [p.result?.company, p.result?.website].flatMap((x) =>
+          x
+            ? [
+                {
+                  websiteDomain: 'domain' in x ? x.domain : x.website,
+                  emails: x.emails,
+                  phones: x.phones,
+                },
+              ]
+            : [],
+        ),
+      ),
+    ),
+  );
+  const filtered = <T extends { emails: string[]; phones: string[] }>(x: T | null | undefined) =>
+    x
+      ? {
+          ...x,
+          emails: x.emails.filter((e) => !sup.contact('email', e)),
+          phones: x.phones.filter((n) => !sup.contact('phone', n)),
+        }
+      : null;
+  const items = page.map(({ row: r, result }) => {
+    const domain = result?.website?.domain ?? result?.company?.website ?? null;
+    return {
+      position: r.position,
+      input: r.input,
+      status: r.status,
+      result:
+        result && !sup.domain(domain)
+          ? { company: filtered(result.company), website: filtered(result.website) }
+          : null,
+      credits: r.creditsMc / 1000,
+    };
+  });
   return { items, next: rows.length > o.limit ? items.at(-1)!.position : null };
 }
 

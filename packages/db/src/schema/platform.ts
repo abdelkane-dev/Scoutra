@@ -166,6 +166,8 @@ export const webhooks = pgTable(
     /** Échecs consécutifs ; désactivation au-delà du seuil. */
     failures: integer('failures').notNull().default(0),
     disabledReason: varchar('disabled_reason', { length: 60 }),
+    /** Clé d'API qui a créé l'abonnement : clé révoquée ou changée = webhook désactivé. */
+    tokenId: uuid('token_id'),
     createdBy: uuid('created_by'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -445,6 +447,8 @@ export const sentEmails = pgTable(
     prospectId: uuid('prospect_id').notNull(),
     userId: uuid('user_id').notNull(),
     contentHash: char('content_hash', { length: 64 }).notNull(),
+    /** Empreinte de l'adresse d'envoi : le plafond suit l'adresse, pas la connexion (revue B1). */
+    fromHash: char('from_hash', { length: 64 }),
     status: varchar('status', { length: 10 }).notNull().default('sending'),
     providerMessageId: varchar('provider_message_id', { length: 200 }),
     createdAt: ts('created_at').notNull().defaultNow(),

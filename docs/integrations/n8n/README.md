@@ -17,7 +17,8 @@ depuis GitHub Actions) restent à faire par le porteur.
 
 Créer une clé dans Scoutra (Développeurs → Clés) avec les portées `usage:read` (test de connexion),
 `index:read`, puis selon les flux `prospects:read`, `missions:write`, `suppressions:write`,
-`webhooks:manage` (déclencheur). `Base URL` : adresse de votre Scoutra.
+`webhooks:manage` (déclencheur ; il faut AUSSI la portée de lecture des événements choisis, par
+exemple `prospects:read` pour un prospect livré). `Base URL` : adresse de votre Scoutra.
 
 Le déclencheur crée lui-même le webhook à l'activation, le retire à la désactivation et refuse
 toute requête dont la signature est absente, fausse ou vieille de plus de 5 minutes. n8n doit être

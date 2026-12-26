@@ -4,8 +4,8 @@
  * fiable). Le coût annoncé est un plafond ; seul un résultat est débité, au prix affiché.
  */
 import { DATA_POLICY_FR, allowedChannelsOf, canDisclose, externalData } from '@scoutra/agents';
-import type { LlmClient } from '@scoutra/ai';
-import { AppError, isAppError } from '@scoutra/core';
+import { usageOfError, type LlmClient } from '@scoutra/ai';
+import { AppError, isAppError, isIndividualKind } from '@scoutra/core';
 import { decryptSecret, encryptSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
 import {
   and,
@@ -13,7 +13,10 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
+  lockOrgQuotas,
+  writeAudit,
   recordUsage,
   schema,
   sql,
@@ -21,7 +24,7 @@ import {
   type Database,
   type Transaction,
 } from '@scoutra/db';
-import { publishTenantJob, tableRunJob, type Boss } from '@scoutra/queue';
+import { currentCostMode, planFor, publishTenantJob, tableRunJob, type Boss } from '@scoutra/queue';
 import { z } from 'zod';
 import { COSTS_MC, assertBalance, charge, type Mode } from './billing';
 import { enrichCompany, type SiteReader } from './enrich';
@@ -130,6 +133,7 @@ export async function createTable(
   o: Who & { ownerOnly: string | null },
   input: z.infer<typeof tableInputSchema>,
 ) {
+  await lockOrgQuotas(tx, o.orgId);
   const t = schema.dataTables;
   const [n] = await tx.select({ n: count() }).from(t);
   if ((n?.n ?? 0) >= MAX_TABLES) throw new AppError('quota_exceeded', 'tables');
@@ -190,6 +194,7 @@ export async function addColumn(
   input: z.infer<typeof columnInputSchema>,
 ) {
   await tableOr404(tx, tableId, o.ownerOnly);
+  await lockOrgQuotas(tx, o.orgId);
   const c = schema.tableColumns;
   const [n] = await tx.select({ n: count() }).from(c).where(eq(c.tableId, tableId));
   if ((n?.n ?? 0) >= MAX_COLUMNS) throw new AppError('quota_exceeded', 'colonnes');
@@ -305,7 +310,13 @@ async function loadRows(
 
 export async function getTable(
   tx: Transaction,
-  o: { orgId: string; keyring: Keyring; hashKey: Buffer; ownerOnly: string | null },
+  o: {
+    orgId: string;
+    userId?: string;
+    keyring: Keyring;
+    hashKey: Buffer;
+    ownerOnly: string | null;
+  },
   id: string,
   page = { limit: 200, offset: 0 },
 ) {
@@ -358,6 +369,21 @@ export async function getTable(
   );
   const visible = (v: string | null) =>
     v && ((v.includes('@') && sup.contact('email', v)) || sup.contact('phone', v)) ? null : v;
+  const shown =
+    columns.some((c) => c.kind === 'cascade' || c.kind === 'formula') ||
+    columns.some((c) =>
+      ['email', 'phone'].includes(fieldOf(c.name, (c.config as { field?: string }).field) ?? ''),
+    );
+  if (shown && loaded.length)
+    await writeAudit(tx, {
+      orgId: o.orgId,
+      actorType: 'user',
+      actorUserId: o.userId,
+      action: 'prospect.contacts_viewed',
+      targetType: 'data_table',
+      targetId: table.id,
+      metadata: { rows: loaded.length },
+    });
   return {
     id: table.id,
     name: table.name,
@@ -548,6 +574,24 @@ async function cascade(
   return { value: null, source: null, state: 'not_found', costMc: 0 };
 }
 
+/** Refus d'un appel IA : garde-fou de coût réel ou plafond du jour (revue M4). */
+async function aiBlocked(deps: TableDeps, orgId: string): Promise<string | null> {
+  if (deps.mode === 'license') return null;
+  return withTenant(deps.db, { orgId }, async (tx) => {
+    const now = new Date();
+    if ((await currentCostMode(tx, deps.mode, now)) === 'free_only') return 'cost_guard';
+    const u = schema.usageEvents;
+    const [today] = await tx
+      .select({ n: count() })
+      .from(u)
+      .where(
+        and(eq(u.source, 'table_column'), gte(u.createdAt, new Date(now.setUTCHours(0, 0, 0, 0)))),
+      );
+    const { plan } = await planFor(tx, new Date());
+    return (today?.n ?? 0) >= plan.aiCellsPerDay ? 'daily_cap' : null;
+  });
+}
+
 async function askAi(
   deps: TableDeps,
   column: Column,
@@ -638,12 +682,20 @@ export async function runTableBatch(
       if (row) {
         // Solde vérifié AVANT le travail : pas de résultat produit sans pouvoir le débiter.
         await assertBalance(deps.db, deps.mode, orgId, cellPriceMc(loaded.column));
-        found =
-          loaded.column.kind === 'ai'
+        const blocked = loaded.column.kind === 'ai' ? await aiBlocked(deps, orgId) : null;
+        found = blocked
+          ? { value: null, source: blocked, state: 'error', costMc: 0 }
+          : loaded.column.kind === 'ai'
             ? await askAi(deps, loaded.column, row.values)
-            : await cascade(deps, orgId, loaded.country, loaded.column, row.values);
+            : // Un particulier n'est jamais traité comme une entreprise (revue B7).
+              isIndividualKind(row.prospect.kind)
+              ? { value: null, source: 'individual', state: 'not_found', costMc: 0 }
+              : await cascade(deps, orgId, loaded.country, loaded.column, row.values);
       }
     } catch (err) {
+      // Un appel IA en échec est compté aussi (coût réel et plafond du jour).
+      const usage = usageOfError(err);
+      if (usage) found = { ...found, usage };
       exhausted = isAppError(err) && err.code === 'insufficient_credits';
       if (exhausted)
         found = { value: null, source: 'insufficient_credits', state: 'error', costMc: 0 };

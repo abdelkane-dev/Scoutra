@@ -30,6 +30,7 @@ import {
   eq,
   gte,
   inArray,
+  lockOrgQuotas,
   lt,
   schema,
   sql,
@@ -49,6 +50,7 @@ import {
   newState,
   newVerifier,
   refreshTokens,
+  revokeGoogleToken,
   safeMailHttp,
   sendMime,
   type MailHttp,
@@ -189,14 +191,17 @@ export async function finishConnect(
 
 const dayStart = () => new Date(new Date().setUTCHours(0, 0, 0, 0));
 
-async function sentToday(tx: Transaction, mailboxId: string) {
+/** Empreinte de l'adresse d'envoi (plafond indépendant des reconnexions et des membres). */
+const fromHashOf = (email: string) => sha256Hex(email.trim().toLowerCase());
+
+async function sentToday(tx: Transaction, email: string) {
   const s = schema.sentEmails;
   const [r] = await tx
     .select({ n: count() })
     .from(s)
     .where(
       and(
-        eq(s.mailboxId, mailboxId),
+        eq(s.fromHash, fromHashOf(email)),
         gte(s.createdAt, dayStart()),
         inArray(s.status, ['sending', 'sent']),
       ),
@@ -215,7 +220,7 @@ export async function listMailboxes(tx: Transaction, userId: string) {
       provider: b.provider,
       email: b.email,
       status: b.status,
-      sentToday: await sentToday(tx, b.id),
+      sentToday: await sentToday(tx, b.email),
       dailyLimit: b.dailyLimit,
       canExportSheets: b.scopes.includes(SHEETS_SCOPE),
     });
@@ -227,7 +232,7 @@ export async function deleteMailbox(tx: Transaction, o: Who, id: string) {
   const [row] = await tx
     .delete(m)
     .where(and(eq(m.id, id), eq(m.userId, o.userId)))
-    .returning({ id: m.id });
+    .returning({ id: m.id, provider: m.provider, tokens: m.tokens });
   if (!row) throw new AppError('not_found');
   await writeAudit(tx, {
     orgId: o.orgId,
@@ -237,6 +242,28 @@ export async function deleteMailbox(tx: Transaction, o: Who, id: string) {
     targetType: 'mailbox',
     targetId: id,
   });
+  return row;
+}
+
+/**
+ * Déconnexion : ligne supprimée puis jeton révoqué chez Google (revue B2). Microsoft n'offre pas
+ * de révocation par jeton : l'utilisateur retire l'application depuis son compte.
+ */
+export async function disconnectMailbox(deps: MailDeps, o: Who, id: string): Promise<void> {
+  const row = await withTenant(deps.db, o, (tx) => deleteMailbox(tx, o, id));
+  if (row.provider !== 'google') return;
+  try {
+    const { refreshToken } = JSON.parse(
+      decryptSecret(
+        row.tokens as EncryptedSecret,
+        { orgId: o.orgId, purpose: tokenPurpose },
+        deps.keyring,
+      ),
+    ) as { refreshToken: string };
+    await revokeGoogleToken(deps.http ?? safeMailHttp, refreshToken);
+  } catch {
+    console.warn('[mail] révocation du jeton impossible');
+  }
 }
 
 async function mailboxOr404(tx: Transaction, userId: string, id: string) {
@@ -298,6 +325,21 @@ async function recipientFor(deps: MailDeps, tx: Transaction, actor: Actor, prosp
   const [org] = await tx.select().from(schema.organizations);
   const refuse = (reason: string) => ({ ok: false as const, reason, pr, org: org! });
   if (pr.status === 'suppressed') return refuse('opposition');
+  // Mission avec validation humaine : pas d'envoi avant approbation, jamais après rejet (B3).
+  const [pending] = await tx
+    .select({ id: schema.missionRuns.id })
+    .from(schema.missionRuns)
+    .innerJoin(schema.missions, eq(schema.missions.id, schema.missionRuns.missionId))
+    .where(
+      and(
+        eq(schema.missionRuns.campaignId, pr.campaignId ?? '00000000-0000-0000-0000-000000000000'),
+        eq(schema.missions.validateProspects, true),
+        sql`not exists (select 1 from today_actions a where a.prospect_id = ${pr.id}
+              and a.action = 'approved')`,
+      ),
+    )
+    .limit(1);
+  if (pending) return refuse('not_approved');
   if (isIndividualKind(pr.kind)) return refuse('individual_without_consent');
   const decision = evaluate({
     recipientCountry: pr.countryCode,
@@ -357,7 +399,10 @@ export function optOutToken(hashKey: Buffer, orgId: string, valueHash: string): 
 }
 
 export function readOptOutToken(hashKey: Buffer, token: string) {
-  const [payload = '', mac = ''] = token.split('.');
+  const parts = token.split('.');
+  // Exactement deux segments : rien ne peut être ajouté après la signature (revue M1).
+  if (parts.length !== 2) return null;
+  const [payload = '', mac = ''] = parts;
   const expected = Buffer.from(sign(hashKey, payload));
   const got = Buffer.from(mac);
   if (got.length !== expected.length || !timingSafeEqual(got, expected)) return null;
@@ -425,7 +470,8 @@ export async function sendEmail(
     if (box.status !== 'connected') throw new AppError('conflict', 'boîte à reconnecter');
     const r = await recipientFor(deps, tx, actor, input.prospectId);
     if (!r.ok) throw new AppError('forbidden', r.reason);
-    if ((await sentToday(tx, box.id)) >= box.dailyLimit)
+    await lockOrgQuotas(tx, actor.orgId);
+    if ((await sentToday(tx, box.email)) >= box.dailyLimit)
       throw new AppError('quota_exceeded', 'plafond quotidien de la boîte');
     const [dup] = await tx
       .select({ id: s.id })
@@ -446,6 +492,7 @@ export async function sendEmail(
         prospectId: input.prospectId,
         userId: actor.userId,
         contentHash,
+        fromHash: fromHashOf(box.email),
       })
       .returning({ id: s.id });
     return { box, r, sentId: row!.id };

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AppError, isoCountrySchema } from '@scoutra/core';
 import { withTenant } from '@scoutra/db';
-import { indexQuerySchema, previewIndex } from '@scoutra/platform';
+import { indexQuerySchema, previewIndex, withIndexSlot } from '@scoutra/platform';
 import { cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -15,8 +15,10 @@ const limit = { max: 60, windowMs: 60_000 };
 export const GET = apiRoute({ action: 'campaign:read', rateLimit: limit }, async ({ req, ctx }) => {
   const query = parseQuery(req, indexQuerySchema);
   const db = await appDb();
-  const out = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
-    previewIndex(db, tx, cryptoKeys().hashKey, query),
+  const out = await withIndexSlot(ctx.orgId, () =>
+    withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
+      previewIndex(db, tx, cryptoKeys().hashKey, query),
+    ),
   );
   return json(out);
 });
@@ -47,8 +49,10 @@ export const POST = apiRoute(
     );
     if (!query.success) throw new AppError('invalid_input', 'cible');
     const db = await appDb();
-    const out = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
-      previewIndex(db, tx, cryptoKeys().hashKey, query.data, body.limit),
+    const out = await withIndexSlot(ctx.orgId, () =>
+      withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
+        previewIndex(db, tx, cryptoKeys().hashKey, query.data, body.limit),
+      ),
     );
     return json(out);
   },

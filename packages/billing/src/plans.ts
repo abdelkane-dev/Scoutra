@@ -26,6 +26,8 @@ export interface PlanConfig {
   interpretationsPerDay: number;
   /** Requêtes par minute et par clé sur l'API publique ; 0 : pas d'accès à l'API. */
   apiRequestsPerMinute: number;
+  /** Appels IA des colonnes de tables par jour (réponses vides comprises). */
+  aiCellsPerDay: number;
 }
 
 export const PLANS: Record<PlanCode, PlanConfig> = {
@@ -45,6 +47,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     pipeline: false,
     interpretationsPerDay: 5,
     apiRequestsPerMinute: 0,
+    aiCellsPerDay: 20,
   },
   research: {
     code: 'research',
@@ -61,6 +64,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     pipeline: false,
     interpretationsPerDay: 20,
     apiRequestsPerMinute: 60,
+    aiCellsPerDay: 300,
   },
   pipeline: {
     code: 'pipeline',
@@ -77,6 +81,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     pipeline: true,
     interpretationsPerDay: 50,
     apiRequestsPerMinute: 120,
+    aiCellsPerDay: 1000,
   },
   // Offres API (concept v2 §6).
   api_scale: {
@@ -94,6 +99,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     pipeline: true,
     interpretationsPerDay: 200,
     apiRequestsPerMinute: 300,
+    aiCellsPerDay: 5000,
   },
   api_volume: {
     code: 'api_volume',
@@ -110,6 +116,7 @@ export const PLANS: Record<PlanCode, PlanConfig> = {
     pipeline: true,
     interpretationsPerDay: 500,
     apiRequestsPerMinute: 600,
+    aiCellsPerDay: 15000,
   },
 };
 

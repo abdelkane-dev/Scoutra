@@ -212,7 +212,7 @@ async function settleIdempotency(
   });
 }
 
-async function readBody(req: Request): Promise<string> {
+export async function readBody(req: Request, max = MAX_BODY): Promise<string> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = req.body?.getReader();
@@ -221,7 +221,7 @@ async function readBody(req: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) {
+    if (size > max) {
       await reader.cancel();
       throw new AppError('invalid_input', 'corps trop volumineux');
     }

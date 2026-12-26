@@ -47,11 +47,18 @@ import {
   previewIndex,
   suppressionFor,
   toPlaceFilters,
+  withIndexSlot,
 } from '../index-service';
 import { createMission, getMission, listMissions, listRuns, missionInputSchema } from '../missions';
 import { todayQueue } from '../today';
 import { usageSummary } from '../tokens';
-import { createWebhook, deleteWebhook, listWebhooks, webhookInputSchema } from '../webhooks';
+import {
+  assertEventScopes,
+  createWebhook,
+  deleteWebhook,
+  listWebhooks,
+  webhookInputSchema,
+} from '../webhooks';
 import { route, type Caller, type Route } from './types';
 
 export const actorFor = (c: Caller): Actor => ({
@@ -187,7 +194,9 @@ export const ROUTES: Route[] = [
     action: 'campaign:read',
     summary: 'Nombre d’entreprises correspondant aux filtres (gratuit)',
     query: indexQuerySchema,
-    handler: async ({ deps, query }) => ({ data: await countIndex(deps.db, query) }),
+    handler: async ({ deps, caller, query }) => ({
+      data: await withIndexSlot(caller.orgId, () => countIndex(deps.db, query)),
+    }),
   }),
   route({
     method: 'GET',
@@ -197,9 +206,11 @@ export const ROUTES: Route[] = [
     summary: 'Aperçu gratuit (20 fiches, coordonnées masquées)',
     query: indexQuerySchema,
     handler: async ({ deps, caller, query }) =>
-      withTenant(deps.db, tenant(caller), async (tx) => ({
-        data: await previewIndex(deps.db, tx, deps.hashKey, query),
-      })),
+      withIndexSlot(caller.orgId, () =>
+        withTenant(deps.db, tenant(caller), async (tx) => ({
+          data: await previewIndex(deps.db, tx, deps.hashKey, query),
+        })),
+      ),
   }),
   route({
     method: 'POST',
@@ -213,10 +224,9 @@ export const ROUTES: Route[] = [
       if (at === null)
         throw new AppError('invalid_input', 'curseur', [{ path: 'cursor', code: 'invalid' }]);
       await assertBalance(deps.db, deps.mode, caller.orgId, COSTS_MC.indexRecord);
-      const rows = await searchPlaces(deps.db, toPlaceFilters(body.filters), {
-        limit: body.limit,
-        after: at,
-      });
+      const rows = await withIndexSlot(caller.orgId, () =>
+        searchPlaces(deps.db, toPlaceFilters(body.filters), { limit: body.limit, after: at }),
+      );
       const last = rows.at(-1);
       return withTenant(deps.db, tenant(caller), async (tx) => {
         const sup = await suppressionFor(tx, deps.hashKey, rows);
@@ -339,6 +349,7 @@ export const ROUTES: Route[] = [
       const r = await bulkResults(deps.db, deps.keyring, caller.orgId, idParam(params.id), {
         after: at ? at.p : -1,
         limit: query.limit,
+        hashKey: deps.hashKey,
       });
       return {
         data: { items: r.items, nextCursor: r.next === null ? null : encodeCursor({ p: r.next }) },
@@ -471,7 +482,7 @@ export const ROUTES: Route[] = [
     handler: async ({ deps, caller, body }) =>
       withTenant(deps.db, tenant(caller), async (tx) => ({
         status: 201,
-        data: await createMission(tx, tenant(caller), body),
+        data: await createMission(tx, { ...tenant(caller), mode: deps.mode }, body),
       })),
   }),
   route({
@@ -743,11 +754,18 @@ export const ROUTES: Route[] = [
     action: 'integration:manage',
     summary: 'Abonne une adresse HTTPS à des événements (secret montré une fois)',
     body: webhookInputSchema,
-    handler: async ({ deps, caller, body }) =>
-      withTenant(deps.db, tenant(caller), async (tx) => ({
+    handler: async ({ deps, caller, body }) => {
+      // Recevoir des fiches exige la portée de lecture correspondante (revue H2).
+      assertEventScopes(caller.scopes, body.events);
+      return withTenant(deps.db, tenant(caller), async (tx) => ({
         status: 201,
-        data: await createWebhook(tx, { ...tenant(caller), keyring: deps.keyring }, body),
-      })),
+        data: await createWebhook(
+          tx,
+          { ...tenant(caller), keyring: deps.keyring, tokenId: caller.tokenId },
+          body,
+        ),
+      }));
+    },
   }),
   route({
     method: 'DELETE',

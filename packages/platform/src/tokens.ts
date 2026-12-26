@@ -9,12 +9,14 @@ import {
   eq,
   gte,
   isNull,
+  lockOrgQuotas,
   schema,
   sql,
   writeAudit,
   type Transaction,
 } from '@scoutra/db';
 import { z } from 'zod';
+import { disableTokenWebhooks } from './webhooks';
 
 export const API_SCOPES = [
   'index:read',
@@ -77,6 +79,7 @@ export async function createToken(
   o: { orgId: string; userId: string },
   input: z.infer<typeof tokenInputSchema>,
 ) {
+  await lockOrgQuotas(tx, o.orgId);
   const t = schema.apiTokens;
   const [n] = await tx.select({ n: count() }).from(t).where(isNull(t.revokedAt));
   if ((n?.n ?? 0) >= MAX_ACTIVE_TOKENS) throw new AppError('quota_exceeded', 'clés actives');
@@ -114,6 +117,7 @@ export async function rotateToken(
     .where(and(eq(t.id, id), isNull(t.revokedAt)))
     .returning();
   if (!row) throw new AppError('not_found');
+  await disableTokenWebhooks(tx, id);
   await audit(tx, o, 'api_token.rotated', id);
   return { key: tokenView(row), secret };
 }
@@ -130,6 +134,7 @@ export async function revokeToken(
     .where(and(eq(t.id, id), isNull(t.revokedAt)))
     .returning({ id: t.id });
   if (!row) throw new AppError('not_found');
+  await disableTokenWebhooks(tx, id);
   await audit(tx, o, 'api_token.revoked', id);
 }
 

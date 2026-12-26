@@ -361,8 +361,10 @@ describe.skipIf(!info.available)('serveur MCP', () => {
       name: 'check_contact_rules',
       arguments: { country: 'FR', audience: 'individual' },
     });
-    const data = JSON.parse(out.body.result.content[0].text) as {
-      channels: { channel: string; allowed: boolean }[];
+    const { data } = JSON.parse(out.body.result.content[0].text) as {
+      data: {
+        channels: { channel: string; allowed: boolean }[];
+      };
     };
     expect(data.channels.find((c) => c.channel === 'email')!.allowed).toBe(false);
   });

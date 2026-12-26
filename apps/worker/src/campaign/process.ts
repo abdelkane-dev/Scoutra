@@ -78,14 +78,16 @@ export async function handleProcess(
       pr,
       spec: await latestSpec(tx, c.id),
       org: await loadOrg(tx),
-      // Mission : son objectif décrit la CIBLE, pas l'offre de l'expéditeur.
-      fromMission: !!(
-        await tx
-          .select({ id: schema.missionRuns.id })
-          .from(schema.missionRuns)
-          .where(eq(schema.missionRuns.campaignId, c.id))
-          .limit(1)
-      ).length,
+      // Mission : son objectif décrit la CIBLE, pas l'offre ; validation humaine éventuelle.
+      mission:
+        (
+          await tx
+            .select({ validate: schema.missions.validateProspects })
+            .from(schema.missionRuns)
+            .innerJoin(schema.missions, eq(schema.missions.id, schema.missionRuns.missionId))
+            .where(eq(schema.missionRuns.campaignId, c.id))
+            .limit(1)
+        )[0] ?? null,
       plan: await planFor(tx, deps.now()),
     };
   });
@@ -368,7 +370,7 @@ export async function handleProcess(
       decision: best.decision,
       sender: {
         name: org.name,
-        offer: loaded.fromMission ? '' : c.promptText.slice(0, 600),
+        offer: loaded.mission ? '' : c.promptText.slice(0, 600),
         linkDomains: org.websiteDomain ? [org.websiteDomain] : [],
       },
       prospect: {
@@ -504,7 +506,9 @@ export async function handleProcess(
       await emitEvent(tx, orgId, 'message.drafted', { prospectId: pr.id, messageId: m!.id });
     }
     if (delivered) {
-      await emitEvent(tx, orgId, 'prospect.delivered', { prospectId: pr.id });
+      // Validation humaine : annoncé après approbation seulement (revue B3).
+      if (!loaded.mission?.validate)
+        await emitEvent(tx, orgId, 'prospect.delivered', { prospectId: pr.id });
       if (signals.length) await emitEvent(tx, orgId, 'signal.detected', { prospectId: pr.id });
     }
     // Automatisations internes du prospect livré (assigner, tâche, étape, notifier).
