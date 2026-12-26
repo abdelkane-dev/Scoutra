@@ -855,32 +855,4 @@ export const v2En: Widen<typeof v2Fr> = {
     dnsOk: 'SPF, DKIM and DMARC in place',
     dnsMissing: 'To set up: {records}',
   },
-  catalog: {
-    title: 'Connect your tools',
-    lede: 'What is connected today, and what is coming. No status is simulated.',
-    state: {
-      available: 'Available',
-      setup: 'To set up',
-      soon: 'Soon',
-      unavailable: 'Unavailable on this server',
-    },
-    open: 'Set up',
-    groups: { build: 'Automate and build', work: 'Work tools', crm: 'CRM' },
-    items: {
-      api: { name: 'API v1', body: 'Scoped keys, quotas, interactive documentation.' },
-      webhooks: { name: 'Webhooks', body: 'Signed events to your HTTPS endpoints.' },
-      n8n: { name: 'n8n', body: 'Community node and flow templates to import.' },
-      mcp: { name: 'AI assistant (MCP)', body: 'Claude, Cursor and any MCP client, read-only.' },
-      sheets: { name: 'Google Sheets', body: 'Export a list or a table to a sheet.' },
-      gmail: { name: 'Gmail', body: 'Send an approved message from your inbox, one at a time.' },
-      outlook: {
-        name: 'Outlook',
-        body: 'Send an approved message from your inbox, one at a time.',
-      },
-      hubspot: { name: 'HubSpot', body: 'Two-way prospect sync.' },
-      pipedrive: { name: 'Pipedrive', body: 'Two-way prospect sync.' },
-      slack: { name: 'Slack', body: 'Mission alerts and new prospects in a channel.' },
-    },
-    soonNote: 'Google and Microsoft connections require publisher verification before opening.',
-  },
 };

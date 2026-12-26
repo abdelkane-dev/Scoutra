@@ -1,3 +1,4 @@
+import { hubEn } from './hub.en';
 import { uiEn } from './ui.en';
 import { v2En } from './v2.en';
 import type { Messages } from '../types';
@@ -1840,4 +1841,5 @@ export const en: Messages = {
   // </ui:crm>
   ui: uiEn,
   v2: v2En,
+  hub: hubEn,
 };

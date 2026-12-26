@@ -216,7 +216,6 @@ export const SECTIONS: NavSection[] = [
         href: '/integrations',
         label: 'app.nav.integrations',
         icon: Plug,
-        perm: ['integration:manage', 'apikey:manage'],
       },
       {
         id: 'compliance',

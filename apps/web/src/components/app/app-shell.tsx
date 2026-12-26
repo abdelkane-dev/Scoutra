@@ -14,6 +14,8 @@ import {
   PanelLeft,
   SunMoon,
   MoreHorizontal,
+  Plug,
+  Waypoints,
 } from 'lucide-react';
 import {
   CommandDialog,
@@ -46,6 +48,7 @@ import { useApi } from '@/lib/use-api';
 import type { ApiProspectItem } from '@/lib/api-types';
 import { LogoMark } from '@/components/brand/logo';
 import { applyTheme, resolvedTheme } from '@/lib/theme';
+import { HUB, type HubCatalog } from '@/lib/hub-api';
 import { ALL_ITEMS } from './nav-config';
 import {
   NavLink,
@@ -70,6 +73,7 @@ function isTyping(e: KeyboardEvent) {
 const TWO_FA_LABELS: Partial<Record<string, MessageKey>> = {
   'prospect:export': 'app.nav.exports',
   'apikey:manage': 'app.nav.integrations',
+  'integration:manage': 'app.nav.integrations',
   'member:invite': 'app.shell.inviteMember',
   'billing:manage': 'app.nav.settings',
   'compliance:manage': 'app.nav.compliance',
@@ -106,6 +110,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? '/api/prospects?delivered=true&sort=recent&limit=8'
       : null,
   );
+
+  // Catalogue réel des connecteurs, chargé à l'ouverture de la palette.
+  const hub = useApi<HubCatalog>(palette ? HUB.connectors : null);
 
   // Raccourcis : ⌘K / Ctrl+K, « ? », et « G puis lettre » (façon Linear).
   React.useEffect(() => {
@@ -394,6 +401,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </CommandItem>
                 );
               })}
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading={t('hub.palette.group')}>
+              <CommandItem onSelect={() => go('/integrations')}>
+                <Plug aria-hidden strokeWidth={1.75} />
+                {t('hub.palette.connect')}
+              </CommandItem>
+              <CommandItem onSelect={() => go('/integrations?view=flows')}>
+                <Waypoints aria-hidden strokeWidth={1.75} />
+                {t('hub.palette.flows')}
+              </CommandItem>
+              {(hub.data?.items ?? []).map((c) => (
+                <CommandItem
+                  key={c.id}
+                  value={`${c.name} ${t(`hub.categories.${c.category}`)} ${c.id}`}
+                  onSelect={() => go(`/integrations/${c.id}`)}
+                >
+                  <span className="font-medium text-ink">{c.name}</span>
+                  <span className="truncate text-ink-3">{t(`hub.categories.${c.category}`)}</span>
+                </CommandItem>
+              ))}
             </CommandGroup>
             {visible(['prospect:read']) ? (
               <>

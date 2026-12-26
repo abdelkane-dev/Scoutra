@@ -1,3 +1,4 @@
+import { hubFr } from './hub.fr';
 import { uiFr } from './ui.fr';
 import { v2Fr } from './v2.fr';
 /**
@@ -1866,4 +1867,5 @@ export const fr = {
   // </ui:crm>
   ui: uiFr,
   v2: v2Fr,
+  hub: hubFr,
 } as const;

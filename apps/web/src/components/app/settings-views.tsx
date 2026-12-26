@@ -46,6 +46,7 @@ const NAV = [
   ['security', '/settings/security'],
   ['billing', '/settings/billing'],
   ['license', '/settings/license'],
+  ['integrations', '/integrations'],
   ['developers', '/settings/developers'],
 ] as const;
 
@@ -72,7 +73,11 @@ export function SettingsNav() {
             pathname === href && 'bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)]',
           )}
         >
-          {k === 'developers' ? t('v2.nav.settingsDevelopers') : t(`prefs.nav.${k}`)}
+          {k === 'developers'
+            ? t('v2.nav.settingsDevelopers')
+            : k === 'integrations'
+              ? t('hub.title')
+              : t(`prefs.nav.${k}`)}
         </Link>
       ))}
     </nav>

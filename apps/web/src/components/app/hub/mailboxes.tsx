@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import Link from 'next/link';
 import { Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
 import {
   Badge,
@@ -17,148 +16,17 @@ import {
   Panel,
   PanelHeader,
   PanelTitle,
-  SkeletonRows,
   Status,
-  buttonVariants,
-  cn,
   toast,
 } from '@scoutra/ui';
 import { apiSend } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
 import { safeHref } from '@/lib/safe-url';
-import { V2, useV2, type Mailbox } from '@/lib/v2-api';
+import { V2, type useV2, type Mailbox } from '@/lib/v2-api';
 import { usePerm } from '../app-provider';
-import { Confirm } from './shared';
+import { Confirm } from '../v2/shared';
 
-type State = 'available' | 'setup' | 'soon' | 'unavailable';
-const ITEMS = {
-  build: ['api', 'webhooks', 'n8n', 'mcp'],
-  work: ['gmail', 'outlook', 'sheets'],
-  crm: ['hubspot', 'pipedrive', 'slack'],
-} as const;
-type Item = (typeof ITEMS)[keyof typeof ITEMS][number];
-const HREF: Partial<Record<Item, string>> = {
-  api: '/settings/developers#keys',
-  webhooks: '/settings/developers#webhooks',
-  n8n: '/settings/developers#n8n',
-  mcp: '/settings/developers#mcp',
-  gmail: '#boites',
-  outlook: '#boites',
-  sheets: '#boites',
-};
-
-/**
- * Catalogue d'intégrations : l'état vient des routes réellement présentes sur ce serveur
- * (aucun « connecté » simulé). Ce qui n'existe pas encore est marqué « Bientôt ».
- */
-export function ConnectCatalog() {
-  const t = useT();
-  const keys = useV2<{ items: unknown[] }>(V2.keys);
-  const hooks = useV2<{ items: unknown[] }>(V2.webhooks);
-  const boxes = useV2<{ items: Mailbox[]; providers?: string[] }>(V2.mailboxes);
-  const state = (i: Item): State => {
-    switch (i) {
-      case 'api':
-      case 'n8n':
-      case 'mcp':
-        return keys.unavailable
-          ? 'soon'
-          : (keys.data?.items.length ?? 0) > 0
-            ? 'available'
-            : 'setup';
-      case 'webhooks':
-        return hooks.unavailable
-          ? 'soon'
-          : (hooks.data?.items.length ?? 0) > 0
-            ? 'available'
-            : 'setup';
-      case 'gmail':
-      case 'outlook': {
-        if (boxes.unavailable) return 'soon';
-        const p = i === 'gmail' ? 'google' : 'microsoft';
-        return boxes.data?.items.some((b) => b.provider === p && b.status === 'connected')
-          ? 'available'
-          : 'setup';
-      }
-      case 'sheets':
-        if (boxes.unavailable) return 'soon';
-        if (boxes.data?.items.some((b) => b.canExportSheets)) return 'available';
-        return boxes.data?.providers?.includes('google') ? 'setup' : 'soon';
-      default:
-        return 'soon';
-    }
-  };
-  const loading = keys.loading || hooks.loading || boxes.loading;
-  const tone = { available: 'ok', setup: 'warn', soon: 'none', unavailable: 'bad' } as const;
-  return (
-    <section aria-labelledby="h-catalog" className="grid gap-4">
-      <div className="grid gap-1">
-        <h2 id="h-catalog" className="t-heading-20">
-          {t('v2.catalog.title')}
-        </h2>
-        <p className="max-w-[72ch] text-copy-14 text-ink-2">{t('v2.catalog.lede')}</p>
-      </div>
-      {loading ? (
-        <Panel>
-          <SkeletonRows rows={4} />
-        </Panel>
-      ) : (
-        (Object.keys(ITEMS) as (keyof typeof ITEMS)[]).map((g) => (
-          <div key={g} className="grid gap-2">
-            <h3 className="text-label-13 text-ink-3">{t(`v2.catalog.groups.${g}`)}</h3>
-            <ul
-              className={cn(
-                'grid gap-px overflow-hidden rounded-lg border border-line bg-line',
-                ITEMS[g].length === 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3',
-              )}
-            >
-              {ITEMS[g].map((i) => {
-                const st = state(i);
-                const href = HREF[i];
-                return (
-                  <li
-                    key={i}
-                    className={cn(
-                      'grid content-between gap-3 bg-surface p-4',
-                      st === 'soon' && 'bg-canvas',
-                    )}
-                  >
-                    <div className="grid gap-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-label-14 font-semibold">
-                          {t(`v2.catalog.items.${i}.name`)}
-                        </p>
-                        <Status tone={tone[st]} soft>
-                          {t(`v2.catalog.state.${st}`)}
-                        </Status>
-                      </div>
-                      <p className="text-copy-14 text-ink-2">{t(`v2.catalog.items.${i}.body`)}</p>
-                    </div>
-                    {href && st !== 'soon' ? (
-                      <Link
-                        href={href}
-                        className={cn(
-                          buttonVariants({ variant: 'secondary', size: 'sm' }),
-                          'justify-self-start',
-                        )}
-                      >
-                        {t('v2.catalog.open')}
-                      </Link>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))
-      )}
-      <p className="text-label-12 font-normal text-ink-3">{t('v2.catalog.soonNote')}</p>
-      <Mailboxes boxes={boxes} />
-    </section>
-  );
-}
-
-function Mailboxes({
+export function Mailboxes({
   boxes,
 }: {
   boxes: ReturnType<typeof useV2<{ items: Mailbox[]; providers?: string[] }>>;

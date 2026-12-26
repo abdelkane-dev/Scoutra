@@ -876,37 +876,4 @@ export const v2Fr = {
     dnsOk: 'SPF, DKIM et DMARC en place',
     dnsMissing: 'À configurer : {records}',
   },
-  catalog: {
-    title: 'Connecter vos outils',
-    lede: 'Ce qui est branché aujourd’hui, et ce qui arrive. Aucun état n’est simulé.',
-    state: {
-      available: 'Disponible',
-      setup: 'À configurer',
-      soon: 'Bientôt',
-      unavailable: 'Indisponible sur ce serveur',
-    },
-    open: 'Configurer',
-    groups: {
-      build: 'Automatiser et développer',
-      work: 'Outils de travail',
-      crm: 'CRM',
-    },
-    items: {
-      api: { name: 'API v1', body: 'Clés à portées, quotas, documentation interactive.' },
-      webhooks: { name: 'Webhooks', body: 'Événements signés vers vos adresses HTTPS.' },
-      n8n: { name: 'n8n', body: 'Nœud communautaire et modèles de flux à importer.' },
-      mcp: { name: 'Assistant IA (MCP)', body: 'Claude, Cursor et tout client MCP, en lecture.' },
-      sheets: { name: 'Google Sheets', body: 'Exporter une liste ou une table vers une feuille.' },
-      gmail: { name: 'Gmail', body: 'Envoyer un message validé depuis votre boîte, un par un.' },
-      outlook: {
-        name: 'Outlook',
-        body: 'Envoyer un message validé depuis votre boîte, un par un.',
-      },
-      hubspot: { name: 'HubSpot', body: 'Synchronisation des prospects dans les deux sens.' },
-      pipedrive: { name: 'Pipedrive', body: 'Synchronisation des prospects dans les deux sens.' },
-      slack: { name: 'Slack', body: 'Alertes de mission et nouveaux prospects dans un canal.' },
-    },
-    soonNote:
-      'Les connexions Google et Microsoft demandent une vérification de l’éditeur avant ouverture.',
-  },
 };
