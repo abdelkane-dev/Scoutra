@@ -533,6 +533,7 @@ export function BillingSettings() {
     return (
       <Panel>
         <EmptyState
+          art="none"
           title={t('crm.loadError')}
           action={<Button onClick={b.reload}>{t('crm.retry')}</Button>}
         />

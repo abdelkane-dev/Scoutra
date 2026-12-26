@@ -9,7 +9,6 @@ import {
   Eye,
   Radio,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -38,6 +37,7 @@ import type {
 } from '@/lib/api-types';
 import { AgentSteps, HBar, Sparkline } from './bits';
 import { useApp, usePerm } from './app-provider';
+import { TraceIcon } from '@/components/brand/trace-icon';
 
 const RUNNING = ['interpreting', 'awaiting_confirmation', 'running', 'paused'];
 
@@ -66,7 +66,7 @@ export function AskBar() {
       }}
       className="group relative flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] focus-within:border-ink-3 focus-within:shadow-[0_0_0_4px_var(--accent-soft)]"
     >
-      <Sparkles className="size-5 shrink-0 text-accent-text" strokeWidth={1.75} aria-hidden />
+      <TraceIcon className="size-5 shrink-0 text-accent-text" />
       <label htmlFor="ask" className="sr-only">
         {t('ui.home.askLabel')}
       </label>
@@ -131,7 +131,7 @@ interface AttentionItem {
   countryCode?: string | null;
 }
 
-const KIND_ICON = { campaign: Sparkles, task: CalendarClock, signal: Radio } as const;
+const KIND_ICON = { campaign: TraceIcon, task: CalendarClock, signal: Radio } as const;
 
 /** File d'attention : ce qui mérite d'être traité maintenant, classé (agents en cours, relances, signaux). */
 function AttentionList({
@@ -158,6 +158,7 @@ function AttentionList({
         <Loading />
       ) : items.length === 0 ? (
         <EmptyState
+          art="trace"
           title={t('ui.home.attentionEmpty')}
           action={
             can('campaign:write') ? (
@@ -195,7 +196,7 @@ function AttentionList({
                       it.kind === 'campaign' && 'bg-accent-soft text-accent-text',
                     )}
                   >
-                    <Icon className="size-3.5" strokeWidth={2} aria-hidden />
+                    <Icon className="size-3.5" strokeWidth={2} />
                   </span>
                 )}
                 <Link href={it.href} className="min-w-0">
@@ -471,9 +472,12 @@ export function HomeDashboard({ suggested }: { suggested: string[] }) {
       : {
           label: t('home.kpi.credits'),
           value: credits.data?.balance !== undefined ? fmt.n(credits.data.balance) : '…',
-          note: credits.data?.plan
-            ? t('home.kpi.ofTotal', { total: fmt.n(credits.data.plan.monthlyCredits) })
-            : t('ui.home.creditsNote'),
+          note:
+            credits.data?.balance === 0 && !credits.data.buckets?.length
+              ? t('ui.shell.trialHint')
+              : credits.data?.plan
+                ? t('home.kpi.ofTotal', { total: fmt.n(credits.data.plan.monthlyCredits) })
+                : t('ui.home.creditsNote'),
         },
   ];
 

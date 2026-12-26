@@ -85,6 +85,7 @@ function Loading({ error, reload }: { error: unknown; reload: () => void }) {
     <Panel>
       {error ? (
         <EmptyState
+          art="none"
           title={t('crm.loadError')}
           action={<Button onClick={reload}>{t('crm.retry')}</Button>}
         />
@@ -248,7 +249,9 @@ export function SavedSearchesView() {
         />
       ) : (
         <Panel>
-          <EmptyState title={t('crm.empty.saved')}>{t('crm.empty.savedBody')}</EmptyState>
+          <EmptyState art="search" title={t('crm.empty.saved')}>
+            {t('crm.empty.savedBody')}
+          </EmptyState>
         </Panel>
       )}
       <Dialog open={create} onOpenChange={setCreate}>
@@ -425,6 +428,7 @@ export function CampaignsView() {
     return (
       <Panel>
         <EmptyState
+          art="search"
           title={t('crm.empty.campaigns')}
           action={
             can('campaign:write') ? (
@@ -505,7 +509,9 @@ export function SignalsView() {
         <Loading error={signals.error} reload={signals.reload} />
       ) : !signals.data?.items.length ? (
         <Panel>
-          <EmptyState title={t('crm.empty.signals')}>{t('crm.empty.signalsBody')}</EmptyState>
+          <EmptyState art="chart" title={t('crm.empty.signals')}>
+            {t('crm.empty.signalsBody')}
+          </EmptyState>
         </Panel>
       ) : (
         <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -628,7 +634,7 @@ export function AutomationsView() {
       </div>
       {!rules.data?.items.length ? (
         <Panel>
-          <EmptyState title={t('crm.empty.automations')}>
+          <EmptyState art="flow" title={t('crm.empty.automations')}>
             {t('crm.empty.automationsBody')}
           </EmptyState>
         </Panel>
@@ -909,7 +915,9 @@ export function InboxView() {
         </div>
       ) : list.length === 0 ? (
         <div className="lg:col-span-2">
-          <EmptyState title={t('crm.empty.inbox')}>{t('crm.empty.inboxBody')}</EmptyState>
+          <EmptyState art="inbox" title={t('crm.empty.inbox')}>
+            {t('crm.empty.inboxBody')}
+          </EmptyState>
         </div>
       ) : (
         <>
@@ -1152,7 +1160,9 @@ export function TasksView() {
           <Loading error={tasks.error} reload={tasks.reload} />
         ) : items.length === 0 ? (
           <Panel>
-            <EmptyState title={t('crm.empty.tasks')}>{t('crm.empty.tasksBody')}</EmptyState>
+            <EmptyState art="calendar" title={t('crm.empty.tasks')}>
+              {t('crm.empty.tasksBody')}
+            </EmptyState>
           </Panel>
         ) : (
           (['overdue', 'today', 'tomorrow', 'later'] as const).map((g) => {
@@ -1395,7 +1405,9 @@ export function SequencesView() {
         <Loading error={seqs.error} reload={seqs.reload} />
       ) : !seq ? (
         <Panel>
-          <EmptyState title={t('crm.empty.sequences')}>{t('crm.empty.sequencesBody')}</EmptyState>
+          <EmptyState art="flow" title={t('crm.empty.sequences')}>
+            {t('crm.empty.sequencesBody')}
+          </EmptyState>
         </Panel>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">

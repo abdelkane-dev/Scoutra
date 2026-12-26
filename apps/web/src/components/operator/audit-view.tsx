@@ -39,7 +39,7 @@ export function AuditView() {
           {page.loading ? (
             <SkeletonRows rows={8} />
           ) : !page.data?.items.length ? (
-            <EmptyState title={t('ui.operator.auditEmpty')} />
+            <EmptyState art="list" title={t('ui.operator.auditEmpty')} />
           ) : (
             <ol className="divide-y divide-line">
               {page.data.items.map((a) => (

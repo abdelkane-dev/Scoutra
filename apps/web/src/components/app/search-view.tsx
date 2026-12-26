@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
-import { Play, Sparkles } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { TraceIcon } from '@/components/brand/trace-icon';
 import {
   Button,
   Label,
@@ -116,7 +117,7 @@ export function SearchView({
         </h2>
         <div className="grid gap-3 px-5 pb-4 pt-5 sm:px-6">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-accent-text" strokeWidth={1.75} aria-hidden />
+            <TraceIcon className="size-4 text-accent-text" />
             <Label htmlFor="q" className="text-label-14">
               {t('search.query')}
             </Label>

@@ -89,6 +89,7 @@ function Loading({ error, reload }: { error: boolean; reload: () => void }) {
   return error ? (
     <Panel>
       <EmptyState
+        art="none"
         title={t('crm.loadError')}
         action={<Button onClick={reload}>{t('crm.retry')}</Button>}
       />
@@ -455,6 +456,7 @@ export function ProspectsView() {
         {rows.length === 0 ? (
           <Panel>
             <EmptyState
+              art="search"
               title={t('crm.empty.prospects')}
               action={
                 can('campaign:write') ? (
@@ -506,7 +508,7 @@ export function ProspectsView() {
       <TabsContent value="lists">
         {!bulk.lists.data?.items.length ? (
           <Panel>
-            <EmptyState title={t('crm.empty.lists')} />
+            <EmptyState art="list" title={t('crm.empty.lists')} />
           </Panel>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -649,7 +651,9 @@ export function LeadsView() {
   if (!rows.length)
     return (
       <Panel>
-        <EmptyState title={t('crm.empty.leads')}>{t('crm.empty.leadsBody')}</EmptyState>
+        <EmptyState art="list" title={t('crm.empty.leads')}>
+          {t('crm.empty.leadsBody')}
+        </EmptyState>
       </Panel>
     );
   return (
@@ -732,7 +736,9 @@ export function ContactsView() {
   if (!rows.length)
     return (
       <Panel>
-        <EmptyState title={t('crm.empty.contacts')}>{t('crm.empty.contactsBody')}</EmptyState>
+        <EmptyState art="team" title={t('crm.empty.contacts')}>
+          {t('crm.empty.contactsBody')}
+        </EmptyState>
       </Panel>
     );
   return (

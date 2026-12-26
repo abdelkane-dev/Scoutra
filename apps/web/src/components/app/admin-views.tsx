@@ -286,6 +286,7 @@ export function TeamView() {
         <Panel>
           {invites.length === 0 ? (
             <EmptyState
+              art="team"
               title={t('insight.team.noInvites')}
               action={
                 canInvite ? (
@@ -330,7 +331,7 @@ export function TeamView() {
       <TabsContent value="goals" className="grid gap-2">
         <Panel className="overflow-x-auto">
           {!report.data?.members?.length ? (
-            <EmptyState title={t('crm.empty.reports')} />
+            <EmptyState art="chart" title={t('crm.empty.reports')} />
           ) : (
             <table className="w-full text-copy-14">
               <thead className="bg-sunken text-left text-label-13 text-ink-3">
@@ -782,7 +783,9 @@ export function ExportsView() {
         />
       ) : (
         <Panel>
-          <EmptyState title={t('crm.empty.exports')}>{t('crm.empty.exportsBody')}</EmptyState>
+          <EmptyState art="list" title={t('crm.empty.exports')}>
+            {t('crm.empty.exportsBody')}
+          </EmptyState>
         </Panel>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
@@ -996,7 +999,7 @@ export function ComplianceView() {
           </Panel>
         ) : !supp.data?.items.length ? (
           <Panel>
-            <EmptyState title={t('crm.empty.suppressions')} />
+            <EmptyState art="shield" title={t('crm.empty.suppressions')} />
           </Panel>
         ) : (
           <DataTable
@@ -1072,7 +1075,7 @@ export function ComplianceView() {
           </Panel>
         ) : !reqs.data?.items.length ? (
           <Panel>
-            <EmptyState title={t('crm.empty.requests')} />
+            <EmptyState art="shield" title={t('crm.empty.requests')} />
           </Panel>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -1138,7 +1141,7 @@ export function ComplianceView() {
           </Panel>
         ) : !audit.data?.items.length ? (
           <Panel>
-            <EmptyState title={t('crm.empty.audit')} />
+            <EmptyState art="shield" title={t('crm.empty.audit')} />
           </Panel>
         ) : (
           <DataTable

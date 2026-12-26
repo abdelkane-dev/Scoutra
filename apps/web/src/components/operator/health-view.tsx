@@ -84,7 +84,7 @@ export function HealthView() {
                 <PanelTitle>{t('ui.operator.connectors')}</PanelTitle>
               </PanelHeader>
               {d.connectors24h.length === 0 ? (
-                <EmptyState title={t('ui.operator.none')} />
+                <EmptyState art="none" title={t('ui.operator.none')} />
               ) : (
                 <table className="w-full text-left text-label-13">
                   <thead className="bg-canvas text-label-12 text-ink-3">
@@ -126,7 +126,7 @@ export function HealthView() {
                 <PanelTitle>{t('ui.operator.queues')}</PanelTitle>
               </PanelHeader>
               {d.queue.length === 0 ? (
-                <EmptyState title={t('ui.operator.none')} />
+                <EmptyState art="none" title={t('ui.operator.none')} />
               ) : (
                 <table className="w-full text-left text-label-13">
                   <thead className="bg-canvas text-label-12 text-ink-3">
@@ -159,7 +159,7 @@ export function HealthView() {
                 <PanelTitle>{t('ui.operator.jobErrors')}</PanelTitle>
               </PanelHeader>
               {d.jobErrors24h.length === 0 ? (
-                <EmptyState title={t('ui.operator.noErrors')} />
+                <EmptyState art="shield" title={t('ui.operator.noErrors')} />
               ) : (
                 <ul className="divide-y divide-line text-label-13">
                   {d.jobErrors24h.map((e) => (
@@ -186,7 +186,7 @@ export function HealthView() {
                 </span>
               </PanelHeader>
               {d.aiCosts.bySource30d.length === 0 ? (
-                <EmptyState title={t('ui.operator.none')} />
+                <EmptyState art="none" title={t('ui.operator.none')} />
               ) : (
                 <ul className="divide-y divide-line text-label-13">
                   {d.aiCosts.bySource30d.map((s) => (

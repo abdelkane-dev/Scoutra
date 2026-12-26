@@ -96,7 +96,9 @@ export function OperatorError({ error }: { error: ApiError }) {
         : 'ui.operator.errGeneric';
   return (
     <Panel>
-      <EmptyState title={t('ui.operator.errTitle')}>{t(key)}</EmptyState>
+      <EmptyState art="none" title={t('ui.operator.errTitle')}>
+        {t(key)}
+      </EmptyState>
     </Panel>
   );
 }
@@ -184,7 +186,9 @@ export function OrganizationsView() {
             {list.loading ? (
               <SkeletonRows rows={6} />
             ) : items.length === 0 ? (
-              <EmptyState title={t('ui.operator.empty')}>{t('ui.operator.emptyBody')}</EmptyState>
+              <EmptyState art="search" title={t('ui.operator.empty')}>
+                {t('ui.operator.emptyBody')}
+              </EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[980px] text-left text-label-13">

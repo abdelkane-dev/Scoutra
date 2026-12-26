@@ -226,7 +226,7 @@ export function PipelineBoard() {
   if (pipe.error)
     return (
       <Panel>
-        <EmptyState title={t('crm.loadError')} />
+        <EmptyState art="none" title={t('crm.loadError')} />
       </Panel>
     );
   return (
@@ -246,6 +246,7 @@ export function PipelineBoard() {
       {all.length === 0 ? (
         <Panel>
           <EmptyState
+            art="flow"
             title={t('crm.empty.pipeline')}
             action={
               <Link href="/prospects" className={buttonVariants({ variant: 'secondary' })}>

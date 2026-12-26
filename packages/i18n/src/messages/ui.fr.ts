@@ -32,6 +32,8 @@ export const uiFr = {
     togglePanel: 'Masquer ou afficher le panneau',
     commandBar: 'Rechercher, aller à, lancer une action…',
     more: 'Plus',
+    trialHint:
+      'Sans abonnement : l’essai de 100 crédits est offert à la première recherche de votre première organisation.',
     creditsOfTotal: '{left} / {total}',
   },
   home: {

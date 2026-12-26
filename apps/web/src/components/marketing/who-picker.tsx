@@ -1,7 +1,8 @@
 'use client';
 import * as React from 'react';
 import Link from 'next/link';
-import { CornerDownLeft, Sparkles } from 'lucide-react';
+import { CornerDownLeft } from 'lucide-react';
+import { TraceIcon } from '@/components/brand/trace-icon';
 import { cn } from '@scoutra/ui';
 import { useT } from '@/lib/i18n/client';
 
@@ -72,11 +73,7 @@ export function WhoPicker() {
         <div>
           <p className="text-label-13 font-normal text-ink-3">{t('marketing.who.colAsk')}</p>
           <div className="mt-2 flex items-start gap-3 rounded-lg border border-line bg-canvas px-4 py-3.5">
-            <Sparkles
-              className="mt-0.5 size-4 shrink-0 text-accent-text"
-              strokeWidth={1.75}
-              aria-hidden
-            />
+            <TraceIcon className="mt-0.5 size-4 shrink-0 text-accent-text" />
             <p className="flex-1 text-copy-16 text-ink">{t(`marketing.who.rows.${active}.ask`)}</p>
             <CornerDownLeft
               className="mt-1 size-4 shrink-0 text-ink-3"

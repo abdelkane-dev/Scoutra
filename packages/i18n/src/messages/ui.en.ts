@@ -35,6 +35,8 @@ export const uiEn: Widen<typeof uiFr> = {
     togglePanel: 'Hide or show the panel',
     commandBar: 'Search, go to, run an action…',
     more: 'More',
+    trialHint:
+      'No subscription: the 100-credit trial is granted on the first search of your first organization.',
     creditsOfTotal: '{left} / {total}',
   },
   home: {

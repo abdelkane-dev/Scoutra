@@ -339,6 +339,8 @@ export function CreditsMeter({ onNavigate }: { onNavigate?: () => void }) {
   const real = useCredits(app.mode === 'saas');
   if (app.mode !== 'saas') return null;
   const left = real?.balance ?? null;
+  // Aucun crédit encore octroyé (pas d'abonnement, essai non déclenché) : on l'explique au lieu d'afficher « 0 / 1 000 ».
+  const noGrant = left === 0 && !(real?.buckets?.length ?? 0);
   const total = left !== null ? Math.max(real?.plan?.monthlyCredits ?? 0, left, 1) : 1;
   const ratio = left !== null ? Math.min(1, Math.max(0, left / total)) : 0;
   const low = left !== null && ratio < 0.15;
@@ -368,6 +370,11 @@ export function CreditsMeter({ onNavigate }: { onNavigate?: () => void }) {
           style={{ transform: `scaleX(${ratio})` }}
         />
       </span>
+      {noGrant ? (
+        <span className="text-label-12 font-normal leading-4 text-ink-3">
+          {t('ui.shell.trialHint')}
+        </span>
+      ) : null}
     </>
   );
   return visible(['billing:read']) ? (
