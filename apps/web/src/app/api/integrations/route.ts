@@ -1,5 +1,5 @@
 import { ALL_CONNECTORS, rightsFor, websiteManifest } from '@scoutra/connectors';
-import { withTenant } from '@scoutra/db';
+import { indexCountries, withTenant } from '@scoutra/db';
 import { availableKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { getEnv } from '@/server/env';
@@ -17,6 +17,7 @@ export const GET = apiRoute({ action: 'org:read' }, async ({ ctx }) => {
   const keys = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
     availableKeys(tx),
   );
+  const coverage = await indexCountries(db);
   const services: Record<string, string | undefined> = {
     searxng: env.SCOUTRA_SEARXNG_URL,
     overpass: env.SCOUTRA_OVERPASS_URL ?? 'public',
@@ -24,11 +25,13 @@ export const GET = apiRoute({ action: 'org:read' }, async ({ ctx }) => {
   };
   const items = [...ALL_CONNECTORS.map((c) => c.manifest), websiteManifest].map((m) => {
     const status =
-      m.requiresKey && !keys.has(m.requiresKey)
-        ? 'missing_key'
-        : m.requiresServiceUrl && !services[m.requiresServiceUrl]
-          ? 'not_configured'
-          : 'ready';
+      m.code === 'scoutra_index' && coverage.size === 0
+        ? 'not_configured'
+        : m.requiresKey && !keys.has(m.requiresKey)
+          ? 'missing_key'
+          : m.requiresServiceUrl && !services[m.requiresServiceUrl]
+            ? 'not_configured'
+            : 'ready';
     return {
       code: m.code,
       name: m.name,

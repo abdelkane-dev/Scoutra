@@ -1,7 +1,7 @@
 import { usageOfError } from '@scoutra/ai';
 import { buildCampaignPlan, interpret } from '@scoutra/agents';
 import { targetsNamedPerson } from '@scoutra/core';
-import { and, eq, schema, sql, withTenant } from '@scoutra/db';
+import { and, eq, schema, sql, withTenant, indexCountries } from '@scoutra/db';
 import type { JobPayload, campaignInterpretJob } from '@scoutra/queue';
 import { currentCostMode, emit, loadOrg, recordLlm } from './context';
 import { resolveKeys, type CampaignDeps } from './deps';
@@ -74,6 +74,7 @@ export async function handleInterpret(
     hasKey: (pv) => !!key(pv),
     config: deps.config,
     costMode: ctx.costMode,
+    indexCountries: await indexCountries(deps.db),
     searchProviders: deps.searchProviders,
     maxProspects: ctx.c.maxProspects,
     quality: ctx.c.quality as 'standard',

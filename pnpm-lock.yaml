@@ -110,6 +110,9 @@ importers:
       '@scoutra/license':
         specifier: workspace:*
         version: link:../../packages/license
+      '@scoutra/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@scoutra/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -204,6 +207,9 @@ importers:
       '@scoutra/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@scoutra/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@scoutra/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -408,6 +414,42 @@ importers:
       '@scoutra/core':
         specifier: workspace:*
         version: link:../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/platform:
+    dependencies:
+      '@scoutra/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@scoutra/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@scoutra/billing':
+        specifier: workspace:*
+        version: link:../billing
+      '@scoutra/compliance':
+        specifier: workspace:*
+        version: link:../compliance
+      '@scoutra/connectors':
+        specifier: workspace:*
+        version: link:../connectors
+      '@scoutra/core':
+        specifier: workspace:*
+        version: link:../core
+      '@scoutra/crm':
+        specifier: workspace:*
+        version: link:../crm
+      '@scoutra/crypto':
+        specifier: workspace:*
+        version: link:../crypto
+      '@scoutra/db':
+        specifier: workspace:*
+        version: link:../db
+      '@scoutra/queue':
+        specifier: workspace:*
+        version: link:../queue
       zod:
         specifier: ^4.6.7
         version: 4.6.7

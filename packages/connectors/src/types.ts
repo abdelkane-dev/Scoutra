@@ -123,7 +123,34 @@ export interface ConnectorConfig {
   reacherUrl?: string;
 }
 
+/** Lecture de l'index local (fournie par le worker ; aucune requête réseau). */
+export interface PlaceIndex {
+  search(q: {
+    country: string;
+    city?: string;
+    q?: string;
+    categories?: string[];
+    noWebsite?: boolean;
+    limit: number;
+  }): Promise<
+    {
+      id: string;
+      countryCode: string;
+      name: string;
+      category: string | null;
+      city: string | null;
+      address: string | null;
+      websiteDomain: string | null;
+      phones: string[];
+      emails: string[];
+      confidence: number;
+      licenses: string[];
+    }[]
+  >;
+}
+
 export interface ConnectorCtx {
+  index?: PlaceIndex;
   http: HttpClient;
   /** Clé d'API d'un fournisseur (jamais journalisée, jamais envoyée à un LLM). */
   key(provider: string): string | undefined;

@@ -38,7 +38,12 @@ export async function availableKeys(tx: Transaction): Promise<Set<string>> {
 export function planCampaign(
   spec: TargetSpec,
   keys: Set<string>,
-  o: { maxProspects: number; quality: DeliveryQuality; costMode: CostMode },
+  o: {
+    maxProspects: number;
+    quality: DeliveryQuality;
+    costMode: CostMode;
+    indexCountries: ReadonlySet<string>;
+  },
 ): CampaignPlan {
   const env = getEnv();
   return buildCampaignPlan({
@@ -54,6 +59,7 @@ export function planCampaign(
     searchProviders: env.SCOUTRA_SEARCH_PROVIDERS,
     maxProspects: o.maxProspects,
     quality: o.quality,
+    indexCountries: o.indexCountries,
   });
 }
 

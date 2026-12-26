@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { dataScope } from '@scoutra/auth';
 import { kindsAllowed } from '@scoutra/agents';
 import { AppError, looksLikePersonName, targetSpecSchema, targetsNamedPerson } from '@scoutra/core';
-import { eq, schema, sql, withTenant } from '@scoutra/db';
+import { eq, schema, sql, withTenant, indexCountries } from '@scoutra/db';
 import { currentCostMode, planFor } from '@scoutra/queue';
 import {
   availableKeys,
@@ -68,6 +68,7 @@ export const PUT = apiRoute(
         maxProspects,
         quality,
         costMode: await currentCostMode(tx, getEnv().SCOUTRA_MODE, new Date()),
+        indexCountries: await indexCountries(tx),
       });
       await tx.insert(schema.targetProfiles).values({
         organizationId: ctx.orgId,

@@ -2,7 +2,13 @@ import { AppError } from '@scoutra/core';
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { Transaction } from './client';
 import { appendLedgerEntry } from './credits';
-import { campaigns, creditBuckets, creditConsumptions, creditReservations } from './schema';
+import {
+  campaigns,
+  creditBuckets,
+  creditConsumptions,
+  creditLedger,
+  creditReservations,
+} from './schema';
 
 /**
  * Portefeuille de crédits en MILLICRÉDITS entiers (1 crédit = 1 000 mc) :
@@ -223,4 +229,55 @@ export async function settleCampaign(
  */
 export async function lockOrgQuotas(tx: Transaction, orgId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`quotas:${orgId}`}, 0))`);
+}
+
+/**
+ * Débit direct hors campagne (API : fiches d'index, enrichissement, colonnes de tables), pris
+ * FIFO par date d'expiration. Idempotent par `key`. Refus (402) si le solde est insuffisant.
+ */
+export async function spendCredits(
+  tx: Transaction,
+  s: {
+    orgId: string;
+    amountMc: number;
+    key: string;
+    refType?: string;
+    refId?: string;
+    now?: Date;
+  },
+): Promise<'spent' | 'already'> {
+  if (!Number.isInteger(s.amountMc) || s.amountMc <= 0)
+    throw new AppError('invalid_input', 'montant');
+  await lock(tx, s.orgId);
+  const [done] = await tx
+    .select({ id: creditLedger.id })
+    .from(creditLedger)
+    .where(eq(creditLedger.idempotencyKey, s.key));
+  if (done) return 'already';
+  const buckets = await tx
+    .select()
+    .from(creditBuckets)
+    .where(and(gt(creditBuckets.expiresAt, s.now ?? new Date()), gt(creditBuckets.remainingMc, 0)))
+    .orderBy(asc(creditBuckets.expiresAt), asc(creditBuckets.createdAt));
+  if (buckets.reduce((t, b) => t + b.remainingMc, 0) < s.amountMc)
+    throw new AppError('insufficient_credits');
+  let todo = s.amountMc;
+  for (const b of buckets) {
+    if (todo === 0) break;
+    const take = Math.min(todo, b.remainingMc);
+    await tx
+      .update(creditBuckets)
+      .set({ remainingMc: sql`${creditBuckets.remainingMc} - ${take}` })
+      .where(eq(creditBuckets.id, b.id));
+    todo -= take;
+  }
+  await appendLedgerEntry(tx, {
+    orgId: s.orgId,
+    delta: -s.amountMc,
+    reason: 'usage',
+    idempotencyKey: s.key,
+    refType: s.refType,
+    refId: s.refId,
+  });
+  return 'spent';
 }

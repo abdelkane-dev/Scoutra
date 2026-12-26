@@ -3,6 +3,7 @@ import type { CircuitBreaker } from './breaker';
 import { rightsFor } from './rights';
 import { googlePlacesConnector } from './sources/google-places';
 import { osmConnector } from './sources/osm';
+import { scoutraIndexConnector } from './sources/scoutra-index';
 import { crtshConnector } from './sources/crtsh';
 import { companiesHouseConnector, frRechercheEntreprisesConnector } from './sources/registries';
 import { webSearchConnector, type SearchProvider } from './sources/web-search';
@@ -10,6 +11,7 @@ import type { ConnectorConfig, SourceConnector } from './types';
 
 /** Liste blanche COMPILÉE (ARCHITECTURE §5.3) : aucun chargement dynamique de connecteur. */
 export const ALL_CONNECTORS: readonly SourceConnector[] = [
+  scoutraIndexConnector,
   webSearchConnector('searxng'),
   webSearchConnector('serper'),
   webSearchConnector('brave'),
@@ -59,6 +61,8 @@ export interface SelectOptions {
   /** Ordre de préférence des moteurs de recherche (configuration). */
   searchProviders?: readonly SearchProvider[];
   breaker?: CircuitBreaker;
+  /** Pays présents dans l'index local ; vide ou absent : connecteur d'index écarté. */
+  indexCountries?: ReadonlySet<string>;
 }
 
 /**
@@ -75,9 +79,12 @@ export function selectConnectors(o: SelectOptions): Selection {
     const i = order.indexOf(c.manifest.code.replace('search_', '') as SearchProvider);
     return i === -1 ? 99 : i;
   };
+  // L'index local (gratuit, redistribuable) passe toujours en premier.
+  const priority = (code: string) =>
+    code === scoutraIndexConnector.manifest.code ? -1 : (o.playbookConnectors?.indexOf(code) ?? 0);
   const candidates = [...ALL_CONNECTORS].sort((a, b) => {
-    const pa = o.playbookConnectors?.indexOf(a.manifest.code) ?? 0;
-    const pb = o.playbookConnectors?.indexOf(b.manifest.code) ?? 0;
+    const pa = priority(a.manifest.code);
+    const pb = priority(b.manifest.code);
     return pa - pb || rank(a) - rank(b);
   });
   let searchChosen = false;
@@ -85,7 +92,9 @@ export function selectConnectors(o: SelectOptions): Selection {
     const m = c.manifest;
     const exclude = (reason: ExclusionReason) => excluded.push({ code: m.code, reason });
     const isSearchEngine = m.code.startsWith('search_');
+    const isIndex = m.code === scoutraIndexConnector.manifest.code;
     if (
+      !isIndex &&
       o.playbookConnectors &&
       !o.playbookConnectors.some((p) => p === m.code || (p === 'web_search' && isSearchEngine))
     )
@@ -100,6 +109,8 @@ export function selectConnectors(o: SelectOptions): Selection {
     else if (!m.availableIn.includes(o.mode)) exclude('mode');
     // Contenu non conservable (droits de la source) : jamais dans une recherche enregistrée.
     else if (!rightsFor(m.code).store) exclude('live_only');
+    else if (isIndex && !o.spec.countries.some((cc) => o.indexCountries?.has(cc)))
+      exclude('missing_service');
     else if (m.requiresKey && !o.hasKey(m.requiresKey)) exclude('missing_key');
     else if (m.requiresServiceUrl && !o.config[`${m.requiresServiceUrl}Url`])
       exclude('missing_service');

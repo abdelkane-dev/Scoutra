@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
     '@scoutra/compliance',
     '@scoutra/connectors',
     '@scoutra/crm',
+    '@scoutra/platform',
   ],
   // Modules natifs / serveur : jamais empaquetés côté client.
   serverExternalPackages: ['@node-rs/argon2', 'pg', 'pg-boss'],

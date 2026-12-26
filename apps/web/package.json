@@ -25,6 +25,7 @@
     "@scoutra/db": "workspace:*",
     "@scoutra/i18n": "workspace:*",
     "@scoutra/license": "workspace:*",
+    "@scoutra/platform": "workspace:*",
     "@scoutra/queue": "workspace:*",
     "@scoutra/ui": "workspace:*",
     "better-auth": "^1.7.27",

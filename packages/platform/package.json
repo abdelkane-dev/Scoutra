@@ -1,0 +1,25 @@
+{
+  "name": "@scoutra/platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@scoutra/agents": "workspace:*",
+    "@scoutra/auth": "workspace:*",
+    "@scoutra/billing": "workspace:*",
+    "@scoutra/compliance": "workspace:*",
+    "@scoutra/connectors": "workspace:*",
+    "@scoutra/core": "workspace:*",
+    "@scoutra/crm": "workspace:*",
+    "@scoutra/crypto": "workspace:*",
+    "@scoutra/db": "workspace:*",
+    "@scoutra/queue": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

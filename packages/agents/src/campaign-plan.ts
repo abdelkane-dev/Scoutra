@@ -19,6 +19,7 @@ export interface CampaignPlanInput {
   costMode: CostMode;
   searchProviders?: readonly SearchProvider[];
   breaker?: CircuitBreaker;
+  indexCountries?: ReadonlySet<string>;
   maxProspects: number;
   quality: DeliveryQuality;
 }
@@ -53,6 +54,7 @@ export function buildCampaignPlan(i: CampaignPlanInput): CampaignPlan {
     playbookConnectors: playbook.connectors,
     searchProviders: i.searchProviders,
     breaker: i.breaker,
+    indexCountries: i.indexCountries,
   });
   const queries = planQueries(i.spec, selection, maxQueriesFor(i.maxProspects));
   const estimate = estimateCampaign({

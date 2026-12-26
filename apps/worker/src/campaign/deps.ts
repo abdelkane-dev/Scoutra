@@ -14,6 +14,7 @@ import { SlidingWindowLimiter, type ScoutraMode } from '@scoutra/core';
 import { createKeyring, decodeMasterKey, decryptSecret, type Keyring } from '@scoutra/crypto';
 import { isNull, schema, withTenant, type Database } from '@scoutra/db';
 import type { Boss } from '@scoutra/queue';
+import { orgPlaceIndex } from './place-index';
 
 /** Dépendances injectées des tâches de campagne (remplaçables en test : HTTP, IA, DNS, horloge). */
 export interface CampaignDeps {
@@ -151,6 +152,14 @@ export function connectorCtx(
   deps: CampaignDeps,
   key: (p: string) => string | undefined,
   signal?: AbortSignal,
+  orgId?: string,
 ): ConnectorCtx {
-  return { http: deps.http, key, config: deps.config, signal, now: deps.now };
+  return {
+    http: deps.http,
+    key,
+    config: deps.config,
+    signal,
+    now: deps.now,
+    index: orgId ? orgPlaceIndex(deps.db, orgId) : undefined,
+  };
 }

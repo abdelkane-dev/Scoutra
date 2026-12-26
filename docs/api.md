@@ -719,3 +719,41 @@ l'organisation (sinon clé plateforme). Rien n'est enregistré.
 `{ "provider": "google_places", "attribution": "Google Maps", "stored": false, "place": { "name",
 "address", "phone", "website", "mapsUrl", "businessStatus" } }`. Erreurs : `404 not_found`
 (prospect hors portée, sans `place_id`, ou aucune clé Google configurée).
+
+## Index de lieux (lot 1)
+
+Index mondial d'entreprises (Overture Maps Places), partagé en lecture seule. Import et licences :
+`docs/index-overture.md`. Filtres communs : `country` (ISO) et/ou `q` (l'un des deux est
+obligatoire), `category` (liste, catégories Overture), `city` (début du nom), `has`
+(`email,phone,website`), `noWebsite` (`true`), `minConfidence` (0 à 1). Un métier saisi en français
+ou en anglais (`q=boulangeries`) est converti en catégories.
+
+### `GET /api/index/preview?country=SN&q=restaurants` (action `campaign:read`, 60/min)
+
+Gratuit, 20 fiches au plus, coordonnées masquées, oppositions de l'organisation appliquées.
+`POST /api/index/preview` accepte `{ "target": { …filtres } }` (cible proposée par le coach).
+
+```json
+{ "total": 679, "capped": false,
+  "items": [{ "id": "…", "name": "…", "category": "restaurant", "city": "Dakar", "countryCode": "SN",
+    "website": "exemple.sn", "phone": "+221 •• ••• 92", "hasEmail": true, "hasPhone": true,
+    "confidence": 0.8, "source": "overture", "license": "CDLA-Permissive-2.0" }],
+  "attribution": [{ "source": "Overture Maps Foundation", "license": "…", "url": "…" }] }
+```
+
+### `GET /api/index/count?…` (action `campaign:read`, 240/min)
+
+`{ "total": 10000, "capped": true }` (comptage borné à 10 000).
+
+### `GET /api/index/coverage` (`org:read`) · `GET /api/index/categories?country=SN` (`campaign:read`)
+
+`{ "countries": [{ "country", "places", "withEmail", "withPhone", "withWebsite", "release",
+"origin": "overture|sample", "importedAt" }], "attribution": [...] }` — `origin: "sample"` :
+échantillon synthétique, à signaler comme tel à l'écran. Catégories :
+`{ "items": [{ "category": "restaurant", "places": 455 }] }`.
+
+### Dans les recherches (campagnes)
+
+La source `scoutra_index` est retenue en premier, gratuite, dès que l'index couvre un pays de la
+cible (sinon raison `missing_service`). Elle ne propose que des établissements que l'organisation
+n'a pas déjà. Un prospect livré reste au barème habituel (1 à 4 crédits).

@@ -138,3 +138,16 @@ export const orgRoleSchema = z.enum(ORG_ROLES);
 
 export const SCOUTRA_MODES = ['saas', 'license'] as const;
 export type ScoutraMode = (typeof SCOUTRA_MODES)[number];
+
+/**
+ * Forme de recherche d'un texte : minuscules, sans accents ni ponctuation. Utilisée à l'IMPORT et
+ * à la requête (même fonction des deux côtés) ; les écritures non latines sont conservées.
+ */
+export function normalizeSearch(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}

@@ -175,7 +175,7 @@ export async function handleSearch(
   const key = await resolveKeys(deps, orgId);
   let result;
   try {
-    result = await connector.search(query, connectorCtx(deps, key, signal), ctx.spec.spec);
+    result = await connector.search(query, connectorCtx(deps, key, signal, orgId), ctx.spec.spec);
     deps.breaker.success(p.connector);
   } catch (err) {
     if (err instanceof ConnectorError && !err.retryable) {

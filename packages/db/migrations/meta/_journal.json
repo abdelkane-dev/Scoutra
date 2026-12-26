@@ -127,6 +127,13 @@
       "when": 1798307270781,
       "tag": "0017_source_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798307420656,
+      "tag": "0018_place_index",
+      "breakpoints": true
     }
   ]
 }

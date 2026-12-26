@@ -1,5 +1,5 @@
 import { buildCampaignPlan } from '@scoutra/agents';
-import { eq, schema, sql, withTenant } from '@scoutra/db';
+import { eq, schema, sql, withTenant, indexCountries } from '@scoutra/db';
 import {
   campaignFinalizeJob,
   publishTenantJob,
@@ -33,6 +33,7 @@ export async function handlePlan(deps: CampaignDeps, p: JobPayload<typeof campai
     hasKey: (pv) => !!key(pv),
     config: deps.config,
     costMode: ctx.costMode,
+    indexCountries: await indexCountries(deps.db),
     searchProviders: deps.searchProviders,
     breaker: deps.breaker,
     maxProspects: ctx.c.maxProspects,
