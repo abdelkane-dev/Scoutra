@@ -6,14 +6,9 @@
       "name": "Prospect delivered",
       "type": "n8n-nodes-scoutra.scoutraTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "parameters": {
-        "events": [
-          "prospect.delivered"
-        ]
+        "events": ["prospect.delivered"]
       },
       "credentials": {
         "scoutraApi": {
@@ -26,10 +21,7 @@
       "name": "Notify the team",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2,
-      "position": [
-        260,
-        0
-      ],
+      "position": [260, 0],
       "parameters": {
         "select": "channel",
         "text": "=New prospect: {{ $json.data.name }} ({{ $json.data.city }}, {{ $json.data.countryCode }}) score {{ $json.data.score }}"

@@ -6,10 +6,7 @@
       "name": "Every morning",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "parameters": {
         "rule": {
           "interval": [
@@ -26,10 +23,7 @@
       "name": "Search companies",
       "type": "n8n-nodes-scoutra.scoutra",
       "typeVersion": 1,
-      "position": [
-        260,
-        0
-      ],
+      "position": [260, 0],
       "parameters": {
         "operation": "searchIndex",
         "country": "SN",
@@ -48,17 +42,12 @@
       "name": "Append to sheet",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4,
-      "position": [
-        520,
-        0
-      ],
+      "position": [520, 0],
       "parameters": {
         "operation": "appendOrUpdate",
         "columns": {
           "mappingMode": "autoMapInputData",
-          "matchingColumns": [
-            "id"
-          ]
+          "matchingColumns": ["id"]
         }
       }
     }

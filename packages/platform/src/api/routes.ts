@@ -1,5 +1,5 @@
 /** Points d'entrée de l'API publique v1 : chaque route déclare portée, action et schémas Zod. */
-import { dataScope } from '@scoutra/auth';
+import { dataScope } from '@scoutra/auth/access';
 import { AppError, SIGNAL_KEYS, isoCountrySchema } from '@scoutra/core';
 import {
   addSuppression,

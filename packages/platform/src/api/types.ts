@@ -1,4 +1,4 @@
-import type { Action } from '@scoutra/auth';
+import type { Action } from '@scoutra/auth/access';
 import type { OrgRole } from '@scoutra/core';
 import type { Keyring } from '@scoutra/crypto';
 import type { Database } from '@scoutra/db';

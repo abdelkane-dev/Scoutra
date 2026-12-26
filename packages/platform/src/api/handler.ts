@@ -4,7 +4,7 @@
  * normalisées. Le serveur MCP appelle les mêmes fonctions.
  */
 import { randomUUID } from 'node:crypto';
-import { decideAccess, isOrgRole } from '@scoutra/auth';
+import { decideAccess, isOrgRole } from '@scoutra/auth/access';
 import { AppError, SlidingWindowLimiter, isAppError } from '@scoutra/core';
 import { decryptSecret, encryptSecret, sha256Hex, type EncryptedSecret } from '@scoutra/crypto';
 import { and, apiTokenByHash, eq, lt, schema, sql, withTenant } from '@scoutra/db';
