@@ -97,7 +97,8 @@ export const v2En: Widen<typeof v2Fr> = {
       everywhere: {
         title: 'Everywhere, with proof',
         body: 'A worldwide index of companies and places, including businesses with no website that you reach by phone. Every data point keeps its source, date and licence.',
-        proof: 'The right to contact is checked country by country: a forbidden channel is never offered.',
+        proof:
+          'The right to contact is checked country by country: a forbidden channel is never offered.',
       },
       open: {
         title: 'Simple in front, open behind',
@@ -106,7 +107,8 @@ export const v2En: Widen<typeof v2Fr> = {
       },
     },
     stepsTitle: 'One mission, from a sentence to a meeting.',
-    stepsLede: 'The same flow for everyone. What changes with your level is what you see on screen.',
+    stepsLede:
+      'The same flow for everyone. What changes with your level is what you see on screen.',
     steps: {
       say: {
         title: 'You say who you want',
@@ -308,7 +310,8 @@ export const v2En: Widen<typeof v2Fr> = {
     count: '{n} to handle',
     done: '{n} handled today',
     empty: 'Nothing to handle right now',
-    emptyBody: 'A mission fills this queue every morning. Create one: your first queue arrives on the next run.',
+    emptyBody:
+      'A mission fills this queue every morning. Create one: your first queue arrives on the next run.',
     emptyMissions: 'Your missions are running: new prospects will arrive on the next run.',
     createMission: 'Create a mission',
     start: 'Start with 3 questions',
@@ -345,7 +348,8 @@ export const v2En: Widen<typeof v2Fr> = {
     tip: 'Tip',
     tips: {
       first: 'Start with the first one on the list: its signal is the freshest.',
-      phone: 'On the phone, introduce yourself and state the reason in one sentence before talking about your offer.',
+      phone:
+        'On the phone, introduce yourself and state the reason in one sentence before talking about your offer.',
     },
     from: 'Mission',
     nextRun: 'Next run {when}',
@@ -360,7 +364,8 @@ export const v2En: Widen<typeof v2Fr> = {
     meta: 'Searches that run on their own, within a budget, that you approve.',
     new: 'New mission',
     empty: 'No missions',
-    emptyBody: 'A mission keeps searching for you. Describe your target: it runs at the pace and budget you choose.',
+    emptyBody:
+      'A mission keeps searching for you. Describe your target: it runs at the pace and budget you choose.',
     status: {
       draft: 'Draft',
       active: 'Active',
@@ -507,7 +512,8 @@ export const v2En: Widen<typeof v2Fr> = {
       endpoint: 'Endpoint',
       calls: 'Calls',
       empty: 'No calls this month.',
-      headers: 'Every response reports the remaining quota in the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers; beyond it, 429 with Retry-After.',
+      headers:
+        'Every response reports the remaining quota in the RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset headers; beyond it, 429 with Retry-After.',
     },
     docs: {
       title: 'API v1 reference',
@@ -539,7 +545,8 @@ export const v2En: Widen<typeof v2Fr> = {
       create: 'Add',
       created: 'Webhook added',
       secret: 'Signing secret',
-      secretOnce: 'Copy this secret now: it will not be shown again. It is used to verify the signature.',
+      secretOnce:
+        'Copy this secret now: it will not be shown again. It is used to verify the signature.',
       rotateSecret: 'Rotate secret',
       secretRotated: 'New secret generated',
       test: 'Send a test',
@@ -591,7 +598,8 @@ export const v2En: Widen<typeof v2Fr> = {
       },
       clients: {
         claude: 'Claude (desktop app)',
-        claudeSteps: 'Settings → Connectors → Add custom connector, then paste the server URL and the key.',
+        claudeSteps:
+          'Settings → Connectors → Add custom connector, then paste the server URL and the key.',
         cursor: 'Cursor',
         cursorSteps: 'Add this block to .cursor/mcp.json:',
         other: 'Other MCP client',
@@ -604,7 +612,8 @@ export const v2En: Widen<typeof v2Fr> = {
       lede: 'Install the Scoutra community node in your n8n, then import a flow template.',
       install: 'Installation',
       installSteps: 'In n8n: Settings → Community nodes → Install, then enter the package name:',
-      selfHosted: 'On self-hosted n8n the node installs today. Verification by n8n for n8n Cloud is in progress.',
+      selfHosted:
+        'On self-hosted n8n the node installs today. Verification by n8n for n8n Cloud is in progress.',
       credentials: 'Then create “Scoutra API” credentials with an API key.',
       templates: 'Templates to import',
       download: 'Download JSON',
@@ -663,7 +672,8 @@ export const v2En: Widen<typeof v2Fr> = {
     addedColumn: 'Column added',
     estimate: 'Estimate cost',
     estimateTitle: 'Estimated cost',
-    estimateBody: '{cells} cells, between {low} and {high} credits. Nothing is charged without a result.',
+    estimateBody:
+      '{cells} cells, between {low} and {high} credits. Nothing is charged without a result.',
     testRun: 'Test on 10 rows',
     run: 'Run on all rows',
     runStarted: 'Run started',
@@ -682,6 +692,9 @@ export const v2En: Widen<typeof v2Fr> = {
     gridLabel: 'Grid of table {name}',
     noRows: 'This table has no rows yet.',
     back: 'All tables',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    removeProvider: 'Remove',
   },
   plans: {
     title: 'Six plans, one unit: the credit.',
@@ -721,7 +734,8 @@ export const v2En: Widen<typeof v2Fr> = {
       license: 'Unlimited users and credits, your providers and your keys',
     },
     billingTitle: 'Plans',
-    billingLede: 'Card payment opens as soon as the provider is connected. Prices in US dollars, excluding tax.',
+    billingLede:
+      'Card payment opens as soon as the provider is connected. Prices in US dollars, excluding tax.',
   },
   mail: {
     title: 'Sending mailboxes',
@@ -750,7 +764,8 @@ export const v2En: Widen<typeof v2Fr> = {
     sent: 'Message sent',
     cancel: 'Cancel',
     blocked: 'Sending refused by the safeguard',
-    blockedBody: 'The rules of the recipient’s country do not allow this message ({reason}). Use another allowed channel or skip.',
+    blockedBody:
+      'The rules of the recipient’s country do not allow this message ({reason}). Use another allowed channel or skip.',
     limitReached: 'Daily cap reached: resumes tomorrow. It protects your domain’s reputation.',
     noMailbox: 'Connect a sending mailbox in Integrations first.',
     noAddress: 'No verified email address for this prospect.',
@@ -776,7 +791,10 @@ export const v2En: Widen<typeof v2Fr> = {
       mcp: { name: 'AI assistant (MCP)', body: 'Claude, Cursor and any MCP client, read-only.' },
       sheets: { name: 'Google Sheets', body: 'Export a list or a table to a sheet.' },
       gmail: { name: 'Gmail', body: 'Send an approved message from your inbox, one at a time.' },
-      outlook: { name: 'Outlook', body: 'Send an approved message from your inbox, one at a time.' },
+      outlook: {
+        name: 'Outlook',
+        body: 'Send an approved message from your inbox, one at a time.',
+      },
       hubspot: { name: 'HubSpot', body: 'Two-way prospect sync.' },
       pipedrive: { name: 'Pipedrive', body: 'Two-way prospect sync.' },
       slack: { name: 'Slack', body: 'Mission alerts and new prospects in a channel.' },

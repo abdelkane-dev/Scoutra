@@ -45,6 +45,7 @@ const NAV = [
   ['security', '/settings/security'],
   ['billing', '/settings/billing'],
   ['license', '/settings/license'],
+  ['developers', '/settings/developers'],
 ] as const;
 
 export function SettingsNav() {
@@ -56,7 +57,11 @@ export function SettingsNav() {
       aria-label={t('prefs.title')}
       className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start"
     >
-      {NAV.filter(([k]) => k !== 'billing' || visible(['billing:read', 'billing:manage'])).map(
+      {NAV.filter(
+        ([k]) =>
+          (k !== 'billing' || visible(['billing:read', 'billing:manage'])) &&
+          (k !== 'developers' || visible(['apikey:manage'])),
+      ).map(
         ([k, href]) => (
           <Link
             key={k}
@@ -67,7 +72,7 @@ export function SettingsNav() {
               pathname === href && 'bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)]',
             )}
           >
-            {t(`prefs.nav.${k}`)}
+            {k === 'developers' ? t('v2.nav.settingsDevelopers') : t(`prefs.nav.${k}`)}
           </Link>
         ),
       )}

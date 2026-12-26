@@ -97,12 +97,14 @@ export const v2Fr = {
       everywhere: {
         title: 'Partout, avec la preuve',
         body: 'Un index mondial d’entreprises et de lieux, y compris les commerces sans site joignables par téléphone. Chaque donnée garde sa source, sa date et sa licence.',
-        proof: 'Le droit de contacter est vérifié pays par pays : un canal interdit n’est jamais proposé.',
+        proof:
+          'Le droit de contacter est vérifié pays par pays : un canal interdit n’est jamais proposé.',
       },
       open: {
         title: 'Simple devant, ouvert derrière',
         body: 'Un débutant répond à trois questions. Un expert pilote le même moteur par tables d’enrichissement, API, webhooks, n8n ou son assistant IA.',
-        proof: 'Le coût de chaque ligne est affiché avant exécution. Pas de résultat, pas de débit.',
+        proof:
+          'Le coût de chaque ligne est affiché avant exécution. Pas de résultat, pas de débit.',
       },
     },
     stepsTitle: 'Une mission, de la phrase au rendez-vous.',
@@ -131,8 +133,7 @@ export const v2Fr = {
       },
     },
     whoTitle: 'Un parcours pour chaque façon de vendre.',
-    whoLede:
-      'Choisissez votre profil : voici ce que Scoutra vous fait faire la première semaine.',
+    whoLede: 'Choisissez votre profil : voici ce que Scoutra vous fait faire la première semaine.',
     whoTabs: 'Profils',
     profiles: {
       beginner: {
@@ -303,7 +304,8 @@ export const v2Fr = {
     all: 'Tous',
     use: 'Utiliser ce modèle',
     empty: 'Aucun modèle pour ce filtre.',
-    fromPlaybooks: 'Les modèles par métier ne sont pas encore publiés : voici vos playbooks actuels.',
+    fromPlaybooks:
+      'Les modèles par métier ne sont pas encore publiés : voici vos playbooks actuels.',
     countries: 'Pays',
     channel: 'Canal',
   },
@@ -313,7 +315,8 @@ export const v2Fr = {
     count: '{n} à traiter',
     done: '{n} traités aujourd’hui',
     empty: 'Rien à traiter pour l’instant',
-    emptyBody: 'Une mission alimente cette file chaque matin. Créez-en une : la première file arrive au prochain passage.',
+    emptyBody:
+      'Une mission alimente cette file chaque matin. Créez-en une : la première file arrive au prochain passage.',
     emptyMissions: 'Vos missions tournent : les nouveaux prospects arriveront au prochain passage.',
     createMission: 'Créer une mission',
     start: 'Démarrer en 3 questions',
@@ -350,7 +353,8 @@ export const v2Fr = {
     tip: 'Conseil',
     tips: {
       first: 'Commencez par le premier de la liste : c’est celui dont le signal est le plus frais.',
-      phone: 'Au téléphone, présentez-vous et citez la raison en une phrase, avant de parler de votre offre.',
+      phone:
+        'Au téléphone, présentez-vous et citez la raison en une phrase, avant de parler de votre offre.',
     },
     from: 'Mission',
     nextRun: 'Prochain passage {when}',
@@ -365,7 +369,8 @@ export const v2Fr = {
     meta: 'Des recherches qui tournent seules, dans un budget, et que vous validez.',
     new: 'Nouvelle mission',
     empty: 'Aucune mission',
-    emptyBody: 'Une mission cherche en continu à votre place. Décrivez votre cible : elle tourne au rythme et dans le budget choisis.',
+    emptyBody:
+      'Une mission cherche en continu à votre place. Décrivez votre cible : elle tourne au rythme et dans le budget choisis.',
     status: {
       draft: 'Brouillon',
       active: 'Active',
@@ -427,7 +432,8 @@ export const v2Fr = {
       resumed: 'Mission reprise',
       stop: 'Arrêter',
       stopped: 'Mission arrêtée',
-      stopConfirm: 'Arrêter définitivement cette mission ? Les prospects déjà livrés sont conservés.',
+      stopConfirm:
+        'Arrêter définitivement cette mission ? Les prospects déjà livrés sont conservés.',
       used: '{used} sur {cap} crédits ce mois',
       review: 'À valider',
       reviewEmpty: 'Rien à valider.',
@@ -469,7 +475,8 @@ export const v2Fr = {
       lede: 'Chaque clé appartient à cette organisation. Donnez-lui seulement les portées nécessaires.',
       new: 'Créer une clé',
       empty: 'Aucune clé',
-      emptyBody: 'Créez une clé pour appeler l’API v1 depuis votre code, n8n ou votre assistant IA.',
+      emptyBody:
+        'Créez une clé pour appeler l’API v1 depuis votre code, n8n ou votre assistant IA.',
       name: 'Nom',
       namePlaceholder: 'Ex. : n8n production',
       scopes: 'Portées',
@@ -492,7 +499,8 @@ export const v2Fr = {
       rotateConfirm: 'L’ancienne clé cessera de fonctionner. Continuer ?',
       revoke: 'Révoquer',
       revoked: 'Clé révoquée',
-      revokeConfirm: 'Révoquer « {name} » ? Les appels avec cette clé seront refusés immédiatement.',
+      revokeConfirm:
+        'Révoquer « {name} » ? Les appels avec cette clé seront refusés immédiatement.',
       state: { active: 'Active', revoked: 'Révoquée', expired: 'Expirée' },
       scopeNames: {
         index_read: 'Lire l’index',
@@ -518,7 +526,8 @@ export const v2Fr = {
       endpoint: 'Point d’entrée',
       calls: 'Appels',
       empty: 'Aucun appel ce mois.',
-      headers: 'Chaque réponse indique le quota restant dans les en-têtes RateLimit-Limit, RateLimit-Remaining et RateLimit-Reset ; au-delà, 429 et Retry-After.',
+      headers:
+        'Chaque réponse indique le quota restant dans les en-têtes RateLimit-Limit, RateLimit-Remaining et RateLimit-Reset ; au-delà, 429 et Retry-After.',
     },
     docs: {
       title: 'Référence de l’API v1',
@@ -542,7 +551,8 @@ export const v2Fr = {
       lede: 'Scoutra envoie un POST signé (Standard Webhooks : webhook-id, webhook-timestamp, webhook-signature) à chaque événement choisi.',
       new: 'Ajouter une adresse',
       empty: 'Aucun webhook',
-      emptyBody: 'Ajoutez une adresse HTTPS pour recevoir les nouveaux prospects, signaux et fins de mission.',
+      emptyBody:
+        'Ajoutez une adresse HTTPS pour recevoir les nouveaux prospects, signaux et fins de mission.',
       url: 'Adresse HTTPS',
       urlInvalid: 'L’adresse doit commencer par https://',
       events: 'Événements',
@@ -550,7 +560,8 @@ export const v2Fr = {
       create: 'Ajouter',
       created: 'Webhook ajouté',
       secret: 'Secret de signature',
-      secretOnce: 'Copiez ce secret maintenant : il ne sera plus affiché. Il sert à vérifier la signature.',
+      secretOnce:
+        'Copiez ce secret maintenant : il ne sera plus affiché. Il sert à vérifier la signature.',
       rotateSecret: 'Changer le secret',
       secretRotated: 'Nouveau secret généré',
       test: 'Envoyer un essai',
@@ -602,11 +613,13 @@ export const v2Fr = {
       },
       clients: {
         claude: 'Claude (application de bureau)',
-        claudeSteps: 'Réglages → Connecteurs → Ajouter un connecteur personnalisé, puis collez l’adresse du serveur et la clé.',
+        claudeSteps:
+          'Réglages → Connecteurs → Ajouter un connecteur personnalisé, puis collez l’adresse du serveur et la clé.',
         cursor: 'Cursor',
         cursorSteps: 'Ajoutez ce bloc dans .cursor/mcp.json :',
         other: 'Autre client MCP',
-        otherSteps: 'Tout client compatible « Streamable HTTP » : adresse du serveur et en-tête Authorization.',
+        otherSteps:
+          'Tout client compatible « Streamable HTTP » : adresse du serveur et en-tête Authorization.',
       },
       revoke: 'Pour couper l’accès, révoquez la clé dans l’onglet Clés d’API.',
     },
@@ -614,8 +627,10 @@ export const v2Fr = {
       title: 'n8n',
       lede: 'Installez le nœud communautaire Scoutra dans votre n8n, puis importez un modèle de flux.',
       install: 'Installation',
-      installSteps: 'Dans n8n : Réglages → Nœuds communautaires → Installer, puis saisissez le nom du paquet :',
-      selfHosted: 'Sur n8n auto-hébergé, le nœud s’installe dès maintenant. La vérification par n8n pour n8n Cloud est en cours.',
+      installSteps:
+        'Dans n8n : Réglages → Nœuds communautaires → Installer, puis saisissez le nom du paquet :',
+      selfHosted:
+        'Sur n8n auto-hébergé, le nœud s’installe dès maintenant. La vérification par n8n pour n8n Cloud est en cours.',
       credentials: 'Créez ensuite des identifiants « Scoutra API » avec une clé d’API.',
       templates: 'Modèles à importer',
       download: 'Télécharger le JSON',
@@ -646,7 +661,8 @@ export const v2Fr = {
     meta: 'Une ligne par prospect, une colonne par enrichissement. Coût affiché avant exécution.',
     new: 'Nouvelle table',
     empty: 'Aucune table',
-    emptyBody: 'Créez une table à partir d’une liste ou d’une mission, puis ajoutez des colonnes calculées.',
+    emptyBody:
+      'Créez une table à partir d’une liste ou d’une mission, puis ajoutez des colonnes calculées.',
     name: 'Nom de la table',
     source: 'Lignes depuis',
     sourceList: 'Une liste',
@@ -666,7 +682,8 @@ export const v2Fr = {
     columnName: 'Nom de la colonne',
     columnKind: 'Type',
     providers: 'Fournisseurs, dans l’ordre',
-    providersHint: 'Arrêt au premier résultat vérifié. Les fournisseurs payants utilisent votre clé.',
+    providersHint:
+      'Arrêt au premier résultat vérifié. Les fournisseurs payants utilisent votre clé.',
     prompt: 'Question',
     promptPlaceholder: 'Ex. : L’entreprise propose-t-elle la livraison ? Citez la page.',
     formula: 'Formule',
@@ -674,7 +691,8 @@ export const v2Fr = {
     addedColumn: 'Colonne ajoutée',
     estimate: 'Estimer le coût',
     estimateTitle: 'Coût estimé',
-    estimateBody: '{cells} cellules, entre {low} et {high} crédits. Rien n’est débité sans résultat.',
+    estimateBody:
+      '{cells} cellules, entre {low} et {high} crédits. Rien n’est débité sans résultat.',
     testRun: 'Tester sur 10 lignes',
     run: 'Lancer sur toutes les lignes',
     runStarted: 'Exécution lancée',
@@ -693,6 +711,9 @@ export const v2Fr = {
     gridLabel: 'Grille de la table {name}',
     noRows: 'Cette table n’a pas encore de lignes.',
     back: 'Toutes les tables',
+    moveUp: 'Monter',
+    moveDown: 'Descendre',
+    removeProvider: 'Retirer',
   },
   plans: {
     title: 'Six offres, une seule unité : le crédit.',
@@ -732,7 +753,8 @@ export const v2Fr = {
       license: 'Utilisateurs et crédits illimités, vos fournisseurs et vos clés',
     },
     billingTitle: 'Offres',
-    billingLede: 'Le paiement par carte ouvre dès que le prestataire est branché. Les prix sont en dollars, hors taxes.',
+    billingLede:
+      'Le paiement par carte ouvre dès que le prestataire est branché. Les prix sont en dollars, hors taxes.',
   },
   mail: {
     title: 'Boîtes d’envoi',
@@ -761,8 +783,10 @@ export const v2Fr = {
     sent: 'Message envoyé',
     cancel: 'Annuler',
     blocked: 'Envoi refusé par le garde-fou',
-    blockedBody: 'Les règles du pays du destinataire n’autorisent pas ce message ({reason}). Utilisez un autre canal permis ou passez votre tour.',
-    limitReached: 'Plafond quotidien atteint : reprise demain. Il protège la réputation de votre domaine.',
+    blockedBody:
+      'Les règles du pays du destinataire n’autorisent pas ce message ({reason}). Utilisez un autre canal permis ou passez votre tour.',
+    limitReached:
+      'Plafond quotidien atteint : reprise demain. Il protège la réputation de votre domaine.',
     noMailbox: 'Connectez d’abord une boîte d’envoi dans Intégrations.',
     noAddress: 'Aucune adresse e-mail vérifiée pour ce prospect.',
     dns: 'Domaine d’envoi',
@@ -791,11 +815,15 @@ export const v2Fr = {
       mcp: { name: 'Assistant IA (MCP)', body: 'Claude, Cursor et tout client MCP, en lecture.' },
       sheets: { name: 'Google Sheets', body: 'Exporter une liste ou une table vers une feuille.' },
       gmail: { name: 'Gmail', body: 'Envoyer un message validé depuis votre boîte, un par un.' },
-      outlook: { name: 'Outlook', body: 'Envoyer un message validé depuis votre boîte, un par un.' },
+      outlook: {
+        name: 'Outlook',
+        body: 'Envoyer un message validé depuis votre boîte, un par un.',
+      },
       hubspot: { name: 'HubSpot', body: 'Synchronisation des prospects dans les deux sens.' },
       pipedrive: { name: 'Pipedrive', body: 'Synchronisation des prospects dans les deux sens.' },
       slack: { name: 'Slack', body: 'Alertes de mission et nouveaux prospects dans un canal.' },
     },
-    soonNote: 'Les connexions Google et Microsoft demandent une vérification de l’éditeur avant ouverture.',
+    soonNote:
+      'Les connexions Google et Microsoft demandent une vérification de l’éditeur avant ouverture.',
   },
 };

@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { pageKit, AppHeader, NotAllowed } from '@/components/app/page-kit';
 import { PageBody } from '@/components/app/page-header';
 import { IntegrationsView } from '@/components/app/admin-views';
+import { ConnectCatalog } from '@/components/app/v2/catalog';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await pageKit();
@@ -23,6 +24,7 @@ export default async function Page() {
         meta={t('insight.integrations.meta')}
       />
       <PageBody>
+        <ConnectCatalog />
         <Suspense>
           <IntegrationsView />
         </Suspense>
