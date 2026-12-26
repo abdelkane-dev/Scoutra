@@ -103,6 +103,15 @@ export const webEnvSchema = baseSchema
     GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(10).optional(),
     MICROSOFT_OAUTH_CLIENT_ID: z.string().min(10).optional(),
     MICROSOFT_OAUTH_CLIENT_SECRET: z.string().min(10).optional(),
+    /** Applications OAuth des connecteurs (docs/integrations/connecteurs.md). */
+    HUBSPOT_CLIENT_ID: z.string().min(5).optional(),
+    HUBSPOT_CLIENT_SECRET: z.string().min(10).optional(),
+    PIPEDRIVE_CLIENT_ID: z.string().min(5).optional(),
+    PIPEDRIVE_CLIENT_SECRET: z.string().min(10).optional(),
+    SALESFORCE_CLIENT_ID: z.string().min(10).optional(),
+    SALESFORCE_CLIENT_SECRET: z.string().min(10).optional(),
+    ZOHO_CLIENT_ID: z.string().min(10).optional(),
+    ZOHO_CLIENT_SECRET: z.string().min(10).optional(),
     MICROSOFT_OAUTH_TENANT: z
       .string()
       .regex(/^[A-Za-z0-9.-]{1,64}$/)

@@ -10,6 +10,8 @@ import { inArray, schema, type Transaction } from '@scoutra/db';
 
 type ProspectRow = typeof schema.prospects.$inferSelect;
 
+const ENRICHMENT_SOURCES = ['hunter', 'apollo', 'dropcontact'];
+
 export interface OutputEvidence {
   fieldPath: string;
   sourceCode: string;
@@ -65,7 +67,10 @@ export function projectProspect(
   if (!has('display_name')) return null;
   const attrs = (p.attributes ?? {}) as Record<string, unknown>;
   // Attributs sans provenance par champ : seulement si TOUTES les sources autorisent le canal.
-  const allAllowed = evidence.every((e) => canOutput(e.sourceCode, channel));
+  // La coordonnée ajoutée par un enrichissement du client n'est la source d'aucun attribut.
+  const allAllowed = evidence
+    .filter((e) => !(e.fieldPath === 'contact' && ENRICHMENT_SOURCES.includes(e.sourceCode)))
+    .every((e) => canOutput(e.sourceCode, channel));
   const channels = allowedChannelsOf(p.channelDecisions);
   const out: OutputContact[] = [];
   for (const c of contacts) {

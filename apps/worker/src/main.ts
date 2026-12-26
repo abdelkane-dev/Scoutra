@@ -30,7 +30,13 @@ async function main() {
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);
   const stopRetention = startRetentionPurge(handle.db);
-  const stopPlatform = await registerPlatformWorkers(campaignDeps);
+  const stopPlatform = await registerPlatformWorkers(campaignDeps, {
+    db: handle.db,
+    keyring: campaignDeps.keyring,
+    hashKey: campaignDeps.hashKey,
+    baseUrl: env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+    env: process.env,
+  });
   // Emails de notification : seulement si l'URL publique est connue et un transport possible.
   const emails =
     env.BETTER_AUTH_URL && (env.RESEND_API_KEY || env.NODE_ENV !== 'production')

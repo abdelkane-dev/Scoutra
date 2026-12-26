@@ -10,8 +10,8 @@ import { assertSafeUrl, type UrlPolicy } from './url';
 export type Resolver = (hostname: string) => Promise<LookupAddress[]>;
 
 export interface SafeFetchOptions extends UrlPolicy {
-  method?: 'GET' | 'HEAD' | 'POST';
-  /** Corps (POST uniquement, API JSON des fournisseurs). Les redirections sont alors refusées. */
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Corps (POST, PUT, PATCH : API des fournisseurs). Les redirections sont alors refusées. */
   body?: string;
   headers?: Record<string, string>;
   maxRedirects?: number;
@@ -82,6 +82,8 @@ function stripCredentials(
   );
 }
 
+const isWrite = (m?: string) => !!m && m !== 'GET' && m !== 'HEAD';
+
 function requestOnce(
   url: URL,
   opts: Required<Pick<SafeFetchOptions, 'timeoutMs' | 'maxBytes'>> & SafeFetchOptions,
@@ -137,7 +139,7 @@ function requestOnce(
     );
     req.on('timeout', () => req.destroy(new AppError('blocked_url', 'Délai dépassé')));
     req.on('error', reject);
-    req.end(opts.method === 'POST' && opts.body !== undefined ? opts.body : undefined);
+    req.end(isWrite(opts.method) && opts.body !== undefined ? opts.body : undefined);
   });
 }
 
@@ -164,7 +166,7 @@ export async function safeFetch(
       if (!REDIRECT_CODES.has(res.status)) return res;
       const location = res.headers.location;
       if (!location) return res;
-      if (opts.method === 'POST') throw new AppError('blocked_url', 'Redirection refusée (POST)');
+      if (isWrite(opts.method)) throw new AppError('blocked_url', 'Redirection refusée (écriture)');
       if (hop >= maxRedirects) throw new AppError('blocked_url', 'Trop de redirections');
       url = assertSafeUrl(new URL(location, url), opts);
       // Les identifiants ne suivent jamais une redirection vers une autre origine.

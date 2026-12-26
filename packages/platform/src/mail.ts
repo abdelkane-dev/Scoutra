@@ -315,7 +315,12 @@ const markExpired = (deps: MailDeps, orgId: string, id: string) =>
   );
 
 /** Destinataire autorisé pour ce prospect, ou la raison du refus. */
-async function recipientFor(deps: MailDeps, tx: Transaction, actor: Actor, prospectId: string) {
+export async function recipientFor(
+  deps: Pick<MailDeps, 'keyring' | 'hashKey'>,
+  tx: Transaction,
+  actor: Actor,
+  prospectId: string,
+) {
   const p = schema.prospects;
   const [pr] = await tx
     .select()

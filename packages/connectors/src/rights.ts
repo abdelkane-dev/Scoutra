@@ -51,6 +51,10 @@ export const SOURCE_RIGHTS: Readonly<Record<string, DataRights>> = {
   search_searxng: SEARCH_UNCONFIRMED,
   // Conditions de l'API Brave : ni stockage, ni mise en cache, ni base de résultats.
   search_brave: rights('forbidden', { store: false, export: false, api: false }),
+  // Enrichissement avec la clé du client : affiché à ce client, jamais redistribué.
+  hunter: rights('forbidden', { export: false, api: false }),
+  apollo: rights('forbidden', { export: false, api: false }),
+  dropcontact: rights('forbidden', { export: false, api: false }),
   // Politique Places : seul `place_id` est conservable.
   google_places: rights('forbidden', {
     store: false,

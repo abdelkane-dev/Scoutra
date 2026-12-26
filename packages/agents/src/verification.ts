@@ -24,6 +24,9 @@ const WEBMAIL = new Set([
 const ROLE_LOCALS =
   /^(contact|info|infos|hello|bonjour|sales|ventes|commercial|admin|office|accueil|support|service|team|equipe|direction|secretariat|marketing|rh|hr|jobs|recrutement)$/i;
 
+/** Adresse de fonction (contact@, info@…) plutôt que d'une personne. */
+export const isRoleEmail = (email: string) => ROLE_LOCALS.test(email.split('@')[0] ?? '');
+
 export interface EmailCheck {
   status: VerificationStatus;
   normalized: string;

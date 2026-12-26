@@ -6,11 +6,14 @@ import {
   dispatchDelivery,
   runBulkBatch,
   runMission,
+  runSync,
   runTableBatch,
+  type HubDeps,
 } from '@scoutra/platform';
 import {
   Deferred,
   bulkRunJob,
+  connectorSyncJob,
   eventDispatchJob,
   missionRunJob,
   tableRunJob,
@@ -22,9 +25,17 @@ import type { CampaignDeps } from './campaign';
 
 export async function registerPlatformWorkers(
   deps: CampaignDeps,
+  hub: HubDeps,
   everyMs = 5000,
 ): Promise<() => void> {
   const { boss, db, keyring, hashKey, mode } = deps;
+  await workTenant(boss, db, connectorSyncJob, (p) =>
+    runSync(hub, p.organizationId, {
+      runId: p.runId,
+      kind: p.kind,
+      prospectIds: p.prospectIds,
+    }),
+  );
   await workTenant(
     boss,
     db,
@@ -36,7 +47,7 @@ export async function registerPlatformWorkers(
     boss,
     db,
     eventDispatchJob,
-    (p) => dispatchDelivery(db, { orgId: p.organizationId, deliveryId: p.deliveryId }),
+    (p) => dispatchDelivery(db, { orgId: p.organizationId, deliveryId: p.deliveryId, hub }),
     { localConcurrency: 4 },
   );
   await workTenant(boss, db, bulkRunJob, async (p) => {

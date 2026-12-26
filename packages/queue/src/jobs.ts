@@ -121,7 +121,13 @@ export const eventDispatchJob = defineJob({
 /** Une exécution de synchronisation demandée (envoi ou import par un connecteur). */
 export const connectorSyncJob = defineJob({
   name: 'connector.sync',
-  schema: tracked.extend({ runId: z.uuid() }).strict(),
+  schema: tracked
+    .extend({
+      runId: z.uuid(),
+      kind: z.enum(['push', 'pull']),
+      prospectIds: z.array(z.uuid()).max(500).optional(),
+    })
+    .strict(),
   queue: { retryLimit: 1, retryDelay: 60, retryBackoff: false, expireInSeconds: 600 },
 });
 

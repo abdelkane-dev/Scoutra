@@ -11,6 +11,7 @@ import {
   prospectWhere,
   suppressionInputSchema,
   bulkAction,
+  WEBHOOK_EVENTS,
   type Actor,
 } from '@scoutra/crm';
 import { canOutput } from '@scoutra/connectors';
@@ -20,6 +21,8 @@ import {
   count,
   desc,
   eq,
+  gt,
+  inArray,
   lt,
   or,
   schema,
@@ -53,6 +56,7 @@ import { createMission, getMission, listMissions, listRuns, missionInputSchema }
 import { todayQueue } from '../today';
 import { usageSummary } from '../tokens';
 import {
+  EVENT_SCOPES,
   assertEventScopes,
   createWebhook,
   deleteWebhook,
@@ -740,6 +744,51 @@ export const ROUTES: Route[] = [
       }));
     },
   }),
+  // ---- Événements (abonnement par interrogation : Zapier, Make, agents) -----------------------
+  route({
+    method: 'GET',
+    path: '/events',
+    scope: 'prospects:read',
+    action: 'prospect:read_all',
+    summary: 'Journal des événements (identifiants seulement), du plus ancien au plus récent',
+    query: z
+      .object({
+        after: z.coerce.number().int().min(0).default(0),
+        limit: z.coerce.number().int().min(1).max(100).default(25),
+        type: z.enum(WEBHOOK_EVENTS).optional(),
+      })
+      .strict(),
+    handler: async ({ deps, caller, query }) => {
+      // Seuls les types dont la clé possède la portée de lecture (comme les webhooks).
+      const types = WEBHOOK_EVENTS.filter(
+        (t) => caller.scopes.includes(EVENT_SCOPES[t]) && (!query.type || query.type === t),
+      );
+      const e = schema.domainEvents;
+      return withTenant(deps.db, tenant(caller), async (tx) => {
+        const rows = types.length
+          ? await tx
+              .select()
+              .from(e)
+              .where(and(gt(e.id, query.after), inArray(e.type, types)))
+              .orderBy(asc(e.id))
+              .limit(query.limit)
+          : [];
+        return {
+          data: {
+            items: rows.map((r) => ({
+              id: r.id,
+              type: r.type,
+              prospectId: r.subjectId,
+              data: r.data,
+              occurredAt: r.occurredAt,
+            })),
+            nextAfter: rows.at(-1)?.id ?? query.after,
+          },
+        };
+      });
+    },
+  }),
+
   // ---- Webhooks (utilisés par les déclencheurs n8n) ------------------------------------------
   route({
     method: 'GET',
