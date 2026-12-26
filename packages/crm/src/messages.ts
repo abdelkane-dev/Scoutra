@@ -55,6 +55,7 @@ export async function loadVisibleMessage(tx: Transaction, actor: Actor, id: stri
       m: schema.messages,
       ownerUserId: schema.prospects.ownerUserId,
       stageKey: schema.prospects.stageKey,
+      prospectStatus: schema.prospects.status,
     })
     .from(schema.messages)
     .innerJoin(schema.prospects, eq(schema.prospects.id, schema.messages.prospectId))
@@ -69,7 +70,10 @@ export async function loadVisibleMessage(tx: Transaction, actor: Actor, id: stri
 }
 
 export async function patchMessage(tx: Transaction, actor: Actor, id: string, p: MessagePatch) {
-  const { m, stageKey } = await loadVisibleMessage(tx, actor, id);
+  const { m, stageKey, prospectStatus } = await loadVisibleMessage(tx, actor, id);
+  // Prospect en opposition : plus aucun message préparé pour lui (audit B9).
+  if (prospectStatus === 'suppressed' && (p.status === 'to_send' || p.status === 'copied'))
+    throw new AppError('conflict', 'opposition');
   const set: Partial<typeof schema.messages.$inferInsert> = {};
   const sent = m.status === 'sent_manually' || m.status === 'replied';
   if ((p.body !== undefined || p.subject !== undefined) && sent)

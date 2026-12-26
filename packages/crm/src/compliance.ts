@@ -5,9 +5,22 @@ import {
   isFreeMailDomain,
   isIndividualKind,
   normalizeDomainName,
+  normalizeSearch,
+  PROSPECT_KINDS,
 } from '@scoutra/core';
 import { keyedHash, normalizeContactValue } from '@scoutra/crypto';
-import { and, eq, inArray, schema, sql, writeAudit, type Transaction } from '@scoutra/db';
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  like,
+  or,
+  schema,
+  sql,
+  writeAudit,
+  type Transaction,
+} from '@scoutra/db';
 import { stopSequencesFor } from './sequences';
 
 /**
@@ -91,7 +104,13 @@ export async function addSuppression(
     const rows = await tx
       .update(schema.prospects)
       .set({ status: 'suppressed', rejectionReason: 'opposition', updatedAt: sql`now()` })
-      .where(eq(schema.prospects.websiteDomain, s.normalized))
+      // Sous-domaines compris (audit B10).
+      .where(
+        or(
+          eq(schema.prospects.websiteDomain, s.normalized),
+          like(schema.prospects.websiteDomain, `%.${s.normalized.replace(/[\\%_]/g, '\\$&')}`),
+        ),
+      )
       .returning({ id: schema.prospects.id });
     prospectsSuppressed = rows.length;
     affected.push(...rows.map((r) => r.id));
@@ -160,7 +179,8 @@ export async function addSuppression(
 export const dsrInputSchema = z
   .object({
     type: z.enum(['erasure', 'opposition', 'access', 'rectification']),
-    kind: z.enum(['email', 'phone']),
+    /** `name`, `url`, `prospect` : un particulier sans coordonnée collectée reste identifiable. */
+    kind: z.enum(['email', 'phone', 'name', 'url', 'prospect']),
     value: z.string().trim().min(3).max(320),
     /** Date de réception (par défaut maintenant) : le délai légal court à partir d'elle. */
     receivedAt: z.iso
@@ -176,20 +196,174 @@ export const dsrInputSchema = z
 
 const LEGAL_DELAY_DAYS = 30;
 
+type SubjectKind = z.infer<typeof dsrInputSchema>['kind'];
+
+/** Forme comparable d'un identifiant de personne (nom sans accents, URL, identifiant de fiche). */
+export function identityValue(kind: 'name' | 'url' | 'prospect' | 'key', value: string): string {
+  if (kind === 'name') return normalizeSearch(value);
+  const v = value.trim().toLowerCase();
+  return kind === 'url' ? v.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '') : v;
+}
+
+export function identityHash(
+  kind: 'name' | 'url' | 'prospect' | 'key',
+  value: string,
+  hashKey: Buffer,
+): string {
+  return keyedHash(identityValue(kind, value), hashKey, `identity:${kind}`);
+}
+
+/** Vrai si la fiche (clé de dédoublonnage, URL, ou nom d'un particulier) a été effacée. */
+export async function isIdentitySuppressed(
+  tx: Transaction,
+  hashKey: Buffer,
+  c: { dedupeKey: string; urls?: (string | null | undefined)[]; personName?: string | null },
+): Promise<boolean> {
+  const hashes = [identityHash('key', c.dedupeKey, hashKey)];
+  for (const u of c.urls ?? []) if (u) hashes.push(identityHash('url', u, hashKey));
+  if (c.personName) hashes.push(identityHash('name', c.personName, hashKey));
+  const [hit] = await tx
+    .select({ id: schema.suppressionList.id })
+    .from(schema.suppressionList)
+    .where(inArray(schema.suppressionList.valueHash, hashes))
+    .limit(1);
+  return !!hit;
+}
+
+const INDIVIDUAL_KINDS = PROSPECT_KINDS.filter((k) => isIndividualKind(k));
+
+/**
+ * Efface des fiches entières (preuves, coordonnées, messages, historique, tâches en cascade) et
+ * inscrit leurs identifiants en opposition pour qu'elles ne soient jamais recollectées.
+ */
+export async function eraseProspects(
+  tx: Transaction,
+  o: { orgId: string; userId: string; hashKey: Buffer },
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const p = schema.prospects;
+  const rows = await tx.select().from(p).where(inArray(p.id, ids));
+  if (rows.length === 0) return 0;
+  const found = rows.map((r) => r.id);
+  const urls = await tx
+    .select({ prospectId: schema.evidence.prospectId, url: schema.evidence.sourceUrl })
+    .from(schema.evidence)
+    .where(inArray(schema.evidence.prospectId, found));
+  const hashes = new Set<string>();
+  for (const r of rows) {
+    hashes.add(identityHash('key', r.dedupeKey, o.hashKey));
+    if (!isIndividualKind(r.kind)) continue;
+    hashes.add(identityHash('name', r.displayName, o.hashKey));
+    for (const u of urls)
+      if (u.prospectId === r.id && u.url) hashes.add(identityHash('url', u.url, o.hashKey));
+  }
+  const contacts = await tx
+    .select({ hash: schema.contacts.valueHash, channel: schema.contacts.channel })
+    .from(schema.contacts)
+    .where(inArray(schema.contacts.prospectId, found));
+  await tx
+    .insert(schema.suppressionList)
+    .values([
+      ...[...hashes].map((valueHash) => ({
+        organizationId: o.orgId,
+        valueHash,
+        channel: 'email' as const,
+        reason: 'erasure' as const,
+        valueKind: 'identity',
+        displayHint: '•••',
+        createdBy: o.userId,
+      })),
+      ...contacts.map((c) => ({
+        organizationId: o.orgId,
+        valueHash: c.hash,
+        channel: c.channel,
+        reason: 'erasure' as const,
+        valueKind: c.channel === 'phone' ? 'phone' : 'email',
+        displayHint: '•••',
+        createdBy: o.userId,
+      })),
+    ])
+    .onConflictDoNothing();
+  // Notifications liées (titre ou lien désignant le prospect) : supprimées avec lui.
+  await tx.delete(schema.notifications).where(
+    inArray(
+      schema.notifications.link,
+      found.map((x) => `/prospects/${x}`),
+    ),
+  );
+  const gone = await tx.delete(p).where(inArray(p.id, found)).returning({ id: p.id });
+  await writeAudit(tx, {
+    orgId: o.orgId,
+    actorType: 'user',
+    actorUserId: o.userId,
+    action: 'compliance.prospects_erased',
+    targetType: 'prospect',
+    targetId: found[0]!,
+    metadata: { count: gone.length, prospectIds: found.slice(0, 200) },
+  });
+  return gone.length;
+}
+
+/** Fiches désignées par une empreinte d'identité (nom d'un particulier, URL ou identifiant). */
+async function findByIdentity(
+  tx: Transaction,
+  hashKey: Buffer,
+  subject: { kind: 'name' | 'url' | 'prospect'; hash: string },
+): Promise<string[]> {
+  const p = schema.prospects;
+  const matches = new Set<string>();
+  const base = tx
+    .select({ id: p.id, name: p.displayName, domain: p.websiteDomain, kind: p.kind })
+    .from(p);
+  const rows =
+    subject.kind === 'name' ? await base.where(inArray(p.kind, INDIVIDUAL_KINDS)) : await base;
+  for (const r of rows) {
+    const values =
+      subject.kind === 'name' ? [r.name] : subject.kind === 'prospect' ? [r.id] : [r.domain];
+    if (values.some((v) => v && identityHash(subject.kind, v, hashKey) === subject.hash))
+      matches.add(r.id);
+  }
+  if (subject.kind === 'url') {
+    const urls = await tx
+      .select({ prospectId: schema.evidence.prospectId, url: schema.evidence.sourceUrl })
+      .from(schema.evidence)
+      .where(isNotNull(schema.evidence.sourceUrl));
+    for (const u of urls)
+      if (u.url && identityHash('url', u.url, hashKey) === subject.hash) matches.add(u.prospectId);
+  }
+  return [...matches];
+}
+
 export async function createRequest(
   tx: Transaction,
   o: { orgId: string; hashKey: Buffer },
   i: z.infer<typeof dsrInputSchema>,
 ) {
-  const s = subjectHash(i.kind, i.value, o.hashKey);
+  let subject: { hash: string; hint: string };
+  if (i.kind === 'email' || i.kind === 'phone') {
+    const s = subjectHash(i.kind, i.value, o.hashKey);
+    subject = { hash: s.hash, hint: maskHint(i.kind, s.normalized) };
+  } else {
+    const hint =
+      i.kind === 'name'
+        ? identityValue('name', i.value)
+            .split(' ')
+            .map((w) => `${w.slice(0, 1)}•••`)
+            .join(' ')
+        : i.kind === 'url'
+          ? `${identityValue('url', i.value).split('/')[0]}/•••`
+          : 'fiche •••';
+    subject = { hash: identityHash(i.kind, i.value, o.hashKey), hint: hint.slice(0, 120) };
+  }
   const received = i.receivedAt ? new Date(i.receivedAt) : new Date();
   const [r] = await tx
     .insert(schema.dataSubjectRequests)
     .values({
       organizationId: o.orgId,
       type: i.type,
-      subjectHash: s.hash,
-      subjectHint: maskHint(i.kind, s.normalized),
+      subjectHash: subject.hash,
+      subjectHint: subject.hint,
       receivedAt: received,
       dueAt: new Date(received.getTime() + LEGAL_DELAY_DAYS * 86_400_000),
       result: { kind: i.kind },
@@ -198,15 +372,26 @@ export async function createRequest(
   return r!;
 }
 
+/** Identifiants complémentaires quand la première valeur n'a rien permis de trouver. */
+export const dsrProcessSchema = z
+  .object({
+    name: z.string().trim().min(3).max(300).optional(),
+    url: z.string().trim().min(4).max(2048).optional(),
+    prospectId: z.uuid().optional(),
+  })
+  .strict();
+
 /**
  * Traitement d'une demande. Effacement : coordonnées correspondantes supprimées ; un prospect
- * PERSONNE est supprimé entièrement (preuves, messages, historique, tâches en cascade) ; la
- * valeur est ajoutée à la liste d'opposition pour ne jamais être recollectée.
+ * PERSONNE est supprimé entièrement ; la valeur est ajoutée à la liste d'opposition. Si RIEN ne
+ * permet d'identifier la personne, la demande passe « impossible à identifier » (`unidentified`),
+ * jamais « traitée » (audit H1) ; elle peut être reprise avec un nom, une URL ou une fiche.
  */
 export async function processRequest(
   tx: Transaction,
-  o: { orgId: string; userId: string },
+  o: { orgId: string; userId: string; hashKey: Buffer },
   id: string,
+  extra: z.infer<typeof dsrProcessSchema> = {},
 ) {
   const [r] = await tx
     .select()
@@ -215,19 +400,63 @@ export async function processRequest(
     .for('update');
   if (!r) throw new AppError('not_found');
   if (r.status === 'done') throw new AppError('conflict', 'déjà traitée');
-  const kind = ((r.result as { kind?: string }).kind ?? 'email') as 'email' | 'phone';
-  const contacts = await tx
-    .select({ id: schema.contacts.id, prospectId: schema.contacts.prospectId })
-    .from(schema.contacts)
-    .where(and(eq(schema.contacts.valueHash, r.subjectHash), eq(schema.contacts.channel, kind)));
-  const prospectIds = [...new Set(contacts.map((c) => c.prospectId))];
+  const kind = ((r.result as { kind?: string }).kind ?? 'email') as SubjectKind;
+  const channel = kind === 'email' || kind === 'phone' ? kind : null;
+  const contacts = channel
+    ? await tx
+        .select({ id: schema.contacts.id, prospectId: schema.contacts.prospectId })
+        .from(schema.contacts)
+        .where(
+          and(eq(schema.contacts.valueHash, r.subjectHash), eq(schema.contacts.channel, channel)),
+        )
+    : [];
+  const matched = new Set(contacts.map((c) => c.prospectId));
+  if (!channel)
+    for (const x of await findByIdentity(tx, o.hashKey, {
+      kind: kind as 'name' | 'url' | 'prospect',
+      hash: r.subjectHash,
+    }))
+      matched.add(x);
+  for (const [k, value] of [
+    ['name', extra.name],
+    ['url', extra.url],
+    ['prospect', extra.prospectId],
+  ] as const) {
+    if (!value) continue;
+    const hash = identityHash(k, value, o.hashKey);
+    for (const x of await findByIdentity(tx, o.hashKey, { kind: k, hash })) matched.add(x);
+  }
+  const prospectIds = [...matched];
+  const found = contacts.length > 0 || prospectIds.length > 0;
   let result: Record<string, unknown> = {
     kind,
     contactsFound: contacts.length,
     prospectsFound: prospectIds.length,
   };
-  const hint = r.type === 'erasure' ? erasedHint(kind, r.subjectHint ?? '') : r.subjectHint;
+  const hint =
+    r.type === 'erasure' && channel ? erasedHint(channel, r.subjectHint ?? '') : r.subjectHint;
   if (r.type === 'erasure' || r.type === 'opposition') {
+    let prospectsDeleted = 0;
+    if (r.type === 'erasure' && prospectIds.length) {
+      const persons = await tx
+        .select({ id: schema.prospects.id, kind: schema.prospects.kind })
+        .from(schema.prospects)
+        .where(inArray(schema.prospects.id, prospectIds));
+      // Fiche désignée explicitement (URL, identifiant) ou particulier : effacée entièrement.
+      const explicit = !channel || !!extra.url || !!extra.prospectId;
+      prospectsDeleted = await eraseProspects(
+        tx,
+        o,
+        persons.filter((p) => explicit || isIndividualKind(p.kind)).map((p) => p.id),
+      );
+    } else if (r.type === 'opposition' && !channel && prospectIds.length) {
+      await tx
+        .update(schema.prospects)
+        .set({ status: 'suppressed', rejectionReason: 'opposition', updatedAt: sql`now()` })
+        .where(inArray(schema.prospects.id, prospectIds));
+      await tx.delete(schema.contacts).where(inArray(schema.contacts.prospectId, prospectIds));
+      await stopSequencesFor(tx, prospectIds);
+    }
     if (contacts.length)
       await tx.delete(schema.contacts).where(
         inArray(
@@ -235,51 +464,32 @@ export async function processRequest(
           contacts.map((c) => c.id),
         ),
       );
-    let prospectsDeleted = 0;
-    if (r.type === 'erasure' && prospectIds.length) {
-      const persons = await tx
-        .select({ id: schema.prospects.id, kind: schema.prospects.kind })
-        .from(schema.prospects)
-        .where(inArray(schema.prospects.id, prospectIds));
-      const ids = persons.filter((p) => isIndividualKind(p.kind)).map((p) => p.id);
-      if (ids.length) {
-        // Notifications liées (titre/lien désignant le prospect) : supprimées avec lui.
-        await tx.delete(schema.notifications).where(
-          inArray(
-            schema.notifications.link,
-            ids.map((x) => `/prospects/${x}`),
-          ),
-        );
-        prospectsDeleted = (
-          await tx
-            .delete(schema.prospects)
-            .where(inArray(schema.prospects.id, ids))
-            .returning({ id: schema.prospects.id })
-        ).length;
-      }
-    }
-    await tx
-      .insert(schema.suppressionList)
-      .values({
-        organizationId: o.orgId,
-        valueHash: r.subjectHash,
-        channel: kind,
-        reason: r.type === 'erasure' ? 'erasure' : 'opt_out',
-        valueKind: kind,
-        displayHint: hint,
-        createdBy: o.userId,
-      })
-      .onConflictDoNothing();
+    // L'opposition est enregistrée même sans résultat : la valeur ne sera jamais collectée.
+    if (channel || kind === 'name' || kind === 'url')
+      await tx
+        .insert(schema.suppressionList)
+        .values({
+          organizationId: o.orgId,
+          valueHash: r.subjectHash,
+          channel: channel ?? 'email',
+          reason: r.type === 'erasure' ? 'erasure' : 'opt_out',
+          valueKind: channel ?? 'identity',
+          displayHint: hint,
+          createdBy: o.userId,
+        })
+        .onConflictDoNothing();
     result = { ...result, contactsDeleted: contacts.length, prospectsDeleted, suppressed: true };
   }
+  const status = found ? 'done' : 'unidentified';
   const [after] = await tx
     .update(schema.dataSubjectRequests)
     .set({
-      status: 'done',
-      completedAt: new Date(),
+      status,
+      completedAt: found ? new Date() : null,
       handledBy: o.userId,
       result,
-      subjectHint: hint,
+      // Indice conservé tant que la demande peut encore être reprise.
+      subjectHint: found ? hint : r.subjectHint,
     })
     .where(eq(schema.dataSubjectRequests.id, id))
     .returning();
@@ -290,7 +500,7 @@ export async function processRequest(
     action: `compliance.request_${r.type}`,
     targetType: 'data_subject_request',
     targetId: id,
-    metadata: result,
+    metadata: { ...result, status },
   });
   return after!;
 }

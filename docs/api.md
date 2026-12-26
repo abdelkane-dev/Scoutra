@@ -757,3 +757,16 @@ Gratuit, 20 fiches au plus, coordonnées masquées, oppositions de l'organisatio
 La source `scoutra_index` est retenue en premier, gratuite, dès que l'index couvre un pays de la
 cible (sinon raison `missing_service`). Elle ne propose que des établissements que l'organisation
 n'a pas déjà. Un prospect livré reste au barème habituel (1 à 4 crédits).
+
+## Effacement et oppositions (correctifs de l'audit)
+
+- `POST /api/compliance/requests` : `kind` accepte aussi `name` (nom d'un particulier), `url` (URL
+  ou domaine source) et `prospect` (identifiant de fiche).
+- `POST /api/compliance/requests/:id/process` : corps facultatif `{ "name"?, "url"?, "prospectId"? }`.
+  Si rien ne permet d'identifier la personne, la demande passe **`unidentified`** (« impossible à
+  identifier »), jamais `done` ; elle reste traitable avec ces identifiants.
+- `DELETE /api/prospects/:id` (action `compliance:manage`, 2FA) : efface la fiche entière
+  (preuves, coordonnées, messages, tâches) et l'inscrit en opposition d'identité : `{ "erased": 1 }`.
+  Les oppositions de `valueKind: "identity"` empêchent toute recollecte.
+- Une opposition saisie pendant un traitement n'est jamais écrasée ; aucun message n'est préparé
+  pour un prospect en opposition (`409`) ; une opposition par domaine couvre ses sous-domaines.

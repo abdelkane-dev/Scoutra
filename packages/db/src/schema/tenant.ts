@@ -400,7 +400,10 @@ export const suppressionList = pgTable(
   },
   (t) => [
     unique('suppression_list_unique').on(t.organizationId, t.valueHash, t.channel),
-    check('suppression_list_kind_valid', sql`${t.valueKind} in ('email', 'phone', 'domain')`),
+    check(
+      'suppression_list_kind_valid',
+      sql`${t.valueKind} in ('email', 'phone', 'domain', 'identity')`,
+    ),
   ],
 );
 
@@ -891,7 +894,10 @@ export const dataSubjectRequests = pgTable(
   (t) => [
     index('data_subject_requests_org_status_idx').on(t.organizationId, t.status),
     check('dsr_type_valid', sql`${t.type} in ('erasure', 'opposition', 'access', 'rectification')`),
-    check('dsr_status_valid', sql`${t.status} in ('open', 'in_progress', 'done', 'rejected')`),
+    check(
+      'dsr_status_valid',
+      sql`${t.status} in ('open', 'in_progress', 'done', 'rejected', 'unidentified')`,
+    ),
   ],
 );
 

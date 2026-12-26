@@ -78,6 +78,7 @@ export const POST = apiRoute(
         .select()
         .from(schema.prospects)
         .where(eq(schema.prospects.id, m.prospectId));
+      if (p?.status === 'suppressed') throw new AppError('conflict', 'opposition');
       const [org] = await tx.select().from(schema.organizations);
       const [c] = m.campaignId
         ? await tx.select().from(schema.campaigns).where(eq(schema.campaigns.id, m.campaignId))

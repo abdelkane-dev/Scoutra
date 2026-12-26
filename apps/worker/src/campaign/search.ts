@@ -5,7 +5,7 @@ import {
   sanitizeCandidateUrls,
   type RawCandidate,
 } from '@scoutra/connectors';
-import { isDomainSuppressed } from '@scoutra/crm';
+import { isDomainSuppressed, isIdentitySuppressed } from '@scoutra/crm';
 import { emailDomain, isIndividualKind } from '@scoutra/core';
 import { encryptSecret, keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import {
@@ -227,6 +227,17 @@ export async function handleSearch(
         ...(isIndividualKind(g.primary.kind) ? [] : g.primary.emails.map((e) => emailDomain(e))),
       ];
       if (await isDomainSuppressed(tx, deps.hashKey, domains)) {
+        duplicates++;
+        continue;
+      }
+      // Fiche effacée à la demande d'une personne : jamais recollectée (audit H1).
+      if (
+        await isIdentitySuppressed(tx, deps.hashKey, {
+          dedupeKey: g.key,
+          urls: isIndividualKind(g.primary.kind) ? g.sources.map((x) => x.sourceUrl) : [],
+          personName: isIndividualKind(g.primary.kind) ? g.primary.displayName : null,
+        })
+      ) {
         duplicates++;
         continue;
       }

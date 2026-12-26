@@ -70,8 +70,9 @@ export async function handleProcess(
       .where(eq(schema.prospects.id, p.prospectId));
     if (c?.status === 'paused') return { paused: true as const };
     if (!c || !pr || c.status !== 'running' || pr.campaignId !== c.id) return null;
-    // Déjà traité ou déjà livré (reprise après une panne en fin de traitement, constat 15).
-    if (pr.status !== 'found' || pr.deliveredAt) return null;
+    // Déjà traité (ou en opposition). Un prospect DÉBITÉ mais resté `found` (panne avant la fin
+    // du traitement) est repris : le débit est idempotent et ne sera pas refait (audit M1).
+    if (pr.status !== 'found') return null;
     return {
       c,
       pr,
@@ -90,15 +91,18 @@ export async function handleProcess(
   const playbook = playbookFor(spec.model);
   // Réservation atteinte (ou nombre demandé livré) : on s'arrête AVANT toute dépense (constat 4).
   const perMc = DELIVERY_CREDITS[c.quality as DeliveryQuality] * MILLICREDITS_PER_CREDIT;
+  const resumed = !!pr.deliveredAt;
   if (
-    (deps.mode === 'saas' && c.consumedMc + perMc > c.reservedMc) ||
-    c.deliveredCount >= c.maxProspects
+    !resumed &&
+    ((deps.mode === 'saas' && c.consumedMc + perMc > c.reservedMc) ||
+      c.deliveredCount >= c.maxProspects)
   ) {
     await withTenant(deps.db, { orgId }, async (tx) => {
       await tx
         .update(schema.prospects)
         .set({ status: 'rejected', rejectionReason: 'budget_exhausted', updatedAt: deps.now() })
-        .where(eq(schema.prospects.id, pr.id));
+        // Jamais par-dessus une opposition saisie entre-temps (audit M2).
+        .where(and(eq(schema.prospects.id, pr.id), eq(schema.prospects.status, 'found')));
       await emit(tx, orgId, c.id, 'prospect.updated', {
         prospectId: pr.id,
         status: 'rejected',
@@ -291,7 +295,9 @@ export async function handleProcess(
     | 'excluded'
     | 'budget_exhausted'
     | 'quota_reached' = 'delivered';
-  if (scored.result.disqualified) outcome = 'excluded';
+  if (resumed)
+    outcome = 'delivered'; // déjà débité : la livraison est menée à son terme
+  else if (scored.result.disqualified) outcome = 'excluded';
   else if (decisions.length === 0) outcome = 'no_allowed_channel';
   else if (scored.result.score < playbook.rules.minScore) outcome = 'low_score';
 
@@ -302,11 +308,13 @@ export async function handleProcess(
       // Reprise : déjà livré par une tentative précédente → ni nouveau débit ni double comptage
       // (revue étape 2, constat 15).
       const [already] = await tx
-        .select({ at: schema.prospects.deliveredAt })
+        .select({ at: schema.prospects.deliveredAt, status: schema.prospects.status })
         .from(schema.prospects)
         .where(eq(schema.prospects.id, pr.id))
         .for('update');
-      if (already?.at) return 'delivered' as const;
+      // Opposition saisie pendant le traitement : ni livraison ni débit (audit M2).
+      if (!already || already.status === 'suppressed') return 'excluded' as const;
+      if (already.at) return 'delivered' as const;
       const [fresh] = await tx
         .select({ delivered: schema.campaigns.deliveredCount })
         .from(schema.campaigns)
@@ -342,10 +350,8 @@ export async function handleProcess(
       return 'delivered' as const;
     });
   }
-  if (outcome === 'delivered') {
-    const best = CHANNEL_PRIORITY.map((ch) => decisions.find((d) => d.channel === ch)).find(
-      Boolean,
-    )!;
+  const best = CHANNEL_PRIORITY.map((ch) => decisions.find((d) => d.channel === ch)).find(Boolean);
+  if (outcome === 'delivered' && best) {
     channelDecision = best.decision;
     const input = {
       channel: best.channel,
@@ -377,6 +383,24 @@ export async function handleProcess(
   }
 
   await withTenant(deps.db, { orgId }, async (tx) => {
+    // Statut relu sous verrou : une opposition n'est JAMAIS écrasée (audit M2).
+    const [current] = await tx
+      .select({ status: schema.prospects.status })
+      .from(schema.prospects)
+      .where(eq(schema.prospects.id, pr.id))
+      .for('update');
+    if (!current) return; // effacé pendant le traitement
+    if (current.status === 'suppressed') {
+      await tx.delete(schema.contacts).where(eq(schema.contacts.prospectId, pr.id));
+      await recordLlm(tx, orgId, c.id, 'scoring', scored.usage, deps.llm.provider);
+      await emit(tx, orgId, c.id, 'prospect.updated', {
+        prospectId: pr.id,
+        status: 'rejected',
+        score: null,
+        reason: 'excluded',
+      });
+      return;
+    }
     for (const ct of contacts)
       await tx
         .update(schema.contacts)
@@ -424,6 +448,23 @@ export async function handleProcess(
       // Minimisation (constat 20) : un prospect écarté ne garde aucune coordonnée (les preuves
       // liées aux contacts suivent par cascade) ; seuls nom, source et raison restent.
       await tx.delete(schema.contacts).where(eq(schema.contacts.prospectId, pr.id));
+    }
+    // Coordonnée retirée (opposition) pendant la rédaction : aucun brouillon pour ce canal.
+    if (
+      channelDecision &&
+      (channelDecision.channel === 'email' || channelDecision.channel === 'phone')
+    ) {
+      const [still] = await tx
+        .select({ id: schema.contacts.id })
+        .from(schema.contacts)
+        .where(
+          and(
+            eq(schema.contacts.prospectId, pr.id),
+            eq(schema.contacts.channel, channelDecision.channel),
+          ),
+        )
+        .limit(1);
+      if (!still) draft = null;
     }
     const [existingMsg] =
       draft && channelDecision

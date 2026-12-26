@@ -4,7 +4,13 @@ import { allowedChannelsOf, canDisclose, discloseContact } from '@scoutra/agents
 import { AppError } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
 import { and, desc, eq, schema, withTenant, writeAudit } from '@scoutra/db';
-import { listStages, prospectPatchSchema, patchProspect, stageView } from '@scoutra/crm';
+import {
+  eraseProspects,
+  listStages,
+  prospectPatchSchema,
+  patchProspect,
+  stageView,
+} from '@scoutra/crm';
 import { actorOf, cryptoKeys, scopeOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
@@ -161,5 +167,23 @@ export const PATCH = apiRoute(
       qualification: p.qualification,
       updatedAt: p.updatedAt,
     });
+  },
+);
+
+/**
+ * Effacement d'une fiche entière (demande d'une personne sans coordonnée collectée, audit H1) :
+ * cascade complète et opposition pour qu'elle ne soit jamais recollectée. Admin avec 2FA.
+ */
+export const DELETE = apiRoute(
+  { action: 'compliance:manage', params: z.object({ id: z.uuid() }) },
+  async ({ params, ctx }) => {
+    const db = await appDb();
+    const n = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, (tx) =>
+      eraseProspects(tx, { orgId: ctx.orgId, userId: ctx.user.id, hashKey: cryptoKeys().hashKey }, [
+        params.id,
+      ]),
+    );
+    if (!n) throw new AppError('not_found');
+    return json({ erased: n });
   },
 );

@@ -656,7 +656,7 @@ describe.skipIf(!info.available)('CRM : oppositions et effacement en cascade', (
       );
       expect(req.subjectHint).toBe('j•••@mail.example');
       const done = await T((tx) =>
-        processRequest(tx, { orgId: O.orgId, userId: O.userId }, req.id),
+        processRequest(tx, { orgId: O.orgId, userId: O.userId, hashKey }, req.id),
       );
       expect(done.result).toMatchObject({
         contactsDeleted: 2,
@@ -667,7 +667,11 @@ describe.skipIf(!info.available)('CRM : oppositions et effacement en cascade', (
         const left = await tx.select().from(schema.prospects);
         expect(left.map((p) => p.id)).toEqual([company.id]);
         expect(await tx.select().from(schema.contacts)).toHaveLength(0);
-        expect((await tx.select().from(schema.suppressionList)).length).toBe(1);
+        expect(
+          (await tx.select().from(schema.suppressionList)).filter(
+            (s) => s.valueKind !== 'identity',
+          ),
+        ).toHaveLength(1);
         expect(
           (await tx.select().from(schema.auditLog)).some(
             (a) => a.action === 'compliance.request_erasure',
@@ -676,7 +680,7 @@ describe.skipIf(!info.available)('CRM : oppositions et effacement en cascade', (
       });
       void person;
       await expect(
-        T((tx) => processRequest(tx, { orgId: O.orgId, userId: O.userId }, req.id)),
+        T((tx) => processRequest(tx, { orgId: O.orgId, userId: O.userId, hashKey }, req.id)),
       ).rejects.toMatchObject({ code: 'conflict' });
       const r = await T((tx) =>
         addSuppression(
@@ -933,10 +937,59 @@ describe.skipIf(!info.available)('revue sécurité CRM : oppositions, séquences
           { type: 'erasure', kind: 'email', value: 'x@y.example' },
         ),
       );
-      await T((tx) => processRequest(tx, O, req.id));
+      await T((tx) => processRequest(tx, { ...O, hashKey }, req.id));
       expect(await T((tx) => tx.select().from(schema.notifications))).toHaveLength(0);
     } finally {
       await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
     }
   });
 });
+
+describe.skipIf(!info.available)(
+  'CRM : effacement d’un particulier sans coordonnée (audit H1)',
+  () => {
+    it('« impossible à identifier », puis effacement par nom et jamais recollecté', async () => {
+      const h = handles(info);
+      const { createRequest, processRequest, isIdentitySuppressed } = await import('../src');
+      const hashKey = Buffer.alloc(32, 9);
+      try {
+        const O = await seedOrgAndOwner(h.auth, 'h1');
+        const T = <R>(fn: Parameters<typeof withTenant<R>>[2]) => withTenant(h.app.db, O, fn);
+        await T((tx) =>
+          tx.insert(schema.prospects).values({
+            organizationId: O.orgId,
+            kind: 'person',
+            prospectingModel: 'b2c',
+            displayName: 'Aïssatou Démo',
+            countryCode: 'SN',
+            dedupeKey: 'ext:demo:1',
+          }),
+        );
+        const who = { ...O, hashKey };
+        const process = async (kind: 'email' | 'name', value: string) => {
+          const req = await T((tx) =>
+            createRequest(tx, { orgId: O.orgId, hashKey }, { type: 'erasure', kind, value }),
+          );
+          return { req, done: await T((tx) => processRequest(tx, who, req.id)) };
+        };
+        const first = await process('email', 'inconnue@mail.example');
+        expect(first.done.status).toBe('unidentified');
+        expect(await T((tx) => tx.select().from(schema.prospects))).toHaveLength(1);
+        const second = await process('name', 'aissatou demo');
+        expect(second.done.status).toBe('done');
+        expect(second.done.result).toMatchObject({ prospectsDeleted: 1 });
+        expect(await T((tx) => tx.select().from(schema.prospects))).toHaveLength(0);
+        expect(
+          await T((tx) =>
+            isIdentitySuppressed(tx, hashKey, {
+              dedupeKey: 'ext:autre',
+              personName: 'AÏSSATOU DÉMO',
+            }),
+          ),
+        ).toBe(true);
+      } finally {
+        await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
+      }
+    });
+  },
+);

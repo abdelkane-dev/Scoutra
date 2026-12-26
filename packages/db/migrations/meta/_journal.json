@@ -134,6 +134,13 @@
       "when": 1798307420656,
       "tag": "0018_place_index",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798307928090,
+      "tag": "0019_audit_erasure",
+      "breakpoints": true
     }
   ]
 }

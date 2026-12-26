@@ -20,6 +20,8 @@ import { handles, seedOrgAndOwner } from '../../../packages/db/test/helpers';
 
 const info = inject('db');
 let draftCalls = 0;
+/** Action injectée pendant la notation (simule une opposition saisie en cours de traitement). */
+let duringScoring: (() => Promise<unknown>) | undefined;
 let deps: CampaignDeps;
 const fx = (name: string) =>
   readFileSync(
@@ -111,6 +113,14 @@ describe.skipIf(!info.available)(
       },
       { costMicroUsd: 50 },
     );
+
+    const slow: typeof llm = {
+      ...llm,
+      generate: async (...args: Parameters<typeof llm.generate>) => {
+        await duringScoring?.();
+        return llm.generate(...args);
+      },
+    } as typeof llm;
 
     async function newCampaign(org: { orgId: string; userId: string }, maxProspects = 5) {
       const [c] = await withTenant(h.app.db, org, (tx) =>
@@ -400,6 +410,86 @@ describe.skipIf(!info.available)(
       expect(await put('Contact@OPPOSE.example')).toBeNull();
       expect(await put('x@mail.oppose.example')).toBeNull();
       expect(await put('x@autre.example')).not.toBeNull();
+    });
+
+    async function runningProspect(deliveredAt: Date | null, name: string) {
+      const id = await newCampaign(A, 50);
+      return withTenant(h.app.db, A, async (tx) => {
+        await tx
+          .update(schema.campaigns)
+          .set({ status: 'running', reservedMc: 10_000, consumedMc: deliveredAt ? 1000 : 0 })
+          .where(eq(schema.campaigns.id, id));
+        await tx.insert(schema.targetProfiles).values({
+          organizationId: A.orgId,
+          campaignId: id,
+          version: 1,
+          spec: {
+            model: 'b2b',
+            kinds: ['company'],
+            summary: 'Restaurants',
+            language: 'fr',
+            countries: ['SN'],
+            regions: [],
+            keywords: ['restaurant'],
+            sectors: [],
+            roles: [],
+            signals: [],
+            exclusions: [],
+            channels: ['email'],
+          },
+          prospectKinds: ['company'],
+          countries: ['SN'],
+        });
+        const [p] = await tx
+          .insert(schema.prospects)
+          .values({
+            organizationId: A.orgId,
+            campaignId: id,
+            kind: 'company',
+            prospectingModel: 'b2b',
+            displayName: name,
+            countryCode: 'SN',
+            websiteDomain: 'lebaobab.example.sn',
+            dedupeKey: `audit-${name}-${A.orgId}`,
+            deliveredAt,
+          })
+          .returning({ id: schema.prospects.id });
+        return { campaignId: id, prospectId: p!.id };
+      });
+    }
+    const prospectRow = async (id: string) =>
+      (
+        await withTenant(h.app.db, A, (tx) =>
+          tx.select().from(schema.prospects).where(eq(schema.prospects.id, id)),
+        )
+      )[0]!;
+    const run = (r: { campaignId: string; prospectId: string }, d = deps) =>
+      handleProcess(d, { organizationId: A.orgId, trackingId: r.campaignId, ...r });
+
+    it('audit M1 : reprise après une panne entre le débit et la fin du traitement', async () => {
+      const r = await runningProspect(new Date(), 'Repris');
+      const before = await withTenant(h.app.db, A, (tx) => getCreditBalance(tx, A.orgId));
+      await run(r);
+      const p = await prospectRow(r.prospectId);
+      expect(p.status).toBe('drafted');
+      expect(p.score).not.toBeNull();
+      expect(await withTenant(h.app.db, A, (tx) => getCreditBalance(tx, A.orgId))).toBe(before);
+    });
+
+    it('audit M2 : une opposition saisie pendant le traitement n’est jamais écrasée', async () => {
+      const r = await runningProspect(null, 'Opposé pendant');
+      duringScoring = () =>
+        withTenant(h.app.db, A, (tx) =>
+          tx
+            .update(schema.prospects)
+            .set({ status: 'suppressed', rejectionReason: 'opposition' })
+            .where(eq(schema.prospects.id, r.prospectId)),
+        );
+      await run(r, { ...deps, llm: slow });
+      duringScoring = undefined;
+      const p = await prospectRow(r.prospectId);
+      expect(p).toMatchObject({ status: 'suppressed', rejectionReason: 'opposition' });
+      expect(p.deliveredAt).toBeNull();
     });
   },
 );
