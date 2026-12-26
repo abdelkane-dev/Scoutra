@@ -15,7 +15,10 @@ export function safeNext(next: string | null | undefined, fallback = '/home'): s
     return fallback;
   }
   // Caractères de contrôle ou espaces (bruts ou encodés) et barres obliques inverses : refus.
-  if (/[\u0000-\u0020\u007f\\]/.test(decoded)) return fallback;
+  for (const ch of decoded) {
+    const code = ch.charCodeAt(0);
+    if (code <= 0x20 || code === 0x7f || ch === '\\') return fallback;
+  }
   if (decoded.startsWith('//')) return fallback;
   let url: URL;
   try {
