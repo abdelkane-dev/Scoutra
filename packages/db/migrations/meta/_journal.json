@@ -211,6 +211,13 @@
       "when": 1798322311587,
       "tag": "0029_credits_spend_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798322575343,
+      "tag": "0030_trial_claims",
+      "breakpoints": true
     }
   ]
 }

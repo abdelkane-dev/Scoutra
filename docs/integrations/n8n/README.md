@@ -16,7 +16,7 @@ depuis GitHub Actions) restent à faire par le porteur.
 ## Identifiants
 
 Créer une clé dans Scoutra (Développeurs → Clés) avec les portées `usage:read` (test de connexion),
-`index:read`, puis selon les flux `prospects:read`, `missions:write`, `suppressions:write`,
+`index:read`, `credits:spend` (toute recherche payante), puis selon les flux `prospects:read`, `missions:write`, `suppressions:write`,
 `webhooks:manage` (déclencheur ; il faut AUSSI la portée de lecture des événements choisis, par
 exemple `prospects:read` pour un prospect livré). `Base URL` : adresse de votre Scoutra.
 

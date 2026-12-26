@@ -178,6 +178,8 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
       .where(eq(schema.organizations.id, orgId));
     expect(row?.countryCode).toBe('ML');
     expect(row?.trialEligible).toBe(true);
+    // L'essai est réservé pour l'adresse normalisée (B13).
+    expect(await authDb.db.select().from(schema.trialClaims)).not.toHaveLength(0);
   });
 
   it('constat 4 (étape 2) : essai réservé à la première organisation, non falsifiable', async () => {

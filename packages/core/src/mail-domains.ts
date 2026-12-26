@@ -100,3 +100,31 @@ export function isDisposableEmail(email: string): boolean {
   const d = emailDomain(email);
   return !!d && domainChain(d).some((x) => DISPOSABLE_DOMAINS.has(x));
 }
+
+const PUBLIC_SECOND_LEVEL = new Set([...SECOND_LEVEL, 'gov', 'gouv', 'edu', 'or']);
+
+/** `a.acme.co.uk` → `acme.co.uk` (heuristique sans liste des suffixes publics). */
+export function registrableDomain(domain: string): string {
+  const labels = domain.split('.');
+  const n = labels.length;
+  const keep = n >= 3 && PUBLIC_SECOND_LEVEL.has(labels[n - 2]!) ? 3 : 2;
+  return labels.slice(-keep).join('.');
+}
+
+/**
+ * Forme canonique d'une adresse pour l'éligibilité à l'essai (revue B13) : minuscules, alias
+ * `+…` retiré ; points ignorés et `googlemail.com` ramené à `gmail.com` chez Google. Ne sert
+ * JAMAIS à envoyer un message ni à identifier un compte. La migration 0030 applique la même
+ * règle en SQL : les modifier ensemble.
+ */
+export function normalizeTrialEmail(email: string): { email: string; domain: string } | undefined {
+  const s = email.trim().toLowerCase();
+  const at = s.lastIndexOf('@');
+  let domain = s.slice(at + 1).replace(/\.$/, '');
+  let local = s.slice(0, Math.max(at, 0)).split('+')[0]!;
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    domain = 'gmail.com';
+    local = local.replaceAll('.', '');
+  }
+  return local && domain ? { email: `${local}@${domain}`, domain } : undefined;
+}

@@ -82,6 +82,20 @@ export const organizations = pgTable(
   ],
 );
 
+/**
+ * Essais gratuits déjà attribués (revue B13) : empreinte SHA-256 de l'adresse normalisée et
+ * domaine. Conservé après suppression du compte (anti-abus) ; aucune adresse en clair.
+ */
+export const trialClaims = pgTable(
+  'trial_claims',
+  {
+    emailHash: char('email_hash', { length: 64 }).primaryKey(),
+    domain: text('domain').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('trial_claims_domain_idx').on(t.domain, t.createdAt)],
+);
+
 export const sessions = pgTable(
   'sessions',
   {

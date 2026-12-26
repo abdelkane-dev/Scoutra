@@ -20,6 +20,7 @@ import type { EmailSender } from './email';
 import { hashPassword, verifyPassword } from './password';
 import { createPasswordCheck, type PasswordCheck } from './pwned';
 import { createSecurityLog } from './security';
+import { claimTrial } from './trial';
 
 /**
  * Chemins qui peuvent ouvrir une session pour un compte protégé par la 2FA (revue opérateur
@@ -570,7 +571,9 @@ export function createAuth({
               data: {
                 ...org,
                 countryCode: parsed.data,
-                trialEligible: n === 0 && marked.length === 1,
+                // Un seul essai par adresse normalisée et 3 par domaine d'entreprise (B13).
+                trialEligible:
+                  n === 0 && marked.length === 1 && (await claimTrial(authDb, user.email)),
               },
             };
           },
