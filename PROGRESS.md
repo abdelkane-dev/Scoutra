@@ -82,4 +82,8 @@ B2, B3, B6, B12, B16, B17.
 - [x] Lots 0-9 : redistribution/Google Places, index Overture, coach + 30 modèles, missions + « Aujourd'hui », API publique v1 + OpenAPI, webhooks signés, MCP, nœud n8n, tables + cascade, OAuth Gmail/Outlook/Sheets (envoi validé), offres (gratuit, API 249/749 $), inscription publique
 - [x] Interface v2 : page publique repositionnée, /start, missions, Développeurs, tables, intégrations
 - [x] Revue sécurité concept v2 : 2 hauts + 7 moyens corrigés (404 tests) ; redirection ouverte safeNext corrigée
-- [ ] Restant : portée credits:spend (B5), alias email et essais, webhooks après rétrogradation, détection des personnes nommées (heuristique), OAuth réel Google/Microsoft (vérification d'apps), n8n testé dans un vrai n8n, index ML/FR, image Docker reconstruite, prestataire de paiement, contrats
+- [x] B5 : portée `credits:spend` (migration 0029) ; B13 : essai par adresse normalisée, 3 par domaine d'entreprise (migration 0030) ; webhooks suspendus après rétrogradation d'offre
+- [x] Vérification de bout en bout (application locale, index Overture SN/CI) : inscription, mission (10 livrés), « Aujourd'hui », API publique (refus sans credits:spend, aucun débit), webhook signé vers un récepteur local (transport remplacé, l'application refusant les adresses locales), MCP ; e2e Playwright 6/6 sur le build de production
+- [x] Image Docker construite et démarrée (web, worker, postgres sains ; `node dist/operator.js` vérifié)
+- [ ] Restant (code) : détection des personnes nommées (heuristique) ; e2e en boucle de rechargement sur `/signup` avec `pnpm dev:web` (réussissent sur le build de production, cause non cherchée)
+- [ ] Restant (comptes ou tiers requis) : OAuth Google/Microsoft réels (vérification d'apps), n8n dans un vrai n8n, index ML/FR (téléchargement Overture), transport email en production (`RESEND_API_KEY`, sans lui pas de vérification d'adresse), prestataire de paiement, contrats
