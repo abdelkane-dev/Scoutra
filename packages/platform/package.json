@@ -19,6 +19,7 @@
     "@scoutra/crm": "workspace:*",
     "@scoutra/crypto": "workspace:*",
     "@scoutra/db": "workspace:*",
+    "@scoutra/i18n": "workspace:*",
     "@scoutra/queue": "workspace:*",
     "zod": "^4.6.7"
   }

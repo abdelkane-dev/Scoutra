@@ -8,8 +8,10 @@ import {
   schema,
   settleCampaign,
   sql,
+  walletBalanceMc,
   withTenant,
 } from '@scoutra/db';
+import { emitEvent } from '@scoutra/crm';
 import { campaignFinalizeJob, publishTenantJob, type JobPayload } from '@scoutra/queue';
 import { emit } from './context';
 import type { CampaignDeps } from './deps';
@@ -83,6 +85,9 @@ export async function handleFinalize(
         delivered: schema.campaigns.deliveredCount,
         consumedMc: schema.campaigns.consumedMc,
       });
+    if (c) await emitEvent(tx, orgId, 'campaign.completed', { campaignId: p.campaignId });
+    if (c && deps.mode === 'saas' && (await walletBalanceMc(tx, orgId)) < 100_000)
+      await emitEvent(tx, orgId, 'credits.low', {});
     if (c)
       await emit(tx, orgId, p.campaignId, 'campaign.status', {
         status: final,

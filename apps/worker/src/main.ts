@@ -12,6 +12,7 @@ import {
 } from './campaign';
 import { handlePing } from './handlers/ping';
 import { startNotificationSender } from './notifications';
+import { registerPlatformWorkers } from './platform';
 import { startRetentionPurge } from './retention';
 
 async function main() {
@@ -29,6 +30,7 @@ async function main() {
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);
   const stopRetention = startRetentionPurge(handle.db);
+  const stopPlatform = await registerPlatformWorkers(campaignDeps);
   // Emails de notification : seulement si l'URL publique est connue et un transport possible.
   const emails =
     env.BETTER_AUTH_URL && (env.RESEND_API_KEY || env.NODE_ENV !== 'production')
@@ -62,6 +64,7 @@ async function main() {
     stopSweeper();
     stopSequences();
     stopRetention();
+    stopPlatform();
     emails?.();
     console.info(`[worker] ${signal} reçu, arrêt propre…`);
     await boss.stop({ graceful: true, timeout: 20_000 });

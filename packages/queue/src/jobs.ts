@@ -83,7 +83,23 @@ export const sequenceStepJob = defineJob({
   queue: { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 },
 });
 
+/** Une livraison de webhook (reprises gérées par la boîte d'envoi, pas par la file). */
+export const webhookDeliverJob = defineJob({
+  name: 'webhook.deliver',
+  schema: tracked.extend({ deliveryId: z.uuid() }).strict(),
+  queue: { retryLimit: 1, retryDelay: 30, retryBackoff: false, expireInSeconds: 60 },
+});
+
+/** Un lot d'enrichissement en masse (se replanifie tant qu'il reste des lignes). */
+export const bulkRunJob = defineJob({
+  name: 'bulk.run',
+  schema: tracked.extend({ jobId: z.uuid() }).strict(),
+  queue: { retryLimit: 3, retryDelay: 30, retryBackoff: true, expireInSeconds: 600 },
+});
+
 export const ALL_JOBS = [
+  webhookDeliverJob,
+  bulkRunJob,
   pingJob,
   campaignInterpretJob,
   campaignPlanJob,

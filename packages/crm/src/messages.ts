@@ -1,3 +1,4 @@
+import { emitEvent } from './outbox';
 import { z } from 'zod';
 import { AppError } from '@scoutra/core';
 import { and, desc, eq, inArray, schema, sql, type Transaction } from '@scoutra/db';
@@ -114,6 +115,7 @@ export async function patchMessage(tx: Transaction, actor: Actor, id: string, p:
           payload: { messageId: id, channel: m.channel, text: p.replyText },
         });
       await stopSequencesOnReply(tx, m.prospectId);
+      await emitEvent(tx, actor.orgId, 'message.replied', { prospectId: m.prospectId });
       await runAutomations(tx, actor.orgId, { type: 'replied', prospectId: m.prospectId });
     }
   }

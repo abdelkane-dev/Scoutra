@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { dataScope } from '@scoutra/auth';
-import { AppError, prospectingModelSchema, targetsNamedPerson } from '@scoutra/core';
-import { and, count, desc, eq, gte, lockOrgQuotas, schema, withTenant } from '@scoutra/db';
+import { and, desc, eq, schema, withTenant } from '@scoutra/db';
 import { LOCALE_COOKIE, negotiateLocale } from '@scoutra/i18n';
-import { planFor, startInterpretation } from '@scoutra/queue';
+import { campaignInputSchema, createCampaign } from '@scoutra/platform';
 import { campaignView, scopeOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { getEnv } from '@/server/env';
@@ -56,67 +55,25 @@ export const GET = apiRoute({ action: 'campaign:read' }, async ({ req, ctx }) =>
   });
 });
 
-const createBody = z
-  .object({
-    prompt: z.string().trim().min(10).max(2000),
-    name: z.string().trim().min(1).max(200).optional(),
-    /** Modèle imposé ; sinon l'Interprète le choisit. */
-    model: prospectingModelSchema.optional(),
-    maxProspects: z.int().min(5).max(1500).default(50),
-    quality: z.enum(['standard', 'careful', 'premium']).default('standard'),
-  })
-  .strict();
-
 /** Crée une campagne et lance l'interprétation (texte libre → fiche de cible + estimation). */
 export const POST = apiRoute(
-  { action: 'campaign:write', body: createBody, rateLimit: { max: 20, windowMs: 60_000 } },
+  { action: 'campaign:write', body: campaignInputSchema, rateLimit: { max: 20, windowMs: 60_000 } },
   async ({ req, body, ctx }) => {
-    const env = getEnv();
-    const db = await appDb();
     const locale = negotiateLocale(
       req.headers.get('accept-language'),
       req.cookies.get(LOCALE_COOKIE)?.value,
     );
-    // Refus déterministe d'une recherche visant une personne nommée (constat 8).
-    const named = targetsNamedPerson(body.prompt);
-    if (named)
-      throw new AppError('invalid_input', 'personne nommée', [{ path: 'prompt', code: named }]);
-    const id = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
-      if (env.SCOUTRA_MODE === 'saas') {
-        await lockOrgQuotas(tx, ctx.orgId); // compter puis créer, sans course (constat 14)
-        const { plan } = await planFor(tx, new Date());
-        if (body.maxProspects > plan.maxProspectsPerCampaign)
-          throw new AppError('quota_exceeded', 'prospects par campagne');
-        const dayStart = new Date(new Date().setUTCHours(0, 0, 0, 0));
-        const [today] = await tx
-          .select({ n: count() })
-          .from(schema.campaigns)
-          .where(gte(schema.campaigns.createdAt, dayStart));
-        if ((today?.n ?? 0) >= plan.interpretationsPerDay)
-          throw new AppError('quota_exceeded', 'interprétations par jour');
-      }
-      const [c] = await tx
-        .insert(schema.campaigns)
-        .values({
-          organizationId: ctx.orgId,
-          createdBy: ctx.user.id,
-          name: body.name ?? body.prompt.slice(0, 80),
-          promptText: body.prompt,
-          prospectingModel: body.model ?? 'b2b',
-          modelForced: !!body.model,
-          status: 'interpreting',
-          maxProspects: body.maxProspects,
-          quality: body.quality,
-        })
-        .returning({ id: schema.campaigns.id });
-      return c!.id;
-    });
-    await startInterpretation(await getBoss(), db, {
-      orgId: ctx.orgId,
-      userId: ctx.user.id,
-      campaignId: id,
-      locale: locale === 'en' ? 'en' : 'fr',
-    });
-    return json({ id, status: 'interpreting' }, { status: 202 });
+    const created = await createCampaign(
+      await appDb(),
+      await getBoss(),
+      {
+        orgId: ctx.orgId,
+        userId: ctx.user.id,
+        mode: getEnv().SCOUTRA_MODE,
+        locale: locale === 'en' ? 'en' : 'fr',
+      },
+      body,
+    );
+    return json(created, { status: 202 });
   },
 );

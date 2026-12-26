@@ -1,2 +1,12 @@
 export * from './index-service';
 export * from './rewrap';
+export * from './billing';
+export * from './enrich';
+export * from './bulk';
+export * from './campaigns';
+export * from './tokens';
+export * from './webhooks';
+export * from './api/types';
+export * from './api/handler';
+export * from './api/openapi';
+export { ROUTES, actorFor, apiAudit } from './api/routes';

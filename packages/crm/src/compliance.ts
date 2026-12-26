@@ -21,6 +21,7 @@ import {
   writeAudit,
   type Transaction,
 } from '@scoutra/db';
+import { emitEvent } from './outbox';
 import { stopSequencesFor } from './sequences';
 
 /**
@@ -167,6 +168,7 @@ export async function addSuppression(
         prospectIds: affected.slice(0, 200),
       },
     });
+  if (row) await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: row.id });
   return {
     id: row?.id ?? null,
     duplicate: !row,

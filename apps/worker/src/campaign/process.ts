@@ -34,7 +34,7 @@ import {
 } from '@scoutra/db';
 import type { JobPayload } from '@scoutra/queue';
 import { usageOfError, type Usage } from '@scoutra/ai';
-import { runAutomations } from '@scoutra/crm';
+import { emitEvent, runAutomations } from '@scoutra/crm';
 import { Deferred, campaignCostMode, type prospectProcessJob } from '@scoutra/queue';
 import { emit, latestSpec, loadOrg, planFor, recordLlm } from './context';
 import { connectorCtx, resolveKeys, type CampaignDeps } from './deps';
@@ -493,6 +493,11 @@ export async function handleProcess(
         .returning({ id: schema.messages.id });
       await recordLlm(tx, orgId, c.id, 'drafting', draft.usage, deps.llm.provider);
       await emit(tx, orgId, c.id, 'message.drafted', { prospectId: pr.id, messageId: m!.id });
+      await emitEvent(tx, orgId, 'message.drafted', { prospectId: pr.id, messageId: m!.id });
+    }
+    if (delivered) {
+      await emitEvent(tx, orgId, 'prospect.delivered', { prospectId: pr.id });
+      if (signals.length) await emitEvent(tx, orgId, 'signal.detected', { prospectId: pr.id });
     }
     // Automatisations internes du prospect livré (assigner, tâche, étape, notifier).
     if (delivered)

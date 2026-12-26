@@ -770,3 +770,80 @@ n'a pas déjà. Un prospect livré reste au barème habituel (1 à 4 crédits).
   Les oppositions de `valueKind: "identity"` empêchent toute recollecte.
 - Une opposition saisie pendant un traitement n'est jamais écrasée ; aucun message n'est préparé
   pour un prospect en opposition (`409`) ; une opposition par domaine couvre ses sous-domaines.
+
+## API publique v1 (lot 4) — `/api/public/v1`
+
+Spécification OpenAPI 3.1 sans authentification : `GET /api/public/v1/openapi.json`.
+
+- **Authentification** : `Authorization: Bearer sk_live_…`. La clé agit au nom de son créateur
+  (rôle relu à chaque appel) ; créateur retiré, clé révoquée ou expirée : `401`.
+- **Portées** : `index:read`, `prospects:read`, `prospects:write`, `missions:read`,
+  `missions:write`, `lists:write`, `suppressions:write`, `webhooks:manage`, `usage:read`.
+- **Débit** : limite par clé (60/min par défaut, 600 au plus) ; `x-ratelimit-limit`, `429` +
+  `retry-after`.
+- **Idempotence** : `Idempotency-Key` sur les `POST` (réponse rejouée 24 h,
+  `idempotent-replayed: true` ; même clé avec autre corps : `409`).
+- **Pagination** : `cursor` / `nextCursor` opaques.
+- **Erreurs** : `{"error":{"code","message","requestId","issues"?}}` ; `x-request-id`.
+- **Droits des sources** : seuls les champs redistribuables sortent (`restricted` compte les
+  fiches omises). Oppositions appliquées.
+- **Crédits** : aperçu et comptage gratuits ; fiche d'index 0,1 ; enrichissement avec coordonnées
+  trouvées sur le site 1 ; rien trouvé : 0.
+
+| Méthode et chemin | Portée |
+| --- | --- |
+| `GET /usage` | usage:read |
+| `GET /index/count`, `GET /index/preview`, `POST /index/search {filters,limit,cursor}` | index:read |
+| `POST /companies/enrich {domain \| name+country, deep}` | index:read |
+| `POST /bulk/enrich {items[≤2000], deep}` → 202, `GET /bulk/:id`, `GET /bulk/:id/results` | index:read |
+| `POST /campaigns`, `POST /campaigns/:id/launch`, `…/cancel` | missions:write |
+| `GET /campaigns`, `GET /campaigns/:id` | missions:read |
+| `GET /prospects`, `GET /prospects/:id`, `GET /signals`, `GET /lists` | prospects:read |
+| `PATCH /prospects/:id` | prospects:write |
+| `POST /lists`, `POST /lists/:id/prospects` | lists:write |
+| `POST /suppressions` | suppressions:write |
+
+### Routes de l'interface (session)
+
+`GET /api/developer/keys` → `{items:[{id,name,prefix,scopes,ratePerMinute,createdAt,lastUsedAt,
+expiresAt,revokedAt}]}` ; `POST {name,scopes,expiresInDays|null,ratePerMinute?}` → `201
+{key,secret}` (secret montré une fois) ; `DELETE /api/developer/keys/:id` ;
+`POST /api/developer/keys/:id/rotate` → `{key,secret}` ; `GET /api/developer/usage` →
+`{ratePerMinute, month:{requests,credits,errors}, byEndpoint:[{endpoint,calls}]}`.
+Action `apikey:manage` (admin + 2FA).
+
+## Webhooks sortants (lot 5)
+
+Action `integration:manage`. `GET /api/webhooks` → `{items:[{id,url,description,events,enabled,
+failing,disabledReason,createdAt}]}` ; `POST {url,description?,events}` → `201 {webhook,secret}` ;
+`PATCH /api/webhooks/:id {url?,description?,events?,enabled?}` ; `DELETE` ;
+`POST /api/webhooks/:id/test` → `{deliveryId}` ; `POST /api/webhooks/:id/rotate-secret` →
+`{secret}` ; `GET /api/webhooks/:id/deliveries` → `{items:[{id,event,state,status,attempts,
+durationMs,createdAt,deliveredAt}]}` ; `POST /api/webhooks/:id/deliveries/:deliveryId/replay`.
+
+Événements : `prospect.delivered`, `signal.detected`, `mission.run_completed`,
+`campaign.completed`, `message.drafted`, `message.replied`, `prospect.stage_changed`,
+`credits.low`, `suppression.added` (et `webhook.test`).
+
+**Format** ([Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks)) : HTTPS
+uniquement, corps `{"id","type","timestamp","data"}`, en-têtes `webhook-id`, `webhook-timestamp`,
+`webhook-signature: v1,<base64>`. Signature : HMAC-SHA256 de `id.timestamp.corps` avec la clé
+base64 du secret `whsec_…`. Reprises après 10 s, 1 min, 5 min, 30 min, 2 h, 6 h, 24 h ; 20 échecs
+consécutifs désactivent l'adresse.
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+export function verify(secret, headers, rawBody) {
+  const id = headers['webhook-id'];
+  const ts = headers['webhook-timestamp'];
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const expected = Buffer.from(
+    'v1,' + createHmac('sha256', key).update(`${id}.${ts}.${rawBody}`).digest('base64'),
+  );
+  return headers['webhook-signature'].split(' ').some((s) => {
+    const got = Buffer.from(s);
+    return got.length === expected.length && timingSafeEqual(got, expected);
+  });
+}
+```

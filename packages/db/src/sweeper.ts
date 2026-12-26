@@ -48,3 +48,44 @@ export async function rewrapOrgs(db: Database, version: number): Promise<string[
   );
   return res.rows.map((r) => r.organization_id);
 }
+
+export interface ApiTokenRecord {
+  orgId: string;
+  tokenId: string;
+  createdBy: string;
+  role: string | null;
+  scopes: string[];
+  ratePerMinute: number;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  suspended: boolean;
+  countryCode: string;
+}
+
+/** Clé d'API par empreinte exacte (avant de connaître l'organisation). */
+export async function apiTokenByHash(db: Database, hash: string): Promise<ApiTokenRecord | null> {
+  const res = await db.execute<Record<string, unknown>>(sql`select * from app_api_token(${hash})`);
+  const r = res.rows[0];
+  if (!r) return null;
+  return {
+    orgId: r.organization_id as string,
+    tokenId: r.token_id as string,
+    createdBy: r.created_by as string,
+    role: (r.role as string | null) ?? null,
+    scopes: r.scopes as string[],
+    ratePerMinute: Number(r.rate_per_minute),
+    expiresAt: r.expires_at ? new Date(r.expires_at as string) : null,
+    revokedAt: r.revoked_at ? new Date(r.revoked_at as string) : null,
+    suspended: r.suspended === true,
+    countryCode: r.country_code as string,
+  };
+}
+
+export async function dueWebhookDeliveries(
+  db: Database,
+): Promise<{ organizationId: string; deliveryId: string }[]> {
+  const res = await db.execute<{ organization_id: string; delivery_id: string }>(
+    sql`select organization_id, delivery_id from app_due_webhook_deliveries()`,
+  );
+  return res.rows.map((r) => ({ organizationId: r.organization_id, deliveryId: r.delivery_id }));
+}

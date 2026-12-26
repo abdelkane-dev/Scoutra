@@ -450,6 +450,9 @@ importers:
       '@scoutra/db':
         specifier: workspace:*
         version: link:../db
+      '@scoutra/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@scoutra/queue':
         specifier: workspace:*
         version: link:../queue

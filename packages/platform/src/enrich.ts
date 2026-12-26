@@ -1,0 +1,126 @@
+/**
+ * Enrichissement d'une entreprise (unitaire ou en masse) : index d'abord (0,1 crédit), lecture
+ * du site public sur demande (`deep`, 1 crédit si des coordonnées autorisées sont trouvées).
+ * Rien trouvé : rien débité.
+ */
+import { allowedChannels } from '@scoutra/compliance';
+import {
+  createHttpClient,
+  normalizeDomain,
+  readWebsite,
+  rightsFor,
+  type WebsiteFacts,
+} from '@scoutra/connectors';
+import { isoCountrySchema, normalizeSearch } from '@scoutra/core';
+import { placesByDomain, searchPlaces, withTenant, type Database } from '@scoutra/db';
+import { z } from 'zod';
+import { COSTS_MC } from './billing';
+import { fullRecord, suppressionFor } from './index-service';
+
+export const enrichInputSchema = z
+  .object({
+    domain: z.string().trim().min(3).max(253).optional(),
+    name: z.string().trim().min(2).max(300).optional(),
+    country: isoCountrySchema.optional(),
+    city: z.string().trim().min(2).max(100).optional(),
+    deep: z.boolean().default(false),
+  })
+  .strict()
+  .refine((v) => v.domain || (v.name && v.country), {
+    message: 'domain, ou name et country',
+    path: ['domain'],
+  });
+export type EnrichInput = z.infer<typeof enrichInputSchema>;
+
+export type SiteReader = (domain: string) => Promise<WebsiteFacts | null>;
+
+export const readPublicSite: SiteReader = (domain) =>
+  readWebsite(domain, {
+    http: createHttpClient({}),
+    key: () => undefined,
+    config: {},
+    now: () => new Date(),
+  });
+
+export interface EnrichResult {
+  matched: boolean;
+  company: ReturnType<typeof fullRecord> | null;
+  website: {
+    domain: string;
+    title: string | null;
+    description: string | null;
+    emails: string[];
+    phones: string[];
+    signals: string[];
+    attribution: string | null;
+  } | null;
+  /** Coût à débiter pour ce résultat, en millicrédits. */
+  costMc: number;
+}
+
+export async function enrichCompany(
+  db: Database,
+  o: {
+    orgId: string;
+    senderCountry: string;
+    hashKey: Buffer;
+    readSite?: SiteReader;
+  },
+  input: EnrichInput,
+): Promise<EnrichResult> {
+  const domain = normalizeDomain(input.domain);
+  let rows = domain ? await placesByDomain(db, domain, input.country) : [];
+  if (!rows.length && input.name && input.country)
+    rows = await searchPlaces(
+      db,
+      {
+        country: input.country,
+        q: normalizeSearch(input.name),
+        city: input.city ? normalizeSearch(input.city) : undefined,
+      },
+      { limit: 1 },
+    );
+  const place = rows[0];
+  const target = domain ?? place?.websiteDomain ?? undefined;
+  const site = input.deep && target ? await (o.readSite ?? readPublicSite)(target) : null;
+
+  const sup = await withTenant(db, { orgId: o.orgId }, (tx) =>
+    suppressionFor(tx, o.hashKey, [
+      ...rows.slice(0, 1),
+      ...(site ? [{ websiteDomain: site.domain, emails: site.emails, phones: site.phones }] : []),
+    ]),
+  );
+  if ((target && sup.domain(target)) || (place && sup.domain(place.websiteDomain)))
+    return { matched: false, company: null, website: null, costMc: 0 };
+
+  const company = place ? fullRecord(place, o.senderCountry, sup) : null;
+  const country = input.country ?? place?.countryCode;
+  let website: EnrichResult['website'] = null;
+  if (site?.reachable) {
+    // Pays inconnu : le garde-fou ne peut pas décider, aucune coordonnée n'est rendue.
+    const allowed = new Set(
+      country
+        ? allowedChannels(
+            { recipientCountry: country, senderCountry: o.senderCountry, audience: 'business' },
+            ['email', 'phone'],
+          ).map((c) => c.channel)
+        : [],
+    );
+    website = {
+      domain: site.domain,
+      title: site.title ?? null,
+      description: site.description ?? null,
+      emails: allowed.has('email') ? site.emails.filter((e) => !sup.contact('email', e)) : [],
+      phones: allowed.has('phone') ? site.phones.filter((p) => !sup.contact('phone', p)) : [],
+      signals: site.signals.map((s) => s.key),
+      attribution: rightsFor('website').attribution,
+    };
+  }
+  const found = !!website && website.emails.length + website.phones.length > 0;
+  return {
+    matched: !!company || !!website,
+    company,
+    website,
+    costMc: found ? COSTS_MC.enrichedCompany : company ? COSTS_MC.indexRecord : 0,
+  };
+}

@@ -60,6 +60,13 @@ export const TENANT_TABLES = [
   'export_logs',
   'support_requests',
   'notification_preferences',
+  'api_tokens',
+  'api_usage',
+  'api_idempotency',
+  'bulk_jobs',
+  'bulk_items',
+  'webhooks',
+  'webhook_deliveries',
 ] as const;
 export * from './playbooks';
 export * from './wallet';
