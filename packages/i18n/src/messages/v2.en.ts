@@ -766,6 +766,25 @@ export const v2En: Widen<typeof v2Fr> = {
       'Card payment opens as soon as the provider is connected. Prices in US dollars, excluding tax.',
   },
   mail: {
+    reasons: {
+      opposition: 'the recipient opted out of contact',
+      individual_without_consent: 'individual without consent',
+      channel_not_allowed: 'channel not allowed in this country',
+      no_email: 'no email address',
+      no_mailbox: 'no sending mailbox connected',
+    },
+    notConfigured:
+      'No mail provider is configured on this server (Google or Microsoft OAuth credentials).',
+    returned: {
+      connected: 'Mailbox connected',
+      refused: 'Connection refused by the provider',
+      error: 'The connection failed. Try again.',
+    },
+    sheets: 'Export to Google Sheets',
+    sheetsName: 'Sheet name',
+    sheetsDone: '{rows} rows exported',
+    sheetsOpen: 'Open the sheet',
+    sheetsHint: 'Same source rights as file export. Two-factor authentication required.',
     title: 'Sending mailboxes',
     lede: 'Connect your Gmail or Outlook inbox: each message leaves from your address, one at a time, after your approval. Scoutra does not read your inbox.',
     connectGmail: 'Connect Gmail',

@@ -784,6 +784,26 @@ export const v2Fr = {
       'Le paiement par carte ouvre dès que le prestataire est branché. Les prix sont en dollars, hors taxes.',
   },
   mail: {
+    reasons: {
+      opposition: 'le destinataire s’est opposé à être contacté',
+      individual_without_consent: 'particulier sans consentement',
+      channel_not_allowed: 'canal non autorisé dans ce pays',
+      no_email: 'aucune adresse e-mail',
+      no_mailbox: 'aucune boîte d’envoi connectée',
+    },
+    notConfigured:
+      'Aucun fournisseur de messagerie n’est configuré sur ce serveur (identifiants OAuth Google ou Microsoft).',
+    returned: {
+      connected: 'Boîte connectée',
+      refused: 'Connexion refusée par le fournisseur',
+      error: 'La connexion a échoué. Réessayez.',
+    },
+    sheets: 'Exporter vers Google Sheets',
+    sheetsName: 'Nom de la feuille',
+    sheetsDone: '{rows} lignes exportées',
+    sheetsOpen: 'Ouvrir la feuille',
+    sheetsHint:
+      'Mêmes droits des sources que l’export de fichier. Double authentification requise.',
     title: 'Boîtes d’envoi',
     lede: 'Connectez votre boîte Gmail ou Outlook : chaque message part de votre adresse, un par un, après votre validation. Scoutra ne lit pas votre boîte.',
     connectGmail: 'Connecter Gmail',

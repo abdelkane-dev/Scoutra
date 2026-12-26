@@ -90,7 +90,18 @@ export function SendDialog({
     onSent?.();
   };
 
-  const blocked = check && !check.allowed;
+  const blocked = check && !check.allowed && check.reason !== 'no_mailbox';
+  const REASONS = [
+    'opposition',
+    'individual_without_consent',
+    'channel_not_allowed',
+    'no_email',
+    'no_mailbox',
+  ] as const;
+  const reasonLabel = (r?: string | null) => {
+    const k = REASONS.find((x) => x === r);
+    return k ? t(`v2.mail.reasons.${k}`) : (r ?? '—');
+  };
   const unavailable = boxes.unavailable;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -121,7 +132,7 @@ export function SendDialog({
             <div>
               <p className="text-label-14 font-semibold text-bad">{t('v2.mail.blocked')}</p>
               <p className="text-copy-14 text-ink-2">
-                {t('v2.mail.blockedBody', { reason: check?.reason ?? '—' })}
+                {t('v2.mail.blockedBody', { reason: reasonLabel(check?.reason) })}
               </p>
             </div>
           </div>

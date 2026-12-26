@@ -5,7 +5,15 @@ import { Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
 import {
   Badge,
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   EmptyState,
+  Field,
+  Input,
   Panel,
   PanelHeader,
   PanelTitle,
@@ -36,6 +44,7 @@ const HREF: Partial<Record<Item, string>> = {
   mcp: '/settings/developers#mcp',
   gmail: '#boites',
   outlook: '#boites',
+  sheets: '#boites',
 };
 
 /**
@@ -46,7 +55,7 @@ export function ConnectCatalog() {
   const t = useT();
   const keys = useV2<{ items: unknown[] }>(V2.keys);
   const hooks = useV2<{ items: unknown[] }>(V2.webhooks);
-  const boxes = useV2<{ items: Mailbox[] }>(V2.mailboxes);
+  const boxes = useV2<{ items: Mailbox[]; providers?: string[] }>(V2.mailboxes);
   const state = (i: Item): State => {
     switch (i) {
       case 'api':
@@ -71,6 +80,10 @@ export function ConnectCatalog() {
           ? 'available'
           : 'setup';
       }
+      case 'sheets':
+        if (boxes.unavailable) return 'soon';
+        if (boxes.data?.items.some((b) => b.canExportSheets)) return 'available';
+        return boxes.data?.providers?.includes('google') ? 'setup' : 'soon';
       default:
         return 'soon';
     }
@@ -145,12 +158,41 @@ export function ConnectCatalog() {
   );
 }
 
-function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[] }>> }) {
+function Mailboxes({
+  boxes,
+}: {
+  boxes: ReturnType<typeof useV2<{ items: Mailbox[]; providers?: string[] }>>;
+}) {
   const t = useT();
   const { can } = usePerm();
   const [del, setDel] = React.useState<Mailbox | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [sheetFor, setSheetFor] = React.useState<Mailbox | null>(null);
+  const [sheetName, setSheetName] = React.useState('');
+  const [sheetUrl, setSheetUrl] = React.useState<{ url: string; rows: number } | null>(null);
+  // Retour de l'écran de consentement : /integrations?mailbox=connected|refused|error
+  React.useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('mailbox');
+    if (v === 'connected' || v === 'refused' || v === 'error') {
+      toast(t(`v2.mail.returned.${v}`));
+      window.history.replaceState(null, '', window.location.pathname + '#boites');
+    }
+  }, [t]);
   if (boxes.unavailable || boxes.loading) return null;
+  const providers = boxes.data?.providers ?? [];
+  const exportSheet = async () => {
+    if (!sheetFor) return;
+    setBusy(true);
+    const r = await apiSend<{ url: string; rows: number }>(V2.sheetsExport, 'POST', {
+      mailboxId: sheetFor.id,
+      name: sheetName.trim(),
+    });
+    setBusy(false);
+    if (r.error) return toast(r.error.message || t('v2.na.error', { code: r.error.code }));
+    const url = safeHref(r.data.url);
+    setSheetUrl(url?.startsWith('https://') ? { url, rows: r.data.rows } : null);
+    toast(t('v2.mail.sheetsDone', { rows: r.data.rows }));
+  };
   const connect = async (provider: 'google' | 'microsoft') => {
     setBusy(true);
     const r = await apiSend<{ url: string }>(V2.mailboxConnect(provider), 'POST', {});
@@ -202,7 +244,7 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
       </PanelHeader>
       {items.length === 0 ? (
         <EmptyState art="inbox" title={t('v2.mail.none')}>
-          {t('v2.mail.noneBody')}
+          {providers.length ? t('v2.mail.noneBody') : t('v2.mail.notConfigured')}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
@@ -244,6 +286,18 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
                 </div>
                 {canManage ? (
                   <span className="flex gap-1.5">
+                    {b.canExportSheets ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSheetFor(b);
+                          setSheetUrl(null);
+                        }}
+                      >
+                        {t('v2.mail.sheets')}
+                      </Button>
+                    ) : null}
                     {b.status === 'expired' ? (
                       <Button
                         size="sm"
@@ -266,6 +320,49 @@ function Mailboxes({ boxes }: { boxes: ReturnType<typeof useV2<{ items: Mailbox[
       <p className="border-t border-line px-4 py-2.5 text-label-12 font-normal text-ink-3">
         {t('v2.mail.scopes')}
       </p>
+      <Dialog open={!!sheetFor} onOpenChange={(o) => !o && setSheetFor(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('v2.mail.sheets')}</DialogTitle>
+            <DialogDescription>{t('v2.mail.sheetsHint')}</DialogDescription>
+          </DialogHeader>
+          {sheetUrl ? (
+            <p className="text-copy-14">
+              {t('v2.mail.sheetsDone', { rows: sheetUrl.rows })} ·{' '}
+              <a
+                href={sheetUrl.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent-text underline underline-offset-2"
+              >
+                {t('v2.mail.sheetsOpen')}
+              </a>
+            </p>
+          ) : (
+            <Field id="sheet-name" label={t('v2.mail.sheetsName')}>
+              <Input
+                maxLength={100}
+                value={sheetName}
+                onChange={(e) => setSheetName(e.target.value)}
+              />
+            </Field>
+          )}
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setSheetFor(null)}>
+              {t('v2.today.cancel')}
+            </Button>
+            {!sheetUrl ? (
+              <Button
+                variant="primary"
+                disabled={busy || !sheetName.trim()}
+                onClick={() => void exportSheet()}
+              >
+                {t('v2.mail.sheets')}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Confirm
         open={!!del}
         onOpenChange={(o) => !o && setDel(null)}

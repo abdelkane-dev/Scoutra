@@ -36,6 +36,7 @@ export const V2 = {
   mailboxConnect: (provider: 'google' | 'microsoft') => `/api/mailboxes/${provider}/connect`,
   mailbox: (id: string) => `/api/mailboxes/${encodeURIComponent(id)}`,
   sendCheck: '/api/send/check',
+  sheetsExport: '/api/sheets/export',
   send: '/api/send',
   tables: '/api/tables',
   table: (id: string) => `/api/tables/${encodeURIComponent(id)}`,
@@ -251,6 +252,7 @@ export interface Mailbox {
   sentToday: number;
   dailyLimit: number;
   dns?: { spf: boolean; dkim: boolean; dmarc: boolean } | null;
+  canExportSheets?: boolean;
 }
 export interface SendCheck {
   allowed: boolean;
