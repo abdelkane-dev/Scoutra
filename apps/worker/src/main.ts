@@ -10,6 +10,7 @@ import {
   startCampaignSweeper,
 } from './campaign';
 import { handlePing } from './handlers/ping';
+import { startRetentionPurge } from './retention';
 
 async function main() {
   const env = loadEnv(workerEnvSchema);
@@ -25,6 +26,7 @@ async function main() {
   await registerCampaignWorkers(campaignDeps);
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);
+  const stopRetention = startRetentionPurge(handle.db);
   if (!llm.available)
     console.warn(
       '[worker] aucun modèle d’IA configuré : interprétation heuristique et messages modèles (mode dégradé)',
@@ -47,6 +49,7 @@ async function main() {
     healthy = false;
     stopSweeper();
     stopSequences();
+    stopRetention();
     console.info(`[worker] ${signal} reçu, arrêt propre…`);
     await boss.stop({ graceful: true, timeout: 20_000 });
     await handle.close();

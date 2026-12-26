@@ -14,3 +14,11 @@ export async function staleCampaigns(
   );
   return res.rows.map((r) => ({ organizationId: r.organization_id, campaignId: r.campaign_id }));
 }
+
+/** Organisations qui ont peut-être des prospects au-delà de la durée de conservation. */
+export async function retentionOrganizations(db: Database): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_retention_orgs()`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

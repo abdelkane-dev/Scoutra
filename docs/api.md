@@ -636,3 +636,13 @@ instantané.
 - **Demandes de personnes** : `receivedAt` entre il y a un an et maintenant. Après un effacement,
   `requester` devient `•••@•••.tld`.
 - **Support** : 5 demandes par heure et par personne (`429 rate_limited`).
+
+## Conservation des données (purge automatique)
+
+Le worker supprime toutes les 6 heures : les prospects **livrés** au-delà de la durée la plus courte
+des règles du pays du prospect et de l'organisation (`retentionDays`, visible dans
+`GET /api/compliance/rules`), comptée depuis la livraison ou la dernière réponse du prospect ; les
+candidats **non livrés** après 90 jours. Coordonnées, preuves, messages, historique, tâches et
+notifications partent avec ; crédits et journaux restent. Les prospects d'une campagne active sont
+épargnés. Chaque purge est journalisée (`compliance.retention_purged`, compteurs seulement).
+L'interface n'a rien à appeler.
