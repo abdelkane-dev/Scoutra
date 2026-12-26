@@ -595,6 +595,11 @@ export const v2En: Widen<typeof v2Fr> = {
         attempts: 'Attempts',
         duration: 'Duration',
       },
+      reason: {
+        api_key_revoked: 'Disabled: the originating API key was revoked or is no longer valid.',
+        too_many_failures: 'Disabled after too many failed deliveries.',
+        plan: 'Suspended: your plan no longer includes webhooks. Re-enable it after upgrading.',
+      },
       state: { active: 'Active', disabled: 'Disabled', failing: 'Failing' },
       eventNames: {
         prospect_delivered: 'Prospect delivered',

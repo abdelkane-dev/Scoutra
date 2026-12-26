@@ -828,6 +828,12 @@ failing,disabledReason,createdAt}]}` ; `POST {url,description?,events}` → `201
 `{secret}` ; `GET /api/webhooks/:id/deliveries` → `{items:[{id,event,state,status,attempts,
 durationMs,createdAt,deliveredAt}]}` ; `POST /api/webhooks/:id/deliveries/:deliveryId/replay`.
 
+**Offre** : les webhooks suivent l'accès à l'API (licence : toujours). Si l'offre ne les comprend
+plus (essai terminé, abonnement ou pack échu), ils sont suspendus (`enabled:false`,
+`disabledReason:"plan"`), jamais supprimés ; création et réactivation répondent
+`403 plan_required`. Après remontée d'offre, l'utilisateur les réactive.
+`disabledReason` : `plan`, `api_key_revoked`, `too_many_failures`.
+
 Événements : `prospect.delivered`, `signal.detected`, `mission.run_completed`,
 `campaign.completed`, `message.drafted`, `message.replied`, `prospect.stage_changed`,
 `credits.low`, `suppression.added` (et `webhook.test`).

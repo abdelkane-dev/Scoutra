@@ -611,6 +611,11 @@ export const v2Fr = {
         attempts: 'Tentatives',
         duration: 'Durée',
       },
+      reason: {
+        api_key_revoked: 'Désactivé : la clé d’API d’origine a été révoquée ou n’est plus valable.',
+        too_many_failures: 'Désactivé après trop d’échecs de livraison.',
+        plan: 'Suspendu : votre offre ne comprend plus les webhooks. Réactivez-le après un changement d’offre.',
+      },
       state: { active: 'Actif', disabled: 'Désactivé', failing: 'En échec' },
       eventNames: {
         prospect_delivered: 'Prospect livré',

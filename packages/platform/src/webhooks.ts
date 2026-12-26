@@ -22,7 +22,9 @@ import {
   type Database,
   type Transaction,
 } from '@scoutra/db';
+import { planFor } from '@scoutra/queue';
 import { z } from 'zod';
+import type { Mode } from './billing';
 
 export const MAX_WEBHOOKS = 20;
 /** Délais entre tentatives (secondes) ; au-delà, la livraison est abandonnée. */
@@ -130,6 +132,38 @@ export async function disableTokenWebhooks(tx: Transaction, tokenId: string): Pr
   return rows.length;
 }
 
+/** Offre sans API : ni webhooks. Licence auto-hébergée : tout est compris. */
+async function webhooksAllowed(tx: Transaction, mode: Mode, now: Date): Promise<boolean> {
+  return mode === 'license' || (await planFor(tx, now)).plan.apiRequestsPerMinute > 0;
+}
+
+/**
+ * Offre rétrogradée (essai terminé, abonnement ou pack échu) : les webhooks actifs sont suspendus
+ * (`plan`), jamais supprimés. Après remontée d'offre, l'utilisateur les réactive lui-même.
+ */
+export async function suspendWebhooksForPlan(
+  tx: Transaction,
+  orgId: string,
+  mode: Mode,
+  now = new Date(),
+): Promise<void> {
+  if (await webhooksAllowed(tx, mode, now)) return;
+  const w = schema.webhooks;
+  const rows = await tx
+    .update(w)
+    .set({ enabled: false, disabledReason: 'plan' })
+    .where(eq(w.enabled, true))
+    .returning({ id: w.id });
+  for (const r of rows)
+    await writeAudit(tx, {
+      orgId,
+      actorType: 'system',
+      action: 'webhook.suspended_plan',
+      targetType: 'webhook',
+      targetId: r.id,
+    });
+}
+
 /** La clé à l'origine de l'abonnement est-elle toujours valable ? */
 async function tokenStillValid(tx: Transaction, tokenId: string, now: Date): Promise<boolean> {
   const t = schema.apiTokens;
@@ -189,10 +223,11 @@ export async function listWebhooks(tx: Transaction) {
 
 export async function createWebhook(
   tx: Transaction,
-  o: Who & { keyring: Keyring; tokenId?: string },
+  o: Who & { keyring: Keyring; mode: Mode; tokenId?: string },
   input: z.infer<typeof webhookInputSchema>,
 ) {
   const w = schema.webhooks;
+  if (!(await webhooksAllowed(tx, o.mode, new Date()))) throw new AppError('plan_required');
   await lockOrgQuotas(tx, o.orgId);
   const [n] = await tx.select({ n: count() }).from(w);
   if ((n?.n ?? 0) >= MAX_WEBHOOKS) throw new AppError('quota_exceeded', 'webhooks');
@@ -216,12 +251,14 @@ export async function createWebhook(
 
 export async function patchWebhook(
   tx: Transaction,
-  o: Who,
+  o: Who & { mode: Mode },
   id: string,
   input: z.infer<typeof webhookPatchSchema>,
 ) {
   const w = schema.webhooks;
   const cur = await hookOr404(tx, id);
+  if (input.enabled && !(await webhooksAllowed(tx, o.mode, new Date())))
+    throw new AppError('plan_required');
   if (input.enabled && cur.tokenId && !(await tokenStillValid(tx, cur.tokenId, new Date())))
     throw new AppError('conflict', 'clé d’origine révoquée : créez un nouveau webhook');
   const [row] = await tx
@@ -366,7 +403,14 @@ export const safeSender: WebhookSender = async (url, headers, body) => {
  */
 export async function deliverWebhook(
   db: Database,
-  o: { orgId: string; deliveryId: string; keyring: Keyring; send?: WebhookSender; now?: Date },
+  o: {
+    orgId: string;
+    deliveryId: string;
+    keyring: Keyring;
+    mode: Mode;
+    send?: WebhookSender;
+    now?: Date;
+  },
 ): Promise<'delivered' | 'retry' | 'failed' | 'skipped'> {
   const now = o.now ?? new Date();
   const d = schema.webhookDeliveries;
@@ -378,6 +422,11 @@ export async function deliverWebhook(
       .where(and(eq(d.id, o.deliveryId), eq(d.state, 'pending'), lte(d.nextAttemptAt, now)))
       .returning();
     if (!row) return null;
+    await suspendWebhooksForPlan(tx, o.orgId, o.mode, now);
+    if (!(await webhooksAllowed(tx, o.mode, now))) {
+      await tx.update(d).set({ state: 'failed' }).where(eq(d.id, row.id));
+      return null;
+    }
     const [hook] = await tx.select().from(w).where(eq(w.id, row.webhookId));
     if (!hook || (!hook.enabled && row.event !== 'webhook.test')) {
       await tx.update(d).set({ state: 'failed' }).where(eq(d.id, row.id));

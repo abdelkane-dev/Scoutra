@@ -11,6 +11,7 @@ export const en: Messages = {
     organization_suspended: 'This organisation is suspended. Contact Scoutra support.',
     unauthenticated: 'Please sign in.',
     forbidden: 'You are not allowed to do this.',
+    plan_required: 'This feature is not included in your current plan.',
     two_factor_required: 'Enable two-factor authentication (2FA) on your account to do this.',
     not_found: 'Not found.',
     invalid_input: 'Some information is invalid.',

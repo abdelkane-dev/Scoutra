@@ -270,7 +270,7 @@ describe.skipIf(!info.available)('API publique, clés, bulk et webhooks', () => 
     const { webhook, secret } = await withTenant(h.app.db, A, (tx) =>
       createWebhook(
         tx,
-        { ...A, keyring },
+        { ...A, keyring, mode: 'saas' },
         { url: 'https://hooks.example.org/scoutra', events: ['prospect.stage_changed'] },
       ),
     );
@@ -288,7 +288,14 @@ describe.skipIf(!info.available)('API publique, clés, bulk et webhooks', () => 
       return status;
     };
     const deliver = (now?: Date) =>
-      deliverWebhook(h.app.db, { orgId: A.orgId, deliveryId: d!.id, keyring, send, now });
+      deliverWebhook(h.app.db, {
+        orgId: A.orgId,
+        deliveryId: d!.id,
+        keyring,
+        mode: 'saas',
+        send,
+        now,
+      });
     expect(await deliver()).toBe('retry');
     expect(await deliver()).toBe('skipped'); // pas encore dû
     status = 200;

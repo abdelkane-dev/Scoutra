@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { withTenant } from '@scoutra/db';
 import { deleteWebhook, patchWebhook, webhookPatchSchema } from '@scoutra/platform';
 import { appDb } from '@/server/db';
+import { getEnv } from '@/server/env';
 import { apiRoute, json } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,11 @@ export const PATCH = apiRoute(
   async ({ params: p, body, ctx }) => {
     const db = await appDb();
     const t = { orgId: ctx.orgId, userId: ctx.user.id };
-    return json(await withTenant(db, t, (tx) => patchWebhook(tx, t, p.id, body)));
+    return json(
+      await withTenant(db, t, (tx) =>
+        patchWebhook(tx, { ...t, mode: getEnv().SCOUTRA_MODE }, p.id, body),
+      ),
+    );
   },
 );
 

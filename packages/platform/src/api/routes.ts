@@ -766,7 +766,7 @@ export const ROUTES: Route[] = [
         status: 201,
         data: await createWebhook(
           tx,
-          { ...tenant(caller), keyring: deps.keyring, tokenId: caller.tokenId },
+          { ...tenant(caller), keyring: deps.keyring, mode: deps.mode, tokenId: caller.tokenId },
           body,
         ),
       }));

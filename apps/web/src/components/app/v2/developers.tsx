@@ -971,7 +971,9 @@ export function verify(secret, headers, rawBody) {
                       <p className="text-copy-14 text-ink-2">{h.description}</p>
                     ) : null}
                     {!h.enabled && h.disabledReason ? (
-                      <p className="text-label-12 font-normal text-bad">{h.disabledReason}</p>
+                      <p className="text-label-12 font-normal text-bad">
+                        {t(`v2.dev.webhooks.reason.${h.disabledReason}` as MessageKey)}
+                      </p>
                     ) : null}
                     <div className="flex flex-wrap items-center gap-1.5">
                       {h.events.map((e) => (

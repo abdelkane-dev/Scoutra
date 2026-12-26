@@ -21,7 +21,7 @@ export async function registerPlatformWorkers(
     boss,
     db,
     webhookDeliverJob,
-    (p) => deliverWebhook(db, { orgId: p.organizationId, deliveryId: p.deliveryId, keyring }),
+    (p) => deliverWebhook(db, { orgId: p.organizationId, deliveryId: p.deliveryId, keyring, mode }),
     { localConcurrency: 4 },
   );
   await workTenant(boss, db, bulkRunJob, async (p) => {

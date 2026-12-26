@@ -146,6 +146,7 @@ describe.skipIf(!info.available)('revue : API, MCP, webhooks, index, masse', () 
       orgId: O.orgId,
       deliveryId: delivery!.id,
       keyring,
+      mode: 'saas',
       send: async () => (sent++, 200),
       now: new Date(Date.now() + 1000),
     });
@@ -156,7 +157,7 @@ describe.skipIf(!info.available)('revue : API, MCP, webhooks, index, masse', () 
     const manual = await withTenant(h.app.db, O, (tx) =>
       createWebhook(
         tx,
-        { ...O, keyring },
+        { ...O, keyring, mode: 'saas' },
         { url: 'https://hooks.example.org/y', events: ['credits.low'] },
       ),
     );
