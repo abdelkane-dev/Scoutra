@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import Link from 'next/link';
 import {
   Bar,
   BarChart,
@@ -14,16 +15,16 @@ import {
   YAxis,
 } from 'recharts';
 import { Table2, BarChart3 } from 'lucide-react';
-import { Avatar, Button, Panel, Segmented, cn } from '@scoutra/ui';
+import { Avatar, Button, EmptyState, Panel, Segmented, cn } from '@scoutra/ui';
 import { useFormat, useLocale, useT } from '@/lib/i18n/client';
 import { useApi } from '@/lib/use-api';
 import type { ApiReports } from '@/lib/api-types';
 import { usePerm } from './app-provider';
 
-const INK3 = '#6a707c';
-const LINE = '#e4e6ea';
-const ACCENT = '#ff5b1f';
-const MUTED = '#cdd1d8';
+const INK3 = 'var(--ink-3)';
+const LINE = 'var(--line)';
+const ACCENT = 'var(--accent)';
+const MUTED = 'var(--line-strong)';
 const tick = { fill: INK3, fontSize: 12 };
 
 function TooltipBox({
@@ -150,6 +151,13 @@ export function AnalyticsView() {
     .sort((a, b) => b.rate - a.rate)
     .map((c) => ({ name: t(`app.channels.${c.channel as 'email'}`), value: c.rate }));
   const countries = rep.countries.map((c) => ({ name: fmt.country(c.cc), value: c.n }));
+  const isEmpty =
+    !!reports.data && !rep.funnel.some((f) => f.n) && !rep.weekly.some((w) => w.delivered);
+  const totalDelivered = rep.weekly.reduce((a, w) => a + w.delivered, 0);
+  const totalMeetings = rep.weekly.reduce((a, w) => a + w.meetings, 0);
+  const totalSent = rep.channels.reduce((a, c) => a + c.sent, 0);
+  const totalReplied = rep.channels.reduce((a, c) => a + c.replied, 0);
+  const topCountry = [...rep.countries].sort((a, b) => b.n - a.n)[0];
   const barProps = {
     barSize: 10,
     radius: [0, 4, 4, 0] as [number, number, number, number],
@@ -176,7 +184,7 @@ export function AnalyticsView() {
           axisLine={false}
           tickLine={false}
         />
-        <RTooltip cursor={{ fill: '#f5f6f7' }} content={<TooltipBox fmt={valueFmt} />} />
+        <RTooltip cursor={{ fill: 'var(--canvas)' }} content={<TooltipBox fmt={valueFmt} />} />
         <Bar dataKey="value" {...barProps}>
           {data.map((d, i) => (
             <Cell key={d.name} fill={highlight(i, d) ? ACCENT : MUTED} />
@@ -186,7 +194,7 @@ export function AnalyticsView() {
             position="right"
             formatter={(v) => valueFmt(Number(v))}
             style={{
-              fill: '#12141a',
+              fill: 'var(--ink)',
               fontSize: 12,
               fontWeight: 600,
               fontVariantNumeric: 'tabular-nums',
@@ -215,168 +223,207 @@ export function AnalyticsView() {
           {t('crm.loadError')}
         </p>
       ) : null}
-      {reports.data && !rep.funnel.some((f) => f.n) && !rep.weekly.some((w) => w.delivered) ? (
-        <div className="rounded-lg border border-dashed border-line-strong bg-surface px-4 py-3">
-          <p className="text-label-14 font-semibold">{t('crm.empty.reports')}</p>
-          <p className="text-copy-14 text-ink-2">{t('crm.empty.reportsBody')}</p>
-        </div>
-      ) : null}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          title={t('insight.analytics.funnelSub')}
-          sub={t(`insight.analytics.d${range}`)}
-          table={
-            <SimpleTable
-              head={[t('insight.analytics.stage'), t('insight.analytics.prospects')]}
-              rows={funnel.map((f) => [f.name, fmt.n(f.value)])}
-            />
-          }
-        >
-          {hbar(
-            funnel,
-            (v) => fmt.n(v),
-            (_, d) => d.key === 'replied',
-          )}
-        </ChartCard>
-        <ChartCard
-          title={t('insight.analytics.channelSub')}
-          sub={t(`insight.analytics.d${range}`)}
-          table={
-            <SimpleTable
-              head={[t('app.common.channel'), t('insight.analytics.rate')]}
-              rows={channels.map((c) => [c.name, fmt.pct(c.value)])}
-            />
-          }
-        >
-          {hbar(
-            channels,
-            (v) => fmt.pct(v),
-            (i) => i === 0,
-          )}
-        </ChartCard>
-        <ChartCard
-          title={t('insight.analytics.weeklySub')}
-          sub={t(`insight.analytics.d${range}`)}
-          table={
-            <SimpleTable
-              head={[t('insight.analytics.week'), t('insight.analytics.delivered')]}
-              rows={weekly.map((w) => [w.w, fmt.n(w.delivered)])}
-            />
-          }
-        >
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={weekly} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
-              <CartesianGrid vertical={false} stroke={LINE} />
-              <XAxis
-                dataKey="w"
-                tick={tick}
-                axisLine={{ stroke: LINE }}
-                tickLine={false}
-                interval={1}
-              />
-              <YAxis tick={tick} axisLine={false} tickLine={false} width={40} />
-              <RTooltip cursor={{ stroke: MUTED }} content={<TooltipBox fmt={(v) => fmt.n(v)} />} />
-              <Line
-                type="monotone"
-                dataKey="delivered"
-                stroke={ACCENT}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
-        <ChartCard
-          title={t('insight.analytics.countrySub')}
-          sub={t(`insight.analytics.d${range}`)}
-          table={
-            <SimpleTable
-              head={[t('insight.analytics.country'), t('insight.analytics.prospects')]}
-              rows={countries.map((c) => [c.name, fmt.n(c.value)])}
-            />
-          }
-        >
-          {hbar(
-            countries,
-            (v) => fmt.n(v),
-            (i) => i < 2,
-          )}
-        </ChartCard>
-        <ChartCard
-          className="lg:col-span-2"
-          title={t('insight.analytics.creditsSub')}
-          sub={t(`insight.analytics.d${range}`)}
-          table={
-            <SimpleTable
-              head={[t('insight.analytics.day'), t('insight.analytics.credits')]}
-              rows={creditsSeries.map((c) => [c.d, fmt.n(c.used)])}
-            />
-          }
-        >
-          <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={creditsSeries} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
-              <CartesianGrid vertical={false} stroke={LINE} />
-              <XAxis dataKey="d" tick={tick} axisLine={{ stroke: LINE }} tickLine={false} />
-              <YAxis tick={tick} axisLine={false} tickLine={false} width={48} />
-              <RTooltip cursor={{ stroke: MUTED }} content={<TooltipBox fmt={(v) => fmt.n(v)} />} />
-              <Line
-                type="monotone"
-                dataKey="used"
-                stroke={ACCENT}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
-      <Panel>
-        <div className="border-b border-line px-4 py-3">
-          <h2 className="text-[14.5px] font-semibold">{t('insight.analytics.teamTitle')}</h2>
-          {!can('report:read_team') ? (
-            <p className="text-label-12 font-normal text-ink-3">{t('insight.analytics.teamOwn')}</p>
-          ) : null}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-copy-14">
-            <thead className="bg-sunken text-left text-label-13 text-ink-3">
-              <tr className="h-9">
-                <th scope="col" className="pl-4 font-medium">
-                  {t('insight.analytics.colMember')}
-                </th>
-                <th scope="col" className="text-right font-medium">
-                  {t('insight.analytics.colProspects')}
-                </th>
-                <th scope="col" className="px-3 font-medium">
-                  {t('insight.analytics.colMeetings')}
-                </th>
-                <th scope="col" className="pr-4 text-right font-medium">
-                  {t('insight.analytics.colWon')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(rep.members ?? []).map((m) => (
-                <tr key={m.userId} className="h-11 border-t border-line">
-                  <th scope="row" className="pl-4 text-left font-medium">
-                    <span className="inline-flex items-center gap-2">
-                      <Avatar name={m.name} size="sm" />
-                      {m.name}
-                    </span>
-                  </th>
-                  <td className="text-right tnum">{m.prospects}</td>
-                  <td className="px-3 tnum">{m.meetings}</td>
-                  <td className="pr-4 text-right tnum">{m.won}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
+      {isEmpty ? (
+        <Panel>
+          <EmptyState
+            art="chart"
+            title={t('crm.empty.reports')}
+            action={
+              <Link
+                href="/search"
+                className="inline-flex h-9 items-center rounded-md bg-ink px-3 text-label-14 text-surface hover:bg-ink/85"
+              >
+                {t('ui.nav.newSearch')}
+              </Link>
+            }
+          >
+            {t('crm.empty.reportsBody')}
+          </EmptyState>
+        </Panel>
+      ) : (
+        <>
+          <section
+            aria-label={t('home.kpi.label')}
+            className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-line [gap:1px] lg:grid-cols-4"
+          >
+            {[
+              [t('home.kpi.delivered'), fmt.n(totalDelivered)],
+              [t('home.kpi.meetings'), fmt.n(totalMeetings)],
+              [t('home.kpi.replyRate'), totalSent ? fmt.pct(totalReplied / totalSent) : '—'],
+              [t('ui.analytics.topCountry'), topCountry ? fmt.country(topCountry.cc) : '—'],
+            ].map(([label, value]) => (
+              <div key={label} className="grid gap-3 bg-surface px-5 py-4">
+                <p className="text-label-13 font-normal text-ink-2">{label}</p>
+                <p className="t-figure truncate">{value}</p>
+              </div>
+            ))}
+          </section>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ChartCard
+              title={t('insight.analytics.funnelSub')}
+              sub={t(`insight.analytics.d${range}`)}
+              table={
+                <SimpleTable
+                  head={[t('insight.analytics.stage'), t('insight.analytics.prospects')]}
+                  rows={funnel.map((f) => [f.name, fmt.n(f.value)])}
+                />
+              }
+            >
+              {hbar(
+                funnel,
+                (v) => fmt.n(v),
+                (_, d) => d.key === 'replied',
+              )}
+            </ChartCard>
+            <ChartCard
+              title={t('insight.analytics.channelSub')}
+              sub={t(`insight.analytics.d${range}`)}
+              table={
+                <SimpleTable
+                  head={[t('app.common.channel'), t('insight.analytics.rate')]}
+                  rows={channels.map((c) => [c.name, fmt.pct(c.value)])}
+                />
+              }
+            >
+              {hbar(
+                channels,
+                (v) => fmt.pct(v),
+                (i) => i === 0,
+              )}
+            </ChartCard>
+            <ChartCard
+              title={t('insight.analytics.weeklySub')}
+              sub={t(`insight.analytics.d${range}`)}
+              table={
+                <SimpleTable
+                  head={[t('insight.analytics.week'), t('insight.analytics.delivered')]}
+                  rows={weekly.map((w) => [w.w, fmt.n(w.delivered)])}
+                />
+              }
+            >
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={weekly} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
+                  <CartesianGrid vertical={false} stroke={LINE} />
+                  <XAxis
+                    dataKey="w"
+                    tick={tick}
+                    axisLine={{ stroke: LINE }}
+                    tickLine={false}
+                    interval={1}
+                  />
+                  <YAxis tick={tick} axisLine={false} tickLine={false} width={40} />
+                  <RTooltip
+                    cursor={{ stroke: MUTED }}
+                    content={<TooltipBox fmt={(v) => fmt.n(v)} />}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="delivered"
+                    stroke={ACCENT}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, stroke: 'var(--surface)', strokeWidth: 2 }}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartCard>
+            <ChartCard
+              title={t('insight.analytics.countrySub')}
+              sub={t(`insight.analytics.d${range}`)}
+              table={
+                <SimpleTable
+                  head={[t('insight.analytics.country'), t('insight.analytics.prospects')]}
+                  rows={countries.map((c) => [c.name, fmt.n(c.value)])}
+                />
+              }
+            >
+              {hbar(
+                countries,
+                (v) => fmt.n(v),
+                (i) => i < 2,
+              )}
+            </ChartCard>
+            <ChartCard
+              className="lg:col-span-2"
+              title={t('insight.analytics.creditsSub')}
+              sub={t(`insight.analytics.d${range}`)}
+              table={
+                <SimpleTable
+                  head={[t('insight.analytics.day'), t('insight.analytics.credits')]}
+                  rows={creditsSeries.map((c) => [c.d, fmt.n(c.used)])}
+                />
+              }
+            >
+              <ResponsiveContainer width="100%" height={180}>
+                <LineChart data={creditsSeries} margin={{ top: 8, right: 16, bottom: 0, left: -4 }}>
+                  <CartesianGrid vertical={false} stroke={LINE} />
+                  <XAxis dataKey="d" tick={tick} axisLine={{ stroke: LINE }} tickLine={false} />
+                  <YAxis tick={tick} axisLine={false} tickLine={false} width={48} />
+                  <RTooltip
+                    cursor={{ stroke: MUTED }}
+                    content={<TooltipBox fmt={(v) => fmt.n(v)} />}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="used"
+                    stroke={ACCENT}
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, stroke: 'var(--surface)', strokeWidth: 2 }}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+          <Panel>
+            <div className="border-b border-line px-4 py-3">
+              <h2 className="text-[14.5px] font-semibold">{t('insight.analytics.teamTitle')}</h2>
+              {!can('report:read_team') ? (
+                <p className="text-label-12 font-normal text-ink-3">
+                  {t('insight.analytics.teamOwn')}
+                </p>
+              ) : null}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-copy-14">
+                <thead className="bg-sunken text-left text-label-13 text-ink-3">
+                  <tr className="h-9">
+                    <th scope="col" className="pl-4 font-medium">
+                      {t('insight.analytics.colMember')}
+                    </th>
+                    <th scope="col" className="text-right font-medium">
+                      {t('insight.analytics.colProspects')}
+                    </th>
+                    <th scope="col" className="px-3 font-medium">
+                      {t('insight.analytics.colMeetings')}
+                    </th>
+                    <th scope="col" className="pr-4 text-right font-medium">
+                      {t('insight.analytics.colWon')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(rep.members ?? []).map((m) => (
+                    <tr key={m.userId} className="h-11 border-t border-line">
+                      <th scope="row" className="pl-4 text-left font-medium">
+                        <span className="inline-flex items-center gap-2">
+                          <Avatar name={m.name} size="sm" />
+                          {m.name}
+                        </span>
+                      </th>
+                      <td className="text-right tnum">{m.prospects}</td>
+                      <td className="px-3 tnum">{m.meetings}</td>
+                      <td className="pr-4 text-right tnum">{m.won}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </>
+      )}
     </div>
   );
 }

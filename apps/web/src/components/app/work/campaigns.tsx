@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Play, Pause } from 'lucide-react';
-import { Button, EmptyState, Panel, Status, Tooltip, toast } from '@scoutra/ui';
+import { Button, EmptyState, Panel, Status, Tooltip, cn, toast } from '@scoutra/ui';
 import type { MessageKey } from '@scoutra/i18n';
 import { useFormat, useT } from '@/lib/i18n/client';
 import { apiSend } from '@/lib/api';
@@ -158,24 +158,87 @@ export function CampaignsView() {
         </EmptyState>
       </Panel>
     );
+  const live = list.data.items.filter((c) =>
+    ['interpreting', 'awaiting_confirmation', 'running', 'paused'].includes(c.status),
+  );
+  const done = list.data.items.filter((c) => c.status === 'completed');
+  const deliveredTotal = done.reduce((a, c) => a + (c.counts?.delivered ?? 0), 0);
   return (
-    <DataTable
-      rows={list.data.items}
-      columns={cols}
-      getId={(c) => c.id}
-      getLabel={(c) => c.name}
-      searchText={(c) => `${c.name} ${c.prompt}`}
-      caption={t('work.campaigns.title')}
-      toolbarExtra={
-        credits.data?.plan ? (
-          <span className="text-label-12 text-ink-2 tnum">
-            {t('work.campaigns.concurrent', {
-              n: running,
-              max: credits.data.plan.concurrentCampaigns,
+    <div className="grid gap-6">
+      {/* En cours maintenant : un registre par campagne, comme dans la recherche */}
+      <section aria-labelledby="h-live-camp" className="grid gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="h-live-camp" className="t-heading-16">
+            {t('ui.campaigns.liveTitle')}
+          </h2>
+          <p className="text-label-12 font-normal text-ink-3">
+            {t('ui.campaigns.summary', { n: done.length, delivered: fmt.n(deliveredTotal) })}
+          </p>
+        </div>
+        {live.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-strong px-5 py-4 text-copy-14 text-ink-2">
+            {t('ui.campaigns.noneLive')}
+          </p>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {live.map((c) => {
+              const step =
+                c.status === 'interpreting' ? 0 : c.status === 'awaiting_confirmation' ? 1 : 3;
+              return (
+                <li key={c.id} className="grid gap-4 rounded-xl border border-line bg-surface p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-label-14 font-semibold">{c.name}</p>
+                      <p className="truncate text-label-12 font-normal text-ink-3">{c.prompt}</p>
+                    </div>
+                    <Status tone={tone(c.status)} soft>
+                      {statusLabel(c.status)}
+                    </Status>
+                  </div>
+                  <ol
+                    className="flex items-center gap-1"
+                    aria-label={t('home.progressLabel', { done: step })}
+                  >
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <li
+                        key={i}
+                        className={cn(
+                          'h-1.5 flex-1 rounded-full',
+                          i < step ? 'bg-accent' : i === step ? 'bg-accent-line' : 'bg-sunken',
+                        )}
+                      />
+                    ))}
+                  </ol>
+                  <p className="text-label-12 font-normal text-ink-3 tnum">
+                    {t('home.delivered', { n: c.counts?.delivered ?? 0 })}
+                  </p>
+                </li>
+              );
             })}
-          </span>
-        ) : null
-      }
-    />
+          </ul>
+        )}
+      </section>
+      <section aria-label={t('ui.campaigns.history')} className="grid gap-3">
+        <h2 className="t-heading-16">{t('ui.campaigns.history')}</h2>
+        <DataTable
+          rows={list.data.items}
+          columns={cols}
+          getId={(c) => c.id}
+          getLabel={(c) => c.name}
+          searchText={(c) => `${c.name} ${c.prompt}`}
+          caption={t('work.campaigns.title')}
+          toolbarExtra={
+            credits.data?.plan ? (
+              <span className="text-label-12 text-ink-2 tnum">
+                {t('work.campaigns.concurrent', {
+                  n: running,
+                  max: credits.data.plan.concurrentCampaigns,
+                })}
+              </span>
+            ) : null
+          }
+        />
+      </section>
+    </div>
   );
 }

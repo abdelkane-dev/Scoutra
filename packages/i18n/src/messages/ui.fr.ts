@@ -226,4 +226,12 @@ export const uiFr = {
       campaignDone: 'Un email quand les agents ont fini une recherche.',
     },
   },
+  analytics: { topCountry: 'Premier pays' },
+  campaigns: {
+    liveTitle: 'En cours maintenant',
+    noneLive:
+      'Aucune campagne en cours. Les recherches lancées apparaissent ici pendant que les agents travaillent.',
+    summary: '{n} terminées, {delivered} prospects livrés',
+    history: 'Toutes les campagnes',
+  },
 };

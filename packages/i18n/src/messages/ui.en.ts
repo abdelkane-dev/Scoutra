@@ -226,4 +226,11 @@ export const uiEn: Widen<typeof uiFr> = {
       campaignDone: 'An email when the agents finish a search.',
     },
   },
+  analytics: { topCountry: 'Top country' },
+  campaigns: {
+    liveTitle: 'Running now',
+    noneLive: 'No campaign running. Launched searches appear here while the agents work.',
+    summary: '{n} completed, {delivered} prospects delivered',
+    history: 'All campaigns',
+  },
 };
