@@ -157,3 +157,23 @@ export function rewrapSecret(
     dek.fill(0);
   }
 }
+
+/**
+ * Trousseau issu de la configuration : clé courante et, pendant une rotation, l'ancienne
+ * (`SCOUTRA_MASTER_KEY_PREVIOUS` = « version:base64 ») pour continuer à déchiffrer.
+ */
+export function keyringFromEnv(env: {
+  SCOUTRA_MASTER_KEY: string;
+  SCOUTRA_MASTER_KEY_VERSION: number;
+  SCOUTRA_MASTER_KEY_PREVIOUS?: string;
+}): Keyring {
+  const keys: Record<number, string> = {};
+  if (env.SCOUTRA_MASTER_KEY_PREVIOUS) {
+    const [version = '', key = ''] = env.SCOUTRA_MASTER_KEY_PREVIOUS.split(':');
+    if (Number(version) === env.SCOUTRA_MASTER_KEY_VERSION)
+      throw new Error('SCOUTRA_MASTER_KEY_PREVIOUS doit porter une autre version');
+    keys[Number(version)] = key;
+  }
+  keys[env.SCOUTRA_MASTER_KEY_VERSION] = env.SCOUTRA_MASTER_KEY;
+  return createKeyring(env.SCOUTRA_MASTER_KEY_VERSION, keys);
+}

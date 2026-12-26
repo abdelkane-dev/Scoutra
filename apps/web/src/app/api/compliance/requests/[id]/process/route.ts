@@ -4,7 +4,7 @@ import { dsrProcessSchema, processRequest } from '@scoutra/crm';
 import { withTenant } from '@scoutra/db';
 import { cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
-import { apiRoute, json } from '@/server/http';
+import { apiRoute, json, readBounded } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,12 +16,12 @@ export const dynamic = 'force-dynamic';
 export const POST = apiRoute(
   { action: 'compliance:manage', params: z.object({ id: z.uuid() }) },
   async ({ req, params, ctx }) => {
-    const raw = await req.text();
+    const raw = await readBounded(req, 8_000);
     let extra = {};
     if (raw.trim()) {
       let value: unknown;
       try {
-        value = JSON.parse(raw.slice(0, 8_000));
+        value = JSON.parse(raw);
       } catch {
         throw new AppError('invalid_input', 'JSON invalide');
       }

@@ -7,3 +7,7 @@ packages:
 # Seuls les paquets listés ici peuvent exécuter un script postinstall.
 onlyBuiltDependencies:
   - esbuild
+
+# Audit M6 : avis de déni de service sur domutils < 4.1.0 (dépendance de htmlparser2).
+overrides:
+  domutils: '>=4.1.0 <5'

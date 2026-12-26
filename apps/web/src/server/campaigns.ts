@@ -4,7 +4,7 @@ import type { DeliveryQuality } from '@scoutra/billing';
 import { PLATFORM_KEYS } from '@scoutra/config';
 import type { CostMode } from '@scoutra/connectors';
 import { AppError, targetSpecSchema, type TargetSpec } from '@scoutra/core';
-import { createKeyring, decodeMasterKey, type Keyring } from '@scoutra/crypto';
+import { decodeMasterKey, keyringFromEnv, type Keyring } from '@scoutra/crypto';
 import { and, desc, eq, isNull, schema, type Transaction } from '@scoutra/db';
 import { can, dataScope, type DataScope } from '@scoutra/auth';
 import type { Actor } from '@scoutra/crm';
@@ -15,9 +15,7 @@ let keyring: Keyring | undefined;
 let hashKey: Buffer | undefined;
 export function cryptoKeys(): { keyring: Keyring; hashKey: Buffer } {
   const env = getEnv();
-  keyring ??= createKeyring(env.SCOUTRA_MASTER_KEY_VERSION, {
-    [env.SCOUTRA_MASTER_KEY_VERSION]: env.SCOUTRA_MASTER_KEY,
-  });
+  keyring ??= keyringFromEnv(env);
   hashKey ??= decodeMasterKey(env.SCOUTRA_HASH_KEY);
   return { keyring, hashKey };
 }

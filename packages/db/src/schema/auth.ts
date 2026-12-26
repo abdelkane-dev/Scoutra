@@ -11,6 +11,7 @@ import {
   timestamp,
   unique,
   uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
 
 /**
@@ -32,6 +33,8 @@ export const users = pgTable(
     twoFactorEnabled: boolean('two_factor_enabled').default(false),
     /** Opérateur plateforme (console super-admin, mode SaaS) : posé hors API, jamais par l'utilisateur. */
     platformRole: text('platform_role'),
+    /** Essai gratuit déjà accordé à une organisation de cet utilisateur (anti-abus, audit B15). */
+    trialUsedAt: ts('trial_used_at'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
@@ -207,3 +210,18 @@ export const rateLimits = pgTable('rate_limits', {
   count: integer('count').notNull(),
   lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
+
+/** Événements de sécurité des comptes (ajout seul, rôle d'authentification uniquement). */
+export const securityEvents = pgTable(
+  'security_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    event: varchar('event', { length: 60 }).notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    ipHash: char('ip_hash', { length: 64 }),
+    userAgent: varchar('user_agent', { length: 300 }),
+    subjectHash: char('subject_hash', { length: 64 }),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('security_events_user_idx').on(t.userId, t.createdAt)],
+);

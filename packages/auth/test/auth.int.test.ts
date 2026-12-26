@@ -123,6 +123,7 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
       BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
       BETTER_AUTH_URL: BASE,
       SCOUTRA_REQUIRE_EMAIL_VERIFICATION: 'false',
+      SCOUTRA_PWNED_PASSWORDS_CHECK: 'false',
       GOOGLE_CLIENT_ID: 'client-de-test-local',
       GOOGLE_CLIENT_SECRET: randomBytes(24).toString('hex'),
     });

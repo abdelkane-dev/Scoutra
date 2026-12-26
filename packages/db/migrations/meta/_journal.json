@@ -141,6 +141,20 @@
       "when": 1798307928090,
       "tag": "0019_audit_erasure",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798316697075,
+      "tag": "0020_key_rotation",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798316752831,
+      "tag": "0021_security_events",
+      "breakpoints": true
     }
   ]
 }

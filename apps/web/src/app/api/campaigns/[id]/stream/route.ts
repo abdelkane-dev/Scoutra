@@ -5,6 +5,7 @@ import { eq, readCampaignEvents, schema, withTenant } from '@scoutra/db';
 import { loadCampaign, scopeOf } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute } from '@/server/http';
+import { requireOrgAccess } from '@/server/session';
 import { acquireStream, campaignListener } from '@/server/streams';
 
 export const dynamic = 'force-dynamic';
@@ -46,7 +47,13 @@ export const GET = apiRoute(
         const send = (s: string) => controller.enqueue(enc.encode(s));
         send(`retry: 3000\n\n`);
         try {
+          let checked = Date.now();
           while (!req.signal.aborted && Date.now() - started < MAX_MS) {
+            // Session révoquée ou membre retiré : le flux s'arrête (audit B14).
+            if (Date.now() - checked > FALLBACK_MS) {
+              await requireOrgAccess('campaign:read');
+              checked = Date.now();
+            }
             const { events, status } = await withTenant(db, tenant, async (tx) => {
               const [c] = await tx
                 .select({ status: schema.campaigns.status })

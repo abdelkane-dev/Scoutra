@@ -21,7 +21,8 @@
     "dev:worker": "pnpm --filter @scoutra/worker dev",
     "license": "pnpm --filter @scoutra/license-cli cli",
     "operator:grant": "pnpm --filter @scoutra/worker operator:grant",
-    "index:import": "pnpm --filter @scoutra/worker index:import"
+    "index:import": "pnpm --filter @scoutra/worker index:import",
+    "keys:rewrap": "pnpm --filter @scoutra/worker keys:rewrap"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

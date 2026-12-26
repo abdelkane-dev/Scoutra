@@ -20,6 +20,7 @@ import {
   verifyEmail,
   verifyPhone,
   type ScoringInput,
+  sanitizeLinks,
 } from '../src';
 
 const spec: TargetSpec = {
@@ -535,5 +536,19 @@ describe('constat 8 (étape 2) : refus des recherches visant une personne nommé
       expect(targetsNamedPerson(ok), ok).toBeNull();
     expect(looksLikePersonName('Moussa Diallo')).toBe(true);
     expect(looksLikePersonName('restaurant')).toBe(false);
+  });
+});
+
+describe('liens des brouillons : domaines nus et adresses (audit B8)', () => {
+  it('retire ce qui n’est pas à l’expéditeur, garde le reste', () => {
+    const r = sanitizeLinks(
+      'Voir evil-phish.com/login ou pirate@mauvais.net, sinon acme.sn/offre et moi@acme.sn. Fin.',
+      ['acme.sn'],
+    );
+    expect(r.removed).toBe(2);
+    expect(r.text).not.toContain('evil-phish.com');
+    expect(r.text).not.toContain('mauvais.net');
+    expect(r.text).toContain('acme.sn/offre');
+    expect(r.text).toContain('moi@acme.sn');
   });
 });

@@ -13,6 +13,8 @@ interface ActionDef {
   roles: readonly OrgRole[];
   read?: true;
   sensitive?: true;
+  /** Obligation légale (droits des personnes) : possible même licence en lecture seule. */
+  legal?: true;
 }
 
 const ALL: readonly OrgRole[] = ORG_ROLES;
@@ -75,7 +77,7 @@ export const ACTIONS = {
   'apikey:manage': { roles: ADMINS, sensitive: true },
   'integration:manage': { roles: ADMINS, sensitive: true },
   'compliance:read': { roles: SALES_READ, read: true },
-  'compliance:manage': { roles: ADMINS, sensitive: true },
+  'compliance:manage': { roles: ADMINS, sensitive: true, legal: true },
   'license:manage': { roles: OWNER, sensitive: true },
   'audit:read': { roles: ADMINS, read: true, sensitive: true },
   'job:ping': { roles: SALES_WRITE },
@@ -170,6 +172,7 @@ export function decideAccess(input: {
   ) {
     return { ok: false, reason: 'two_factor_required' };
   }
+  if ((def(input.action) as ActionDef | undefined)?.legal) return { ok: true };
   if (input.licenseStatus === 'invalid') return { ok: false, reason: 'read_only' };
   if (input.licenseStatus === 'read_only' && !isReadAction(input.action))
     return { ok: false, reason: 'read_only' };

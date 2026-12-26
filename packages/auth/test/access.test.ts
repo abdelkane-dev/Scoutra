@@ -95,7 +95,8 @@ describe('contrôle d’accès', () => {
       enforceTwoFactor: true,
       licenseStatus: 'read_only',
     });
-    expect(ro.allowed.every((a) => isReadAction(a))).toBe(true);
+    // Lecture seule : seules les lectures et les droits des personnes (obligation légale).
+    expect(ro.allowed.filter((a) => !isReadAction(a))).toEqual(['compliance:manage']);
     expect(Object.keys(ACTIONS).length).toBe(ACTION_NAMES.length);
   });
 

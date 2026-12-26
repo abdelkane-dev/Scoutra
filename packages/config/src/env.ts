@@ -65,6 +65,11 @@ export const webEnvSchema = baseSchema
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    /** Refus des mots de passe compromis via HIBP (k-anonymat) ; `false` : liste locale seule. */
+    SCOUTRA_PWNED_PASSWORDS_CHECK: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     /** 2FA exigée pour les actions sensibles des owners/admins (désactivable en recette uniquement). */
     SCOUTRA_ENFORCE_ADMIN_2FA: z
       .enum(['true', 'false'])
@@ -117,6 +122,14 @@ export const webEnvSchema = baseSchema
         code: 'custom',
         path: ['BETTER_AUTH_URL'],
         message: 'HTTPS obligatoire en production',
+      });
+    }
+    // Audit B5 : la 2FA des actions sensibles ne se désactive jamais en production.
+    if (env.NODE_ENV === 'production' && !env.SCOUTRA_ENFORCE_ADMIN_2FA) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SCOUTRA_ENFORCE_ADMIN_2FA'],
+        message: 'false interdit en production (recette uniquement)',
       });
     }
     if (env.SCOUTRA_MODE === 'license' && !env.SCOUTRA_LICENSE_TOKEN) {

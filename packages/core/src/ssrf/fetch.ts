@@ -70,24 +70,15 @@ function guardedLookup(resolver: Resolver, policy: (ip: string) => boolean): Loo
 }
 
 const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
-/** En-têtes jamais transmis à une autre origine lors d'une redirection. */
-const CREDENTIAL_HEADERS = [
-  'authorization',
-  'cookie',
-  'proxy-authorization',
-  'x-api-key',
-  'api-key',
-];
+/** Seuls en-têtes transmis à une AUTRE origine lors d'une redirection (liste blanche). */
+const PORTABLE_HEADERS = new Set(['user-agent', 'accept', 'accept-language', 'accept-encoding']);
 
 function stripCredentials(
   headers: Record<string, string> | undefined,
 ): Record<string, string> | undefined {
   if (!headers) return headers;
   return Object.fromEntries(
-    Object.entries(headers).filter(([k]) => {
-      const key = k.toLowerCase();
-      return !CREDENTIAL_HEADERS.includes(key) && !key.includes('token') && !key.includes('secret');
-    }),
+    Object.entries(headers).filter(([k]) => PORTABLE_HEADERS.has(k.toLowerCase())),
   );
 }
 

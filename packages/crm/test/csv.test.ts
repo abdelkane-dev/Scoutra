@@ -15,6 +15,8 @@ describe('export CSV : neutralisation des formules', () => {
   it('propriété : aucune cellule produite ne commence par un caractère de formule', () => {
     fc.assert(
       fc.property(fc.string(), (s) => {
+        // Numéros E.164 et nombres négatifs : laissés tels quels (testés plus bas).
+        fc.pre(!/^(\+\d{6,15}|-\d+(\.\d+)?)$/.test(s));
         const c = csvCell(s).replace(/^"/, '');
         expect(/^[=+\-@\t\r]/.test(c)).toBe(false);
       }),

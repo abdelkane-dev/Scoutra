@@ -40,3 +40,11 @@ export async function rightsPurgeOrgs(db: Database, sources: string[]): Promise<
   );
   return res.rows.map((r) => r.organization_id);
 }
+
+/** Organisations ayant des secrets chiffrés avec une autre version de la clé maître. */
+export async function rewrapOrgs(db: Database, version: number): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_rewrap_orgs(${version})`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

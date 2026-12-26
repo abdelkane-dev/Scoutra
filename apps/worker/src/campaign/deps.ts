@@ -11,7 +11,7 @@ import {
   type SearchProvider,
 } from '@scoutra/connectors';
 import { SlidingWindowLimiter, type ScoutraMode } from '@scoutra/core';
-import { createKeyring, decodeMasterKey, decryptSecret, type Keyring } from '@scoutra/crypto';
+import { decodeMasterKey, decryptSecret, keyringFromEnv, type Keyring } from '@scoutra/crypto';
 import { isNull, schema, withTenant, type Database } from '@scoutra/db';
 import type { Boss } from '@scoutra/queue';
 import { orgPlaceIndex } from './place-index';
@@ -48,6 +48,7 @@ export function createCampaignDeps(o: {
   env: AgentsEnv & {
     SCOUTRA_MASTER_KEY: string;
     SCOUTRA_MASTER_KEY_VERSION: number;
+    SCOUTRA_MASTER_KEY_PREVIOUS?: string;
     SCOUTRA_HASH_KEY: string;
     SCOUTRA_MODE: ScoutraMode;
   };
@@ -77,9 +78,7 @@ export function createCampaignDeps(o: {
       }
       return l.take(connector);
     },
-    keyring: createKeyring(o.env.SCOUTRA_MASTER_KEY_VERSION, {
-      [o.env.SCOUTRA_MASTER_KEY_VERSION]: o.env.SCOUTRA_MASTER_KEY,
-    }),
+    keyring: keyringFromEnv(o.env),
     hashKey: decodeMasterKey(o.env.SCOUTRA_HASH_KEY),
     platformKey: (p) => {
       const k = PLATFORM_KEYS[p];

@@ -25,6 +25,10 @@ export const CHANNEL_LIMITS: Partial<Record<ContactChannel, number>> = {
 
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"'()\]]{1,300}/gi;
 
+/** Domaine nu (« site.com/chemin ») ou adresse email : cliquables dans un client mail (audit B8). */
+const BARE_RE =
+  /(?<![\p{L}\p{N}@./-])(?:[a-z0-9._%+-]{1,64}@)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,4}(?:com|net|org|io|co|info|biz|fr|sn|ci|ml|bf|gn|ne|tg|bj|cm|ma|tn|dz|ng|gh|ke|za|uk|de|es|it|be|ch|ca|us|ru|cn|top|xyz|online|site|shop|app|dev|ai|me|ly|link|click)\b(?:\/[^\s<>"'()\]]{0,300})?/giu;
+
 /**
  * Liens du brouillon (revue étape 2, constat 7) : seuls les domaines autorisés (ceux de
  * l'expéditeur) sont conservés ; tout autre lien, même produit par une injection dans une page
@@ -35,10 +39,11 @@ export function sanitizeLinks(
   allowedDomains: readonly string[],
 ): { text: string; removed: number } {
   let removed = 0;
-  const out = text.replace(URL_RE, (raw) => {
+  const check = (raw: string) => {
+    const address = raw.includes('@') && !/^https?:/i.test(raw) ? raw.split('@')[1]! : raw;
     let host = '';
     try {
-      host = new URL(raw.startsWith('www.') ? `https://${raw}` : raw).hostname
+      host = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`).hostname
         .toLowerCase()
         .replace(/^www\./, '');
     } catch {
@@ -48,7 +53,8 @@ export function sanitizeLinks(
     if (ok) return raw;
     removed++;
     return '[lien retiré]';
-  });
+  };
+  const out = text.replace(URL_RE, check).replace(BARE_RE, check);
   return { text: out, removed };
 }
 

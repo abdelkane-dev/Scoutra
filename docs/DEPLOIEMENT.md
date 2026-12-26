@@ -108,19 +108,46 @@ docker compose run --rm migrate node dist/operator.js ton@email.com            #
 docker compose run --rm migrate node dist/operator.js ton@email.com --revoke   # retirer
 ```
 
-### 6. Sauvegardes (indispensable)
+### 6. Sauvegardes chiffrées (indispensable)
+
+Une sauvegarde contient les empreintes de mots de passe, les jetons de session et les données
+prospects : elle n'est **jamais** écrite en clair. Chiffrement avec [`age`](https://age-encryption.org) :
+la clé publique est sur le serveur, la clé privée reste hors du serveur.
 
 ```bash
-mkdir -p /opt/backups
-cat > /etc/cron.daily/scoutra-backup <<'EOF'
+apt install -y age
+# Sur TON ordinateur : age-keygen -o scoutra-backup.key   (ne le mets jamais sur le serveur)
+mkdir -p /opt/backups && chmod 700 /opt/backups
+echo 'age1...TA_CLE_PUBLIQUE' > /opt/scoutra/backup.pub
+cat > /etc/cron.daily/scoutra-backup <<'CRON'
 #!/bin/sh
-cd /opt/scoutra && docker compose exec -T postgres pg_dumpall -U postgres | gzip > /opt/backups/scoutra-$(date +%F).sql.gz
-find /opt/backups -name 'scoutra-*.sql.gz' -mtime +14 -delete
-EOF
-chmod +x /etc/cron.daily/scoutra-backup
+set -eu
+umask 077
+cd /opt/scoutra
+docker compose exec -T postgres pg_dumpall -U postgres | gzip | age -R backup.pub \
+  > /opt/backups/scoutra-$(date +%F).sql.gz.age
+CRON
+chmod 700 /etc/cron.daily/scoutra-backup
 ```
 
-Copie aussi `.env` dans un endroit sûr (gestionnaire de mots de passe) : sans la clé `SCOUTRA_MASTER_KEY`, les clés chiffrées sont perdues.
+Copie les fichiers `.age` hors du serveur (autre hébergeur ou disque) et définis une durée de
+conservation (14 jours conseillés) : les fichiers plus anciens sont à retirer par tes soins ou par
+la règle de cycle de vie de ton stockage.
+
+Restaurer : `age -d -i scoutra-backup.key fichier.age | gunzip | docker compose exec -T postgres psql -U postgres`.
+**Après une restauration**, rejoue les effacements et oppositions reçus depuis la date de la
+sauvegarde (consigne-les hors de la base), puis contrôle la page Conformité.
+
+Copie aussi `.env` dans un endroit sûr (gestionnaire de mots de passe) : sans la clé
+`SCOUTRA_MASTER_KEY`, les clés chiffrées et les coordonnées sont perdues.
+
+### 6 bis. Faire tourner la clé maître (après une fuite ou périodiquement)
+
+1. Dans `.env` : `SCOUTRA_MASTER_KEY_PREVIOUS=1:<ancienne clé>`, puis
+   `SCOUTRA_MASTER_KEY=<nouvelle clé : openssl rand -base64 32>` et `SCOUTRA_MASTER_KEY_VERSION=2`.
+2. `docker compose up -d` (le web et le worker lisent les deux clés).
+3. `docker compose run --rm worker node dist/rewrap-keys.js` (ré-enveloppe tous les secrets).
+4. Retire `SCOUTRA_MASTER_KEY_PREVIOUS`, puis `docker compose up -d`.
 
 ### 7. Mettre à jour
 

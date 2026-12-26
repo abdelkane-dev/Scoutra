@@ -7,7 +7,7 @@ import { isoCountrySchema, type OrgRole } from '@scoutra/core';
 import { sha256Hex } from '@scoutra/crypto';
 import type { WebEnv } from '@scoutra/config';
 import type { Database } from '@scoutra/db';
-import { and, count, eq, gt, schema, sql } from '@scoutra/db';
+import { and, count, eq, gt, isNull, schema, sql } from '@scoutra/db';
 import {
   assignableRoles,
   can,
@@ -18,6 +18,8 @@ import {
 } from './access';
 import type { EmailSender } from './email';
 import { hashPassword, verifyPassword } from './password';
+import { createPasswordCheck, type PasswordCheck } from './pwned';
+import { createSecurityLog } from './security';
 
 /**
  * Chemins qui peuvent ouvrir une session pour un compte protégé par la 2FA (revue opérateur
@@ -45,7 +47,29 @@ export interface CreateAuthOptions {
   /** Connexion avec le rôle scoutra_auth (tables d'identité uniquement). */
   authDb: Database;
   email: EmailSender;
+  /** Tests : remplace la vérification des mots de passe compromis. */
+  passwordCheck?: PasswordCheck;
 }
+
+/** Chemins qui fixent un mot de passe : champ à contrôler. */
+const PASSWORD_FIELDS: Record<string, 'password' | 'newPassword'> = {
+  '/sign-up/email': 'password',
+  '/reset-password': 'newPassword',
+  '/change-password': 'newPassword',
+};
+
+/** Événements journalisés après un appel réussi (audit M3). */
+const ACCOUNT_EVENTS: Record<string, string> = {
+  '/sign-up/email': 'account.created',
+  '/change-password': 'password.changed',
+  '/reset-password': 'password.reset',
+  '/request-password-reset': 'password.reset_requested',
+  '/two-factor/disable': 'two_factor.disabled',
+  '/two-factor/verify-totp': 'two_factor.verified',
+  '/two-factor/verify-backup-code': 'two_factor.backup_code_used',
+  '/sign-out': 'sign_out',
+  '/revoke-sessions': 'sessions.revoked',
+};
 
 const HOUR = 3600;
 /** Limite par compte (en plus de la limite par IP) : tentatives de connexion par email. */
@@ -58,7 +82,20 @@ function deny(
   throw new APIError('FORBIDDEN', { message });
 }
 
-export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOptions) {
+export function createAuth({
+  env,
+  authDb,
+  email,
+  googleOverrides,
+  passwordCheck,
+}: CreateAuthOptions) {
+  const compromised =
+    passwordCheck ?? createPasswordCheck({ hibp: env.SCOUTRA_PWNED_PASSWORDS_CHECK !== false });
+  const securityLog = createSecurityLog(authDb, env.BETTER_AUTH_SECRET);
+  const client = (headers: Headers | undefined) => ({
+    ip: headers?.get(env.SCOUTRA_CLIENT_IP_HEADER)?.split(',')[0]?.trim(),
+    userAgent: headers?.get('user-agent'),
+  });
   const production = env.NODE_ENV === 'production';
   const trustedOrigins = [
     env.BETTER_AUTH_URL,
@@ -285,6 +322,8 @@ export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOp
           }
         : {},
     account: {
+      // Jetons OAuth (Google) chiffrés au repos (audit B13).
+      encryptOAuthTokens: true,
       // Liaison Google ↔ compte existant UNIQUEMENT si Google certifie l'email (email_verified)
       // et si l'email local est vérifié. Aucun fournisseur « de confiance » qui contournerait ce
       // contrôle (revue étape 1, constat 1).
@@ -314,16 +353,67 @@ export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOp
       before: createAuthMiddleware(async (ctx) => {
         await guardOrganization(ctx);
         await guardMemberManagement(ctx);
+        const field = PASSWORD_FIELDS[ctx.path];
+        if (field) {
+          const body = (ctx.body ?? {}) as { email?: unknown; [k: string]: unknown };
+          const value = body[field];
+          const address =
+            typeof body.email === 'string'
+              ? body.email
+              : (await getSessionFromCtx(ctx))?.user.email;
+          if (
+            typeof value === 'string' &&
+            value.length >= 12 &&
+            (await compromised(value, address))
+          )
+            throw new APIError('BAD_REQUEST', {
+              message: 'password_compromised',
+              code: 'PASSWORD_COMPROMISED',
+            });
+        }
         if (ctx.path !== '/sign-in/email') return;
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
         if (typeof email === 'string' && (await hitEmailLimit(email))) {
+          await securityLog.record({
+            event: 'sign_in.rate_limited',
+            subjectHash: securityLog.subject(email),
+            ...client(ctx.headers),
+          });
           throw new APIError('TOO_MANY_REQUESTS', { message: 'rate_limited' });
         }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const failed = ctx.context.returned instanceof APIError;
+        const address = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (failed) {
+          if (ctx.path === '/sign-in/email' || ctx.path.startsWith('/two-factor/verify'))
+            await securityLog.record({
+              event: ctx.path === '/sign-in/email' ? 'sign_in.failed' : 'two_factor.failed',
+              subjectHash: typeof address === 'string' ? securityLog.subject(address) : null,
+              ...client(ctx.headers),
+            });
+          return;
+        }
+        const event = ACCOUNT_EVENTS[ctx.path];
+        if (event)
+          await securityLog.record({
+            event,
+            userId: ctx.context.newSession?.user.id ?? ctx.context.session?.user.id,
+            subjectHash: typeof address === 'string' ? securityLog.subject(address) : null,
+            ...client(ctx.headers),
+          });
       }),
     },
     databaseHooks: {
       session: {
         create: {
+          after: async (session, context) => {
+            await securityLog.record({
+              event: 'session.created',
+              userId: session.userId,
+              ...client(context?.headers),
+            });
+          },
           before: async (session, context) => {
             const path = context?.path ?? '';
             if (TOTP_PATHS.has(path)) return { data: { mfaVerifiedAt: new Date() } };
@@ -391,6 +481,46 @@ export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOp
           },
         },
         organizationHooks: {
+          afterCreateInvitation: async ({ invitation, inviter }) => {
+            await securityLog.organization({
+              orgId: invitation.organizationId,
+              actorId: inviter.id,
+              action: 'member.invited',
+              targetType: 'invitation',
+              targetId: invitation.id,
+              metadata: { role: String(invitation.role ?? 'member') },
+            });
+          },
+          afterAcceptInvitation: async ({ invitation, user }) => {
+            await securityLog.organization({
+              orgId: invitation.organizationId,
+              actorId: user.id,
+              action: 'member.joined',
+              targetType: 'user',
+              targetId: user.id,
+              metadata: { role: String(invitation.role ?? 'member') },
+            });
+          },
+          afterUpdateMemberRole: async ({ member, previousRole, user }) => {
+            await securityLog.organization({
+              orgId: member.organizationId,
+              actorId: null,
+              action: 'member.role_changed',
+              targetType: 'user',
+              targetId: user.id,
+              metadata: { from: previousRole, to: member.role },
+            });
+          },
+          afterRemoveMember: async ({ member, user }) => {
+            await securityLog.organization({
+              orgId: member.organizationId,
+              actorId: null,
+              action: 'member.removed',
+              targetType: 'user',
+              targetId: user.id,
+              metadata: { role: member.role },
+            });
+          },
           beforeUpdateOrganization: async ({ organization: org, user, member }) => {
             await authorize(member.organizationId, user.id, 'org:update');
             // Le pays d'établissement pilote la licence et les règles juridiques : il n'est pas
@@ -418,7 +548,19 @@ export function createAuth({ env, authDb, email, googleOverrides }: CreateAuthOp
               .select({ n: count() })
               .from(schema.members)
               .where(and(eq(schema.members.userId, user.id), eq(schema.members.role, 'owner')));
-            return { data: { ...org, countryCode: parsed.data, trialEligible: n === 0 } };
+            // Marque durable : supprimer son organisation ne redonne pas l'essai (audit B15).
+            const marked = await authDb
+              .update(schema.users)
+              .set({ trialUsedAt: new Date() })
+              .where(and(eq(schema.users.id, user.id), isNull(schema.users.trialUsedAt)))
+              .returning({ id: schema.users.id });
+            return {
+              data: {
+                ...org,
+                countryCode: parsed.data,
+                trialEligible: n === 0 && marked.length === 1,
+              },
+            };
           },
         },
         // L'identifiant d'invitation sert de jeton à usage unique (statut pending → accepted),

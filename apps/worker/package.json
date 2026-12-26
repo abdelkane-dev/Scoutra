@@ -8,12 +8,13 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "esbuild src/main.ts src/migrate.ts src/operator.ts src/index-import.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --sourcemap=external --external:pg-native --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && rm -rf dist/migrations && cp -r ../../packages/db/migrations dist/migrations",
+    "build": "esbuild src/main.ts src/migrate.ts src/operator.ts src/index-import.ts src/rewrap-keys.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --sourcemap=external --external:pg-native --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\" && rm -rf dist/migrations && cp -r ../../packages/db/migrations dist/migrations",
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "start": "node dist/main.js",
     "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
     "operator:grant": "tsx --env-file-if-exists=../../.env src/operator.ts",
-    "index:import": "tsx --env-file-if-exists=../../.env src/index-import.ts"
+    "index:import": "tsx --env-file-if-exists=../../.env src/index-import.ts",
+    "keys:rewrap": "tsx --env-file-if-exists=../../.env src/rewrap-keys.ts"
   },
   "dependencies": {
     "@scoutra/agents": "workspace:*",
