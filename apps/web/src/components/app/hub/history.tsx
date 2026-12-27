@@ -10,7 +10,7 @@ import {
   type StatusTone,
 } from '@scoutra/ui';
 import { apiSend } from '@/lib/api';
-import { HUB, type Connection, type Failure, type SyncRun } from '@/lib/hub-api';
+import { HUB, type ManagedConnection, type Failure, type SyncRun } from '@/lib/hub-api';
 import { useFormat, useT } from '@/lib/i18n/client';
 import { useV2 } from '@/lib/v2-api';
 import { Gate } from '../v2/shared';
@@ -23,7 +23,7 @@ const TONE: Record<SyncRun['status'], StatusTone> = {
   failed: 'bad',
 };
 
-export function Runs({ conn }: { conn: Connection }) {
+export function Runs({ conn }: { conn: ManagedConnection }) {
   const t = useT();
   const fmt = useFormat();
   const runs = useV2<{ items: SyncRun[] }>(HUB.runs(conn.id));
@@ -80,6 +80,11 @@ export function Runs({ conn }: { conn: Connection }) {
                       {r.errorCode ? (
                         <code className="ml-2 text-label-12 text-ink-3">{r.errorCode}</code>
                       ) : null}
+                      {r.log?.some((l) => l.code === 'manual_action_required') ? (
+                        <p className="max-w-[40ch] text-label-12 font-normal text-warn">
+                          {t('hub.runs.manual')}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-4 tnum">
                       {[r.created, r.updated, r.skipped, r.failed].join(' / ')}
@@ -95,7 +100,7 @@ export function Runs({ conn }: { conn: Connection }) {
   );
 }
 
-export function Failures({ conn }: { conn: Connection }) {
+export function Failures({ conn }: { conn: ManagedConnection }) {
   const t = useT();
   const fmt = useFormat();
   const label = useEventLabel();

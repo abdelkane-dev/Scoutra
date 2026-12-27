@@ -11,7 +11,7 @@ import { usePerm } from '../app-provider';
 export type HubState = 'connected' | 'error' | 'expired' | 'none' | 'platform' | 'paused';
 
 export function stateOf(c: Pick<Connector, 'connection' | 'configured'>): HubState {
-  if (c.connection) return c.connection.health.pausedUntil ? 'paused' : c.connection.status;
+  if (c.connection) return c.connection.health?.pausedUntil ? 'paused' : c.connection.status;
   return c.configured ? 'none' : 'platform';
 }
 

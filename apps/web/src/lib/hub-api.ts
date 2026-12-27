@@ -54,9 +54,10 @@ export interface Connection {
   id: string;
   connector: string;
   status: 'connected' | 'error' | 'expired';
-  config: Record<string, unknown>;
-  events: string[];
-  health: {
+  /** Réglages, événements et santé : absents sans `integration:manage`. */
+  config?: Record<string, unknown>;
+  events?: string[];
+  health?: {
     lastSuccessAt: string | null;
     lastErrorAt: string | null;
     lastErrorCode: string | null;
@@ -84,16 +85,21 @@ export interface HubCatalog {
 }
 export interface SyncRun {
   id: string;
-  kind: 'push' | 'pull' | 'event' | 'outreach' | 'inbound' | 'enrich';
+  kind: 'push' | 'pull' | 'event' | 'outreach' | 'inbound' | 'enrich' | 'suppress';
   status: 'running' | 'success' | 'partial' | 'failed';
   created: number;
   updated: number;
   skipped: number;
   failed: number;
   errorCode: string | null;
+  log?: { ref: string; action: string; code?: string }[];
   startedAt: string;
   finishedAt: string | null;
 }
+/** Connexion complète, telle que renvoyée à qui peut la gérer. */
+export type ManagedConnection = Connection &
+  Required<Pick<Connection, 'config' | 'events' | 'health'>>;
+
 export interface Failure {
   id: string;
   consumer: string;

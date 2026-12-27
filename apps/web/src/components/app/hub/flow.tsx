@@ -40,12 +40,12 @@ export function FlowView() {
     }));
   const outbound: Node[] = [
     ...connected
-      .filter((c) => c.connection!.events.length > 0)
+      .filter((c) => (c.connection!.events?.length ?? 0) > 0)
       .map((c) => ({
         id: `out:${c.id}`,
         label: c.name,
         href: `/integrations/${c.id}`,
-        events: c.connection!.events,
+        events: c.connection!.events ?? [],
       })),
     ...(hooks.data?.items ?? [])
       .filter((w) => w.enabled)
@@ -106,7 +106,7 @@ export function FlowView() {
   const box =
     'flex h-12 w-full items-center gap-2 rounded-md border bg-surface px-3 text-left text-label-13';
   const column = (title: string, nodes: Node[], empty: string) => (
-    <div className="grid content-start gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
       <h3 className="text-label-13 text-ink-3">{title}</h3>
       {nodes.length === 0 ? (
         <p className="rounded-md border border-dashed border-line-strong px-3 py-3 text-label-13 font-normal text-ink-3">
@@ -124,7 +124,7 @@ export function FlowView() {
                 onBlur={() => setActive(null)}
                 className={cn(box, 'border-line-strong font-semibold hover:border-ink-3')}
               >
-                <span className="truncate">{n.label}</span>
+                <span className="min-w-0 truncate">{n.label}</span>
               </Link>
             </li>
           ))}
@@ -143,13 +143,16 @@ export function FlowView() {
         unavailable={hub.unavailable}
         reload={hub.reload}
       >
+        {can('integration:manage') ? null : (
+          <p className="text-copy-14 text-ink-3">{t('hub.flows.restricted')}</p>
+        )}
         <Panel aria-label={t('hub.flows.diagram')} className="p-4 max-md:hidden">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(40px,0.6fr)_minmax(0,1fr)_minmax(40px,0.6fr)_minmax(0,1fr)]">
             {column(t('hub.flows.inbound'), inbound, t('hub.flows.noInbound'))}
             <div className="pt-7" style={{ height: height + 28 }}>
               {wires(inbound, 'in')}
             </div>
-            <div className="grid content-start gap-3">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
               <h3 className="text-label-13 text-ink-3">{t('hub.flows.events')}</h3>
               <ul>
                 {events.map((e) => (

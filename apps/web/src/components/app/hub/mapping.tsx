@@ -15,7 +15,7 @@ import {
   toast,
 } from '@scoutra/ui';
 import { apiSend } from '@/lib/api';
-import { HUB, SOURCE_FIELDS, type Connection, type Connector } from '@/lib/hub-api';
+import { HUB, SOURCE_FIELDS, type ManagedConnection, type Connector } from '@/lib/hub-api';
 import { useT } from '@/lib/i18n/client';
 
 type Row = { key: number; external: string; source: string };
@@ -29,7 +29,7 @@ export function Mapping({
   reload,
 }: {
   c: Connector;
-  conn: Connection;
+  conn: ManagedConnection;
   reload: () => void;
 }) {
   const t = useT();

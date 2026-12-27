@@ -31,7 +31,7 @@ import {
   configFields,
   credentialFields,
   rightsKind,
-  type Connection,
+  type ManagedConnection,
   type Connector,
   type FieldSpec,
   type HubCatalog,
@@ -98,7 +98,8 @@ function Body({
   const [result, setResult] = React.useState<{ ok: boolean; code?: string } | null>(null);
   const [ask, setAsk] = React.useState(false);
   const [tick, setTick] = React.useState(0);
-  const conn = c.connection;
+  // Réglages et santé ne sont renvoyés qu'à qui peut gérer la connexion.
+  const conn = c.connection as ManagedConnection | null;
   const mapped = !!c.defaultMapping && c.capabilities.includes('push_prospect');
 
   const test = async () => {
@@ -149,7 +150,7 @@ function Body({
             </Status>
           ) : null}
         </div>
-        {conn ? (
+        {conn?.health ? (
           <ul className="grid gap-1 text-label-13 font-normal text-ink-2">
             {conn.health.lastSuccessAt ? (
               <li>
@@ -194,6 +195,9 @@ function Body({
             <p className="text-copy-14 text-ink-2">{t(`hub.rights.${rightsKind(c)}`)}</p>
             {c.category === 'crm' || c.category === 'data' ? (
               <p className="text-copy-14 text-ink-2">{t('hub.detail.existing')}</p>
+            ) : null}
+            {['crm', 'data', 'outreach'].includes(c.category) ? (
+              <p className="text-copy-14 text-ink-2">{t('hub.detail.optout')}</p>
             ) : null}
             {c.id === 'mailchimp' ? (
               <p className="text-copy-14 text-ink-2">{t('hub.detail.consent')}</p>
@@ -303,11 +307,11 @@ function Connect({
   const [replace, setReplace] = React.useState(false);
   const isNotify = c.capabilities.includes('notify');
   const [events, setEvents] = React.useState<string[]>(
-    c.connection?.events.length
+    c.connection?.events?.length
       ? c.connection.events
       : ['prospect.delivered', 'meeting.booked', 'message.replied'],
   );
-  const conn = c.connection;
+  const conn = c.connection as ManagedConnection | null;
   const creds = credentialFields(c);
   const configs = configFields(c.id);
 
@@ -424,7 +428,7 @@ function Connect({
               key={f.name}
               spec={f}
               prefix="config"
-              initial={conn?.config[f.name] as string | number | undefined}
+              initial={conn?.config?.[f.name] as string | number | undefined}
             />
           ))}
           {isNotify ? (
@@ -573,7 +577,7 @@ function Rules({
   onQueued,
 }: {
   c: Connector;
-  conn: Connection;
+  conn: ManagedConnection;
   notices: string[];
   reload: () => void;
   onQueued: () => void;

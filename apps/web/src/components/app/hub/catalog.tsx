@@ -50,7 +50,8 @@ export function HubCatalogView() {
       name: c.name,
       category: c.category,
       access: c.auth,
-      state: stateOf(c),
+      // Zapier, Make et n8n passent par l'API publique : pas de « connexion » à afficher.
+      state: c.auth === 'public_api' ? null : stateOf(c),
       href: `/integrations/${encodeURIComponent(c.id)}`,
     })),
     ...(boxes.data

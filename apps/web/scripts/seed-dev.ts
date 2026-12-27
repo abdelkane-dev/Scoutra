@@ -10,7 +10,7 @@
  * Refus : NODE_ENV=production, ou base hors de localhost.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, createDb, eq, grantCredits, schema, sql, withTenant } from '@scoutra/db';
+import { and, createDb, eq, grantCredits, schema, withTenant } from '@scoutra/db';
 
 const email = process.argv[2];
 if (process.env.NODE_ENV === 'production') {
@@ -411,7 +411,77 @@ async function main() {
           deliveredAt: state === 'delivered' ? ago(d, 8) : null,
         })),
       );
-      await tx.execute(sql`select 1`);
+      // Hub d'intégrations : connexions FICTIVES (identifiants inutilisables, aucun appel réel).
+      const demoConnections = [
+        ['hubspot', 'connected', { autoPush: true, syncActivity: true }],
+        ['slack', 'connected', { events: ['prospect.delivered', 'meeting.booked'] }],
+        ['calcom', 'connected', {}],
+        ['pipedrive', 'error', {}],
+      ] as const;
+      for (const [connector, status, config] of demoConnections) {
+        const [conn] = await tx
+          .insert(schema.connections)
+          .values({
+            organizationId: orgId,
+            connector,
+            status,
+            auth: { demo: true },
+            config,
+            events:
+              connector === 'hubspot'
+                ? [
+                    'prospect.delivered',
+                    'prospect.stage_changed',
+                    'meeting.booked',
+                    'message.replied',
+                  ]
+                : connector === 'slack'
+                  ? ['prospect.delivered', 'meeting.booked']
+                  : [],
+            lastSuccessAt: status === 'connected' ? ago(0, 9) : ago(6, 9),
+            lastErrorAt: status === 'error' ? ago(1, 9) : null,
+            lastErrorCode: status === 'error' ? 'unauthorized' : null,
+            createdBy: userId,
+          })
+          .onConflictDoNothing()
+          .returning({ id: schema.connections.id });
+        if (!conn || connector !== 'hubspot') continue;
+        await tx.insert(schema.syncRuns).values(
+          (
+            [
+              ['push', 'success', 12, 0, 3, 0, null, 2],
+              ['event', 'success', 1, 1, 0, 0, null, 1],
+              ['event', 'failed', 0, 0, 0, 1, 'provider_unavailable', 0],
+            ] as const
+          ).map(([kind, state, created, updated, skipped, failed, errorCode, d]) => ({
+            organizationId: orgId,
+            connectionId: conn.id,
+            kind,
+            status: state,
+            created,
+            updated,
+            skipped,
+            failed,
+            errorCode,
+            startedAt: ago(d, 9),
+            finishedAt: ago(d, 9),
+          })),
+        );
+        const [event] = await tx
+          .insert(schema.domainEvents)
+          .values({ organizationId: orgId, type: 'prospect.stage_changed', occurredAt: ago(0, 9) })
+          .returning({ id: schema.domainEvents.id });
+        await tx.insert(schema.eventDeliveries).values({
+          organizationId: orgId,
+          eventId: event!.id,
+          consumer: `connector:${conn.id}`,
+          orderingKey: 'demo',
+          state: 'dead',
+          attempts: 8,
+          lastError: 'provider_unavailable',
+          finishedAt: ago(0, 9),
+        });
+      }
     });
     console.log(`[seed-dev] données de démonstration ajoutées à l’organisation de ${email}.`);
   } finally {

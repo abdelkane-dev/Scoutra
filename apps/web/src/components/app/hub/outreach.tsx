@@ -4,7 +4,7 @@ import { Send } from 'lucide-react';
 import { Button, Checkbox, Label, Panel, PanelHeader, PanelTitle, toast } from '@scoutra/ui';
 import type { ApiProspectItem } from '@/lib/api-types';
 import { apiSend } from '@/lib/api';
-import { HUB, type Connection } from '@/lib/hub-api';
+import { HUB, type ManagedConnection } from '@/lib/hub-api';
 import { useT } from '@/lib/i18n/client';
 import { useV2 } from '@/lib/v2-api';
 import { Gate } from '../v2/shared';
@@ -15,7 +15,7 @@ export function OutreachSend({
   name,
   onQueued,
 }: {
-  conn: Connection;
+  conn: ManagedConnection;
   name: string;
   onQueued: () => void;
 }) {

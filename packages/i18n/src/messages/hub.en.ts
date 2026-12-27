@@ -188,6 +188,8 @@ export const hubEn: Widen<typeof hubFr> = {
     notify: 'Posts notices to your team',
   },
   detail: {
+    optout:
+      'An opt-out or erasure is passed on to the tool. If it cannot be fully applied there, you are warned and finish it by hand.',
     existing:
       'A record that already exists on your side is not changed unless you allow updates in the sync rules.',
     consent: 'Mailchimp requires consent: you confirm it on every send.',
@@ -310,6 +312,7 @@ export const hubEn: Widen<typeof hubFr> = {
     queued: 'Sync queued',
   },
   runs: {
+    manual: 'Removal to be finished by hand in the tool.',
     title: 'Run history',
     none: 'No run yet.',
     date: 'Date',
@@ -318,6 +321,7 @@ export const hubEn: Widen<typeof hubFr> = {
     counts: 'Created / updated / skipped / failed',
     reload: 'Refresh',
     kinds: {
+      suppress: 'Opt-out',
       push: 'Send',
       pull: 'Matching',
       event: 'Event',
@@ -362,6 +366,7 @@ export const hubEn: Widen<typeof hubFr> = {
     suppression_added: 'Opt-out added',
   },
   flows: {
+    restricted: 'Only administrators can see where your connections send events.',
     lede: 'What comes into Scoutra, the events, and the tools that receive them. Only real connections are drawn.',
     inbound: 'Inbound',
     events: 'Scoutra events',

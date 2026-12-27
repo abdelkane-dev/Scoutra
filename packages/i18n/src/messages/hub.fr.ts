@@ -184,6 +184,8 @@ export const hubFr = {
     notify: 'Poste des avis à l’équipe',
   },
   detail: {
+    optout:
+      'Une opposition ou un effacement est transmis à l’outil. S’il ne le permet pas entièrement, vous êtes averti et terminez à la main.',
     existing:
       'Une fiche déjà présente chez vous n’est pas modifiée, sauf si vous activez la mise à jour dans les règles de synchronisation.',
     consent: 'Mailchimp exige un consentement : vous le confirmez à chaque envoi.',
@@ -306,6 +308,7 @@ export const hubFr = {
     queued: 'Synchronisation mise en file',
   },
   runs: {
+    manual: 'Retrait à terminer à la main dans l’outil.',
     title: 'Historique des exécutions',
     none: 'Aucune exécution pour le moment.',
     date: 'Date',
@@ -314,6 +317,7 @@ export const hubFr = {
     counts: 'Créés / mis à jour / ignorés / en échec',
     reload: 'Actualiser',
     kinds: {
+      suppress: 'Opposition',
       push: 'Envoi',
       pull: 'Rapprochement',
       event: 'Événement',
@@ -358,6 +362,7 @@ export const hubFr = {
     suppression_added: 'Opposition ajoutée',
   },
   flows: {
+    restricted: 'Les destinations de vos connexions ne sont visibles que par les administrateurs.',
     lede: 'Ce qui entre dans Scoutra, les événements, et les outils qui les reçoivent. Seules les connexions réelles sont tracées.',
     inbound: 'Entrées',
     events: 'Événements Scoutra',
