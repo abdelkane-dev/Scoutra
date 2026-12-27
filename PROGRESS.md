@@ -88,10 +88,19 @@ B2, B3, B6, B12, B16, B17.
 - [ ] Restant (code) : détection des personnes nommées (heuristique) ; e2e en boucle de rechargement sur `/signup` avec `pnpm dev:web` (réussissent sur le build de production, cause non cherchée)
 - [ ] Restant (comptes ou tiers requis) : OAuth Google/Microsoft réels (vérification d'apps), n8n dans un vrai n8n, index ML/FR (téléchargement Overture), transport email en production (`RESEND_API_KEY`, sans lui pas de vérification d'adresse), prestataire de paiement, contrats
 
-## Étape 6 — Système d'information et hub de connecteurs (26/12/2026)
-- [x] Bus d'événements (migration 0031), automatisations et webhooks branchés, file des échecs rejouable
-- [x] 22 connecteurs + recettes Zapier/Make/n8n, OAuth générique, synchronisation, webhooks entrants, routes, `GET /events`
-- [x] Vérifié dans l'application locale : Cal.com (connexion, signature, étape, notification), `GET /events`, catalogue ; fournisseurs simulés en test
-- [x] docs/architecture/systeme.md, docs/integrations/connecteurs.md, docs/api.md
-- [ ] Essais avec de vrais comptes ; applications OAuth à créer ; revue de sécurité du lot ; interface (agent front)
-- [x] Revue du hub (docs/securite/revue-hub.md) corrigée : 1 haute, 3 moyennes, 6 basses (27/12)
+## Étape 6 — Système d'information et hub de connecteurs (26-27/12/2026)
+
+### Fait
+- [x] Bus d'événements avec boîte d'envoi transactionnelle (migration 0031), ordre par prospect, file des échecs rejouable ; automatisations et webhooks branchés dessus
+- [x] 22 connecteurs (CRM, tableurs, messageries, campagnes, agendas, WhatsApp, enrichissement) et recettes Zapier/Make/n8n ; OAuth générique, synchronisation, webhooks entrants signés, `GET /events`
+- [x] Interface du hub : catalogue, fiches de connexion, mappage, règles, historique, échecs, vue Flux
+- [x] Revue de sécurité du hub corrigée (1 haute, 3 moyennes, 6 basses ; migration 0032)
+- [x] Opposition et effacement : copies purgées (cellules des tables, traitements en masse, réponses rejouables, notifications, vues enregistrées, identifiants entrants, journaux) ; test `purge.int.test.ts`
+- [x] Fiche prospect, onglet Actions : envoi WhatsApp (consentement, modèle approuvé, validation explicite, refus traduits), consentement enregistré et retiré (migration 0033), enrichissement à la demande avec coût affiché ; FR/EN
+- [x] Vérifié dans l'application locale (fournisseurs simulés ou injoignables) ; docs/architecture/systeme.md, docs/integrations/connecteurs.md, docs/api.md
+
+### Restant
+- [ ] Essais avec de vrais comptes (dont format des API de retrait et envoi WhatsApp réel) ; applications OAuth à créer chez chaque fournisseur
+- [ ] Revue de sécurité de la purge des copies et de l'onglet Actions
+- [ ] Texte libre saisi par l'utilisateur (objectif de recherche, titres d'autres fiches) non purgé à l'effacement
+- [ ] Nombre de variables d'un modèle WhatsApp non lu chez Meta (saisie libre, une par ligne)

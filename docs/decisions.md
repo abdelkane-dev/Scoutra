@@ -57,3 +57,10 @@
 - 26/12/2026 — Tests de bout en bout locaux sur le build de production avec NODE_ENV=test (la garde de production refuse HTTP et l'inscription publique sans vérification d'email, comme prévu).
 - 26/12/2026 — Bus d'événements : automatisations et webhooks consommés dans la transaction (API et comportement inchangés) ; notifications et connecteurs par outbox + pg-boss. `prospect.found` reste interne (avant validation).
 - 26/12/2026 — Connecteurs en appels HTTP directs, sans SDK (aucune dépendance ajoutée). Conflit : la fiche déjà chez le client n'est pas modifiée par défaut. Campagnes et WhatsApp : jamais d'envoi automatique. Enrichissement : coordonnées génériques, non redistribuables.
+- 27/12/2026 — Bus d'événements avec outbox transactionnelle : l'événement et ses livraisons sont écrits dans la transaction métier ; 22 connecteurs s'y abonnent.
+- 27/12/2026 — Choix par défaut des connecteurs : fiches déjà présentes dans le CRM non écrasées ; consentement exigé pour Mailchimp ; données enrichies non exportées.
+- 27/12/2026 — Oppositions propagées aux outils reliés ; dans HubSpot et Pipedrive, une note seule (aucune suppression de leur fiche).
+- 27/12/2026 — LinkedIn, Facebook et Instagram exclus : leurs conditions interdisent l'automatisation.
+- 27/12/2026 — Copies d'une coordonnée : toute opposition ou tout effacement supprime tout de suite les réponses rejouables et les cellules des fiches visées, puis le worker relit les valeurs chiffrées contre la liste d'opposition (événement interne `data.purge_requested`).
+- 27/12/2026 — Les erreurs de requête ne recopient plus leurs paramètres (journaux et sortie des tâches).
+- 27/12/2026 — WhatsApp et enrichissement depuis la fiche : un geste par envoi ; coût affiché avant (0 crédit Scoutra, décompte chez le fournisseur).
