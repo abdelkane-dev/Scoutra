@@ -1003,7 +1003,9 @@ Toutes les routes : session, organisation active, corps validé (Zod), erreurs a
 | `POST /api/connections/{id}/outreach` | `prospect:export` | `{prospectIds (≤50),confirm:true,consentConfirmed?}` → journal |
 | `GET /api/connections/{id}/templates` | `message:write` | → `{items:[{name,language}]}` (WhatsApp) |
 | `POST /api/connections/{id}/whatsapp` | `message:write` | `{prospectId,template,language,parameters?,confirm:true}` → `{sent,messageId}` |
-| `POST /api/optins` | `message:write` | `{prospectId,proof,givenAt}` → 201 |
+| `GET /api/optins?prospectId=` | `message:write` | → `{hasPhone,consent:{source,proof,givenAt,revokedAt}\|null}` |
+| `POST /api/optins` | `message:write` | `{prospectId,proof,source?,givenAt}` → 201 (`source` : `form\|written\|email\|in_person\|phone\|other`) |
+| `DELETE /api/optins?prospectId=` | `message:write` | retrait du consentement → `{revoked:true}` |
 | `POST /api/connections/{id}/enrich` | `contact:write` | `{prospectId}` → `{contactsAdded,attributes}` |
 | `GET /api/events/failures` | `integration:manage` | → `{items:[{id,consumer,event,prospectId,attempts,errorCode,occurredAt,failedAt}]}` |
 | `POST /api/events/failures/{id}/replay` | `integration:manage` | → `{replayed:true}` |
@@ -1012,7 +1014,9 @@ Toutes les routes : session, organisation active, corps validé (Zod), erreurs a
 Réglages communs (`config`) : `mapping`, `overwrite`, `autoPush`, `syncActivity`, `events`
 (salons) ; propres au connecteur : `docs/integrations/connecteurs.md`. Raisons de refus d'envoi :
 `opposition`, `not_approved`, `individual_without_consent`, `channel_not_allowed`, `no_optin`,
-`no_phone`, `no_email`, `not_exportable`.
+`no_phone`, `invalid_phone`, `no_email`, `not_exportable`, `already_sent`, `connection_lost`,
+`provider_refused`
+(enrichissement : `individual`, `no_website`), renvoyées dans `error.reason`.
 
 API publique : `GET /api/public/v1/events?after=&limit=&type=` (portée `prospects:read`, vue
 d'équipe) → `{items:[{id,type,prospectId,data,occurredAt}],nextAfter}`. `after` est le curseur opaque

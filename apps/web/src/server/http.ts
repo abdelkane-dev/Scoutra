@@ -8,6 +8,21 @@ import { getEnv } from './env';
 import { requireOperator, requireOrgAccess, type OrgContext, type SessionUser } from './session';
 
 const MAX_BODY_BYTES = 64 * 1024;
+/** Raisons de refus que l'interface explique (liste blanche : rien d'autre ne sort). */
+const REASONS = new Set([
+  'opposition',
+  'not_approved',
+  'individual_without_consent',
+  'channel_not_allowed',
+  'no_optin',
+  'no_phone',
+  'invalid_phone',
+  'connection_lost',
+  'already_sent',
+  'individual',
+  'no_website',
+  'provider_refused',
+]);
 const NO_STORE = { 'cache-control': 'no-store' };
 
 export function json(data: unknown, init: { status?: number } = {}) {
@@ -26,6 +41,7 @@ function errorResponse(req: NextRequest, err: unknown) {
       message: t(locale, `errors.${known}` as MessageKey),
     };
     if (err.code === 'invalid_input' && err.details) body.issues = err.details;
+    if (REASONS.has(err.message)) body.reason = err.message;
     return NextResponse.json({ error: body }, { status: err.status, headers: NO_STORE });
   }
   // Erreur inattendue : rien de technique vers le client, message court dans les journaux.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dataScope } from '@scoutra/auth';
 import { allowedChannelsOf, canDisclose, discloseContact } from '@scoutra/agents';
-import { AppError } from '@scoutra/core';
+import { AppError, isIndividualKind } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
 import { and, desc, eq, schema, withTenant, writeAudit } from '@scoutra/db';
 import {
@@ -108,6 +108,7 @@ export const GET = apiRoute(
           id: pr.id,
           campaignId: pr.campaignId,
           kind: pr.kind,
+          individual: isIndividualKind(pr.kind),
           model: pr.prospectingModel,
           displayName: pr.displayName,
           countryCode: pr.countryCode,

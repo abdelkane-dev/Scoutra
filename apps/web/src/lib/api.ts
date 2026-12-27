@@ -1,6 +1,13 @@
 'use client';
 
-export type ApiError = { code: string; message: string; status: number };
+export type ApiError = {
+  code: string;
+  message: string;
+  status: number;
+  /** Refus précis (envoi WhatsApp, enrichissement) et champs invalides. */
+  reason?: string;
+  issues?: { path: string; code: string }[];
+};
 export type ApiResult<T> = { data: T; error: null } | { data: null; error: ApiError };
 
 /**
@@ -24,7 +31,7 @@ export async function apiFetch<T>(
       signal: init.signal,
     });
     const json = (await res.json().catch(() => null)) as {
-      error?: { code?: string; message?: string };
+      error?: Partial<ApiError>;
     } | null;
     if (!res.ok) {
       return {
@@ -33,6 +40,8 @@ export async function apiFetch<T>(
           code: json?.error?.code ?? 'internal',
           message: json?.error?.message ?? '',
           status: res.status,
+          reason: json?.error?.reason,
+          issues: json?.error?.issues,
         },
       };
     }

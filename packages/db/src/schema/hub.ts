@@ -212,6 +212,8 @@ export const messagingOptins = pgTable(
     /** Empreinte HMAC du numéro : sert au retrait (« STOP ») sans stocker le numéro. */
     valueHash: char('value_hash', { length: 64 }).notNull(),
     proof: varchar('proof', { length: 300 }).notNull(),
+    /** Comment le consentement a été recueilli (formulaire, écrit, oral…). */
+    source: varchar('source', { length: 12 }).notNull().default('other'),
     recordedBy: uuid('recorded_by'),
     givenAt: ts('given_at').notNull(),
     revokedAt: ts('revoked_at'),

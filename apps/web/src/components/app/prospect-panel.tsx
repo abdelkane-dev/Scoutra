@@ -45,6 +45,7 @@ import { safeHref } from '@/lib/safe-url';
 import { useMembers, useStages } from '@/lib/use-refs';
 import type { ApiActivity, ApiProspectDetail } from '@/lib/api-types';
 import { usePerm } from './app-provider';
+import { ProspectActions } from './prospect-actions';
 
 type Detail = ApiProspectDetail & {
   prospect: ApiProspectDetail['prospect'] & {
@@ -52,6 +53,8 @@ type Detail = ApiProspectDetail & {
     qualification?: string;
     ownerUserId?: string | null;
     valueAmount?: number | null;
+    deliveredAt?: string | null;
+    individual?: boolean;
   };
 };
 
@@ -98,6 +101,7 @@ export function ProspectPanel({
     ? Math.max(1, ...d.score.reasons.map((r) => r.max || Math.abs(r.points)))
     : 1;
   const msg = d?.messages.find((m) => m.status !== 'discarded');
+  const acting = can('message:write') || can('contact:write');
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -197,6 +201,7 @@ export function ProspectPanel({
                 </TabsTrigger>
                 <TabsTrigger value="message">{t('app.prospect.message')}</TabsTrigger>
                 <TabsTrigger value="history">{t('crm.activityTab')}</TabsTrigger>
+                {acting ? <TabsTrigger value="actions">{t('hub.fiche.tab')}</TabsTrigger> : null}
               </TabsList>
               <SheetBody>
                 <TabsContent value="score" className="grid gap-6">
@@ -408,6 +413,20 @@ export function ProspectPanel({
                     </>
                   )}
                 </TabsContent>
+                {acting ? (
+                  <TabsContent value="actions">
+                    <ProspectActions
+                      key={d.prospect.id}
+                      prospect={d.prospect}
+                      channels={d.channels}
+                      onChanged={() => {
+                        detail.reload();
+                        acts.reload();
+                        onChanged?.();
+                      }}
+                    />
+                  </TabsContent>
+                ) : null}
                 <TabsContent value="history" className="grid gap-3">
                   {can('prospect:write') ? (
                     <form

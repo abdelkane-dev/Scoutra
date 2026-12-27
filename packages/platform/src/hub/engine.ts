@@ -627,7 +627,7 @@ async function asUserCall<T>(call: Promise<T>): Promise<T> {
     return await call;
   } catch (err) {
     if (err instanceof RetryLaterError) throw new AppError('rate_limited');
-    if (err instanceof ProviderError) throw new AppError('conflict', 'refusé par le fournisseur');
+    if (err instanceof ProviderError) throw new AppError('conflict', 'provider_refused');
     throw err;
   }
 }
@@ -653,11 +653,14 @@ async function phoneContact(tx: Transaction, prospectId: string) {
   return rows.find((r) => r.verificationStatus !== 'invalid');
 }
 
+export const CONSENT_SOURCES = ['form', 'written', 'email', 'in_person', 'phone', 'other'] as const;
+
 export const optInInputSchema = z
   .object({
     prospectId: z.uuid(),
     /** Où et comment le consentement a été recueilli. */
     proof: z.string().trim().min(10).max(300),
+    source: z.enum(CONSENT_SOURCES).default('other'),
     givenAt: z.iso.datetime(),
   })
   .strict();
@@ -665,16 +668,18 @@ export const optInInputSchema = z
 export async function recordOptIn(
   tx: Transaction,
   actor: Actor,
-  input: z.infer<typeof optInInputSchema>,
+  input: z.input<typeof optInInputSchema>,
 ) {
   if (new Date(input.givenAt) > new Date())
     throw new AppError('invalid_input', 'date future', [{ path: 'givenAt', code: 'future' }]);
-  await visibleProspect(tx, actor, input.prospectId);
+  const pr = await visibleProspect(tx, actor, input.prospectId);
+  if (pr.status === 'suppressed') throw new AppError('forbidden', 'opposition');
   const contact = await phoneContact(tx, input.prospectId);
-  if (!contact) throw new AppError('conflict', 'aucun numéro pour ce prospect');
+  if (!contact) throw new AppError('conflict', 'no_phone');
   const t = schema.messagingOptins;
   const values = {
     proof: input.proof,
+    source: input.source ?? 'other',
     givenAt: new Date(input.givenAt),
     recordedBy: actor.userId,
     revokedAt: null,
@@ -698,6 +703,45 @@ export async function recordOptIn(
     action: 'whatsapp.optin_recorded',
     targetType: 'prospect',
     targetId: input.prospectId,
+  });
+}
+
+/** Consentement WhatsApp du numéro actuel d'une fiche, pour l'afficher avant tout envoi. */
+export async function consentStatus(tx: Transaction, actor: Actor, prospectId: string) {
+  await visibleProspect(tx, actor, prospectId);
+  const contact = await phoneContact(tx, prospectId);
+  const o = schema.messagingOptins;
+  const [row] = contact
+    ? await tx
+        .select({
+          source: o.source,
+          proof: o.proof,
+          givenAt: o.givenAt,
+          revokedAt: o.revokedAt,
+        })
+        .from(o)
+        .where(and(eq(o.prospectId, prospectId), eq(o.valueHash, contact.valueHash)))
+    : [];
+  return { hasPhone: !!contact, consent: row ?? null };
+}
+
+/** Retrait du consentement : plus aucun message sur cette fiche, la preuve reste datée. */
+export async function revokeOptIn(tx: Transaction, actor: Actor, prospectId: string) {
+  await visibleProspect(tx, actor, prospectId);
+  const o = schema.messagingOptins;
+  const rows = await tx
+    .update(o)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(o.prospectId, prospectId), isNull(o.revokedAt)))
+    .returning({ id: o.id });
+  if (!rows.length) throw new AppError('not_found');
+  await writeAudit(tx, {
+    orgId: actor.orgId,
+    actorType: 'user',
+    actorUserId: actor.userId,
+    action: 'whatsapp.optin_revoked',
+    targetType: 'prospect',
+    targetId: prospectId,
   });
 }
 
@@ -727,7 +771,7 @@ export async function sendWhatsApp(
   const scope = { orgId: actor.orgId, userId: actor.userId };
   const conn = await withTenant(deps.db, scope, (tx) => connectionOr404(tx, id));
   if (conn.connector !== 'whatsapp') throw new AppError('invalid_input', 'WhatsApp attendu');
-  if (conn.status !== 'connected') throw new AppError('conflict', 'connexion à rétablir');
+  if (conn.status !== 'connected') throw new AppError('conflict', 'connection_lost');
   const approved = await asUserCall(execute(deps, conn, approvedTemplates));
   if (!approved.some((t) => t.name === input.template && t.language === input.language))
     throw new AppError('invalid_input', 'modèle non approuvé', [
@@ -787,7 +831,7 @@ export async function sendWhatsApp(
       .select({ id: m.id })
       .from(m)
       .where(and(sentToday, eq(m.prospectId, pr.id), eq(m.body, body)));
-    if (dup) throw new AppError('conflict', 'message déjà envoyé à ce prospect');
+    if (dup) throw new AppError('conflict', 'already_sent');
     const [row] = await tx
       .insert(m)
       .values({
@@ -873,8 +917,8 @@ export async function enrichProspect(
   });
   const { adapter } = connectorOf(conn.connector);
   if (!adapter.enrich) throw new AppError('invalid_input', 'enrichissement non pris en charge');
-  if (isIndividualKind(pr.kind)) throw new AppError('forbidden', 'particulier');
-  if (!pr.websiteDomain) throw new AppError('conflict', 'aucun site pour ce prospect');
+  if (isIndividualKind(pr.kind)) throw new AppError('forbidden', 'individual');
+  if (!pr.websiteDomain) throw new AppError('conflict', 'no_website');
   const found = await asUserCall(
     execute(deps, conn, (ctx) =>
       adapter.enrich!(ctx, {

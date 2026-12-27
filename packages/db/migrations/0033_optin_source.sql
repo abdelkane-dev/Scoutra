@@ -1,0 +1,1 @@
+ALTER TABLE "messaging_optins" ADD COLUMN "source" varchar(12) DEFAULT 'other' NOT NULL;
