@@ -8,15 +8,18 @@ import {
 import { eq, schema, withTenant, type Database } from '@scoutra/db';
 import { connectorConsumer } from './hub/engine';
 import type { HubDeps } from './hub/core';
+import { purgeConsumer } from './purge';
 
 export type ConsumerResolver = (consumer: string) => ConsumerHandler | undefined;
 
-/** Consommateurs asynchrones : notifications et connexions de l'organisation. */
+/** Consommateurs asynchrones : notifications, purge des copies, connexions. */
 export const consumers =
   (hub?: HubDeps): ConsumerResolver =>
   (c) => {
     if (c === 'notifications') return notificationsConsumer;
-    return hub && c.startsWith('connector:') ? connectorConsumer(hub) : undefined;
+    if (!hub) return undefined;
+    if (c === 'purge') return purgeConsumer(hub);
+    return c.startsWith('connector:') ? connectorConsumer(hub) : undefined;
   };
 
 export const dispatchDelivery = (

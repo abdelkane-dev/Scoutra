@@ -37,4 +37,5 @@ Aucune faille critique trouvée. 1 haute, 3 moyennes, 6 basses.
 - M1 : `contact.opposed` (interne) demande le retrait à chaque outil lié ; adresses transmises chiffrées puis effacées ; retrait manuel signalé aux administrateurs. CRM : drapeau d'opposition ou note, jamais de suppression.
 - M2 : réglages fusionnés clé par clé. M3 : `overwrite:false` respecté (Sheets rapproche par identifiant).
 - B1 : déjà couvert (`prospectWhere` exige une fiche livrée), test ajouté. B2 à B6 : corrigés.
-- Non couvert : valeurs déjà copiées dans les tables d'enrichissement et les traitements en masse (purge par conservation) ; format réel des API de retrait à confirmer avec de vrais comptes.
+- Copies (27/12/2026) : cellules des tables, lignes des traitements en masse, réponses rejouables, notifications, vues enregistrées, identifiants de messagerie entrants et paramètres des erreurs de requête (journaux, sortie des tâches) purgés ou masqués (`packages/platform/src/purge.ts`, test `purge.int.test.ts`).
+- Non couvert : texte libre saisi par l’utilisateur (objectif de recherche, titres d’autres fiches) ; format réel des API de retrait à confirmer avec de vrais comptes.

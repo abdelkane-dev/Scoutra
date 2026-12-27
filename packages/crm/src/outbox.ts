@@ -43,7 +43,12 @@ export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
  * `prospect.found` reste interne : un prospect retenu n'est annoncé à l'extérieur
  * (`prospect.delivered`) qu'après la validation humaine quand la mission l'exige.
  */
-export const DOMAIN_EVENTS = [...WEBHOOK_EVENTS, 'prospect.found', 'contact.opposed'] as const;
+export const DOMAIN_EVENTS = [
+  ...WEBHOOK_EVENTS,
+  'prospect.found',
+  'contact.opposed',
+  'data.purge_requested',
+] as const;
 export type DomainEventType = (typeof DOMAIN_EVENTS)[number];
 
 export type EventData = Record<string, string | number | string[]>;

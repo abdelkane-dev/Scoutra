@@ -25,6 +25,15 @@ export async function removeContacts(
   const ids = [...new Set([...(o.prospectIds ?? []), ...rows.map((r) => r.prospectId)])];
   if (!ids.length) return [];
 
+  // Valeurs d'enrichissement copiées dans les tables (cellules de ces fiches) : retirées.
+  const cells = schema.tableCells;
+  const tr = schema.tableRows;
+  await tx
+    .delete(cells)
+    .where(
+      inArray(cells.rowId, tx.select({ id: tr.id }).from(tr).where(inArray(tr.prospectId, ids))),
+    );
+
   const optins = schema.messagingOptins;
   const phones = rows.filter((r) => r.channel === 'phone').map((r) => r.valueHash);
   const scope = or(

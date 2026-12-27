@@ -3,7 +3,7 @@
  * désigne la connexion ; chaque message est authentifié par la signature du fournisseur et
  * traité une seule fois.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import {
   emitEvent,
   listStages,
@@ -13,6 +13,7 @@ import {
   stopSequencesFor,
   stopSequencesOnReply,
   subjectHash,
+  requestPurge,
 } from '@scoutra/crm';
 import {
   and,
@@ -144,7 +145,7 @@ async function firstTime(tx: Transaction, conn: Connection, externalId: string) 
     .values({
       organizationId: conn.organizationId,
       connectionId: conn.id,
-      externalId: externalId.slice(0, 200),
+      externalId: createHash('sha256').update(externalId).digest('hex'),
     })
     .onConflictDoNothing()
     .returning({ id: schema.inboundEvents.id });
@@ -332,6 +333,7 @@ async function whatsappMessages(
         tx,
         found.map((p) => p.id),
       );
+      await requestPurge(tx, conn.organizationId);
       await writeAudit(tx, {
         orgId: conn.organizationId,
         actorType: 'system',

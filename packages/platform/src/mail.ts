@@ -23,6 +23,7 @@ import {
   removeContacts,
   stopSequencesFor,
   type Actor,
+  requestPurge,
 } from '@scoutra/crm';
 import {
   and,
@@ -438,6 +439,7 @@ export async function applyOptOut(db: Database, o: { orgId: string; valueHash: s
       where: and(eq(c.valueHash, o.valueHash), eq(c.channel, 'email')),
     });
     await stopSequencesFor(tx, [...new Set(gone.map((g) => g.prospectId))]);
+    await requestPurge(tx, o.orgId);
     if (inserted[0])
       await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: inserted[0].id });
     await writeAudit(tx, {

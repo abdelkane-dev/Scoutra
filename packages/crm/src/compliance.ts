@@ -24,6 +24,7 @@ import {
 import { normalizePhone } from '@scoutra/agents';
 import { emitEvent } from './outbox';
 import { phoneHashes } from './phone';
+import { requestPurge } from './purge';
 import { removeContacts, type RemovalReason } from './removal';
 import { stopSequencesFor } from './sequences';
 
@@ -185,8 +186,7 @@ export async function addSuppression(
       },
     });
   if (row) await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: row.id });
-  // Réponses d'API rejouables (24 h) : elles pourraient contenir la valeur opposée.
-  await tx.delete(schema.apiIdempotency);
+  await requestPurge(tx, o.orgId);
   return {
     id: row?.id ?? null,
     duplicate: !row,
@@ -305,6 +305,7 @@ export async function eraseProspects(
       })),
     ])
     .onConflictDoNothing();
+  await scrubMentions(tx, rows);
   // Notifications liées (titre ou lien désignant le prospect) : supprimées avec lui.
   await tx.delete(schema.notifications).where(
     inArray(
@@ -313,7 +314,7 @@ export async function eraseProspects(
     ),
   );
   const gone = await tx.delete(p).where(inArray(p.id, found)).returning({ id: p.id });
-  await tx.delete(schema.apiIdempotency);
+  await requestPurge(tx, o.orgId);
   await writeAudit(tx, {
     orgId: o.orgId,
     actorType: 'user',
@@ -324,6 +325,48 @@ export async function eraseProspects(
     metadata: { count: gone.length, prospectIds: found.slice(0, 200) },
   });
   return gone.length;
+}
+
+/**
+ * Nom d'un particulier ou titre de tâche recopié hors de la fiche : notifications (titre d'une
+ * tâche échue, texte libre) et texte recherché des vues et recherches enregistrées.
+ */
+async function scrubMentions(
+  tx: Transaction,
+  rows: (typeof schema.prospects.$inferSelect)[],
+): Promise<void> {
+  const n = schema.notifications;
+  const tasks = await tx
+    .select({ title: schema.tasks.title })
+    .from(schema.tasks)
+    .where(
+      inArray(
+        schema.tasks.prospectId,
+        rows.map((r) => r.id),
+      ),
+    );
+  if (tasks.length)
+    await tx.delete(n).where(
+      inArray(
+        n.title,
+        tasks.map((t) => `Tâche échue : ${t.title}`.slice(0, 200)),
+      ),
+    );
+  const names = rows.filter((r) => isIndividualKind(r.kind)).map((r) => r.displayName);
+  for (const name of names.filter((x) => x.length >= 3)) {
+    await tx.update(n).set({
+      title: sql`replace(${n.title}, ${name}, '•••')`,
+      body: sql`replace(${n.body}, ${name}, '•••')`,
+    });
+    for (const t of [schema.savedViews, schema.savedSearches])
+      await tx
+        .update(t)
+        .set({ filters: sql`${t.filters} - 'q'` })
+        .where(
+          sql`length(${t.filters}->>'q') >= 3 and (position(lower(${t.filters}->>'q') in lower(${name})) > 0
+              or position(lower(${name}) in lower(${t.filters}->>'q')) > 0)`,
+        );
+  }
 }
 
 /** Fiches désignées par une empreinte d'identité (nom d'un particulier, URL ou identifiant). */
@@ -499,6 +542,7 @@ export async function processRequest(
           createdBy: o.userId,
         })
         .onConflictDoNothing();
+    await requestPurge(tx, o.orgId);
     result = { ...result, contactsDeleted: contacts.length, prospectsDeleted, suppressed: true };
   }
   const status = found ? 'done' : 'unidentified';

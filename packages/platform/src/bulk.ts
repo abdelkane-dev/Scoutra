@@ -226,40 +226,43 @@ export async function runBulkBatch(
     let status: 'done' | 'not_found' | 'error' = 'error';
     let sealed: EncryptedSecret | null = null;
     let cost = 0;
-    try {
-      const r = await enrichCompany(
-        deps.db,
-        {
-          orgId,
-          senderCountry: loaded.country,
-          hashKey: deps.hashKey,
-          readSite: deps.readSite,
-        },
-        item.input as EnrichInput,
-      );
-      // Débit d'abord : sans crédits, le résultat n'est ni rendu ni enregistré.
-      cost = await withTenant(deps.db, { orgId }, (tx) =>
-        charge(tx, deps.mode, {
-          orgId,
-          amountMc: r.costMc,
-          key: `bulk:${jobId}:${item.position}`,
-          refType: 'bulk',
-          refId: jobId,
-        }),
-      );
-      status = r.matched ? 'done' : 'not_found';
-      if (r.matched)
-        sealed = encryptSecret(
-          JSON.stringify({ company: r.company, website: r.website }),
-          { orgId, purpose },
-          deps.keyring,
+    // Ligne effacée par une opposition pendant l'attente : rien à chercher.
+    if ((item.input as { redacted?: boolean }).redacted) status = 'not_found';
+    else
+      try {
+        const r = await enrichCompany(
+          deps.db,
+          {
+            orgId,
+            senderCountry: loaded.country,
+            hashKey: deps.hashKey,
+            readSite: deps.readSite,
+          },
+          item.input as EnrichInput,
         );
-    } catch (err) {
-      if (isAppError(err) && err.code === 'insufficient_credits') {
-        stop = 'insufficient_credits';
-        break;
+        // Débit d'abord : sans crédits, le résultat n'est ni rendu ni enregistré.
+        cost = await withTenant(deps.db, { orgId }, (tx) =>
+          charge(tx, deps.mode, {
+            orgId,
+            amountMc: r.costMc,
+            key: `bulk:${jobId}:${item.position}`,
+            refType: 'bulk',
+            refId: jobId,
+          }),
+        );
+        status = r.matched ? 'done' : 'not_found';
+        if (r.matched)
+          sealed = encryptSecret(
+            JSON.stringify({ company: r.company, website: r.website }),
+            { orgId, purpose },
+            deps.keyring,
+          );
+      } catch (err) {
+        if (isAppError(err) && err.code === 'insufficient_credits') {
+          stop = 'insufficient_credits';
+          break;
+        }
       }
-    }
     await withTenant(deps.db, { orgId }, async (tx) => {
       await tx.update(t).set({ status, result: sealed, creditsMc: cost }).where(eq(t.id, item.id));
       await tx

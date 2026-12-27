@@ -25,10 +25,30 @@ export async function withTenant<T>(
   fn: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   const { orgId, userId } = tenantCtxSchema.parse(ctx);
-  return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.org_id', ${orgId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
-    );
-    return fn(tx);
-  });
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select set_config('app.org_id', ${orgId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
+      );
+      return fn(tx);
+    });
+  } catch (err) {
+    throw scrubQueryError(err);
+  }
+}
+
+/**
+ * Une erreur de requête recopie ses paramètres (noms, textes) dans son message, donc dans les
+ * journaux et la sortie des tâches, hors de portée d'un effacement : ils sont retirés.
+ */
+export function scrubQueryError(err: unknown): unknown {
+  const e = err as { params?: unknown; message: string; stack?: string; cause?: object };
+  if (!(err instanceof Error) || e.params === undefined) return err;
+  const message = 'Failed query (paramètres masqués)';
+  e.stack = e.stack?.replace(e.message, message);
+  e.message = message;
+  e.params = [];
+  // Le détail Postgres cite la valeur en conflit.
+  if (e.cause) Object.assign(e.cause, { detail: undefined, where: undefined });
+  return err;
 }

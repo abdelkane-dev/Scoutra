@@ -20,3 +20,4 @@ export * from './phone';
 export * from './removal';
 export * from './output';
 export * from './rights-purge';
+export * from './purge';
