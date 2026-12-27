@@ -30,3 +30,11 @@ Aucune faille critique trouvée. 1 haute, 3 moyennes, 6 basses.
 - Bus : RLS forcée, journal en ajout seul pour l'application, charges limitées à des identifiants, rejeu limité à l'organisation et revérifiant les droits à la consommation, anti-écho par origine.
 - Envois : `confirm:true`, validation de mission, opposition, pays et droits de redistribution appliqués ; données d'enrichissement non redistribuées (les attributs d'enrichissement ne sortent pas par la projection).
 - Permissions : gestion en `integration:manage` (sensible, 2FA selon `SCOUTRA_ENFORCE_ADMIN_2FA`), envois vers outils en `prospect:export`.
+
+## Corrections (27/12/2026)
+
+- H1 : numéros en E.164 (collecte, enrichissement, opposition, comparaison sur toutes les écritures), migration applicative au démarrage du worker (0032 + `normalizePhones`), boutons et choix interactifs lus, mots d'arrêt multilingues.
+- M1 : `contact.opposed` (interne) demande le retrait à chaque outil lié ; adresses transmises chiffrées puis effacées ; retrait manuel signalé aux administrateurs. CRM : drapeau d'opposition ou note, jamais de suppression.
+- M2 : réglages fusionnés clé par clé. M3 : `overwrite:false` respecté (Sheets rapproche par identifiant).
+- B1 : déjà couvert (`prospectWhere` exige une fiche livrée), test ajouté. B2 à B6 : corrigés.
+- Non couvert : valeurs déjà copiées dans les tables d'enrichissement et les traitements en masse (purge par conservation) ; format réel des API de retrait à confirmer avec de vrais comptes.

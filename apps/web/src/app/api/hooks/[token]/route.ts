@@ -1,6 +1,8 @@
 import { type NextRequest } from 'next/server';
 import { SlidingWindowLimiter } from '@scoutra/core';
-import { handleInbound } from '@scoutra/platform';
+import { handleInbound, readHookToken } from '@scoutra/platform';
+import { cryptoKeys } from '@/server/campaigns';
+import { getEnv } from '@/server/env';
 import { readBounded } from '@/server/http';
 import { hubDeps } from '@/server/hub';
 
@@ -9,6 +11,7 @@ export const runtime = 'nodejs';
 
 const MAX_BODY = 256 * 1024;
 const limiter = new SlidingWindowLimiter(600, 60_000);
+const invalid = new SlidingWindowLimiter(30, 60_000);
 type Context = { params: Promise<{ token: string }> };
 
 /**
@@ -23,7 +26,15 @@ async function handle(req: NextRequest, context: Context, method: 'GET' | 'POST'
       status,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });
-  if (!limiter.take(token.slice(0, 300))) return text(429, 'rate_limited');
+  // Jeton vérifié AVANT de lire le corps : limite par connexion, sinon par adresse appelante.
+  const known = readHookToken(cryptoKeys().hashKey, token);
+  if (!known) {
+    const ip =
+      req.headers.get(getEnv().SCOUTRA_CLIENT_IP_HEADER)?.split(',').at(-1)?.trim().slice(0, 64) ||
+      'inconnue';
+    return invalid.take(ip) ? text(404, 'not_found') : text(429, 'rate_limited');
+  }
+  if (!limiter.take(known.connectionId)) return text(429, 'rate_limited');
   let body = '';
   if (method === 'POST') {
     try {

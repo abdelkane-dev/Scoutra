@@ -7,7 +7,7 @@ import { allowedChannels } from '@scoutra/compliance';
 import { indexCategoriesFor, rightsFor } from '@scoutra/connectors';
 import { AppError, ConcurrencySlots, isoCountrySchema, normalizeSearch } from '@scoutra/core';
 import { keyedHash, normalizeContactValue } from '@scoutra/crypto';
-import { isDomainSuppressed } from '@scoutra/crm';
+import { isDomainSuppressed, phoneHashes } from '@scoutra/crm';
 import {
   countPlaces,
   inArray,
@@ -83,9 +83,13 @@ export interface SuppressionView {
 export async function suppressionFor(
   tx: Transaction,
   hashKey: Buffer,
-  places: readonly Pick<PlaceRow, 'websiteDomain' | 'emails' | 'phones'>[],
+  places: readonly (Pick<PlaceRow, 'websiteDomain' | 'emails' | 'phones'> & {
+    countryCode?: string | null;
+  })[],
 ): Promise<SuppressionView> {
   const hashes = new Map<string, string>();
+  // Un numéro se compare sous toutes ses écritures, lues avec le pays de la fiche.
+  const phones = new Map<string, string[]>();
   const hashOf = (channel: 'email' | 'phone', value: string) => {
     const n = normalizeContactValue(channel, value);
     return n ? keyedHash(n, hashKey, `contact:${channel}`) : null;
@@ -96,8 +100,9 @@ export async function suppressionFor(
       if (h) hashes.set(h, 'email');
     }
     for (const n of p.phones) {
-      const h = hashOf('phone', n);
-      if (h) hashes.set(h, 'phone');
+      const forms = phoneHashes(n, hashKey, p.countryCode);
+      phones.set(n, forms);
+      for (const h of forms) hashes.set(h, 'phone');
     }
   }
   const blocked = new Set(
@@ -120,6 +125,8 @@ export async function suppressionFor(
   return {
     domain: (d) => !!d && domains.has(d),
     contact: (channel, value) => {
+      if (channel === 'phone')
+        return (phones.get(value) ?? phoneHashes(value, hashKey)).some((x) => blocked.has(x));
       const h = hashOf(channel, value);
       return (
         (h !== null && blocked.has(h)) ||

@@ -3,6 +3,7 @@ import { loadEnv, workerEnvSchema } from '@scoutra/config';
 import { assertRlsEnforcedRole, createDb } from '@scoutra/db';
 import { createLlmClient } from '@scoutra/ai';
 import { createEmailSender } from '@scoutra/auth/email';
+import { normalizePhones } from '@scoutra/platform';
 import { createBoss, pingJob, work } from '@scoutra/queue';
 import {
   createCampaignDeps,
@@ -26,6 +27,9 @@ async function main() {
   await work(boss, pingJob, (payload, { jobId }) => handlePing(handle.db, payload, jobId));
   const llm = createLlmClient(env);
   const campaignDeps = createCampaignDeps({ env, db: handle.db, boss, llm });
+  const phones = await normalizePhones(handle.db, campaignDeps.keyring, campaignDeps.hashKey);
+  if (phones)
+    console.info(`[worker] numéros normalisés : ${phones.updated}, retirés : ${phones.removed}`);
   await registerCampaignWorkers(campaignDeps);
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);

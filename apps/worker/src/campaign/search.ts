@@ -1,11 +1,11 @@
-import { mergeCandidates, dedupeKey } from '@scoutra/agents';
+import { mergeCandidates, dedupeKey, normalizePhone } from '@scoutra/agents';
 import {
   ConnectorError,
   connectorByCode,
   sanitizeCandidateUrls,
   type RawCandidate,
 } from '@scoutra/connectors';
-import { isDomainSuppressed, isIdentitySuppressed } from '@scoutra/crm';
+import { isDomainSuppressed, isIdentitySuppressed, phoneHashes } from '@scoutra/crm';
 import { emailDomain, isIndividualKind } from '@scoutra/core';
 import { encryptSecret, keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import {
@@ -45,7 +45,10 @@ export async function insertContact(
     source: { code: string; url?: string; legalBasis: string; country: string; license?: string };
   },
 ): Promise<string | null> {
-  const normalized = normalizeContactValue(o.channel, o.value);
+  const normalized =
+    o.channel === 'phone'
+      ? normalizePhone(o.value, o.source.country)
+      : normalizeContactValue(o.channel, o.value);
   if (!normalized) return null;
   const valueHash = keyedHash(normalized, deps.hashKey, `contact:${o.channel}`);
   const [blocked] = await tx
@@ -53,7 +56,12 @@ export async function insertContact(
     .from(schema.suppressionList)
     .where(
       and(
-        eq(schema.suppressionList.valueHash, valueHash),
+        inArray(
+          schema.suppressionList.valueHash,
+          o.channel === 'phone'
+            ? phoneHashes(o.value, deps.hashKey, o.source.country)
+            : [valueHash],
+        ),
         eq(schema.suppressionList.channel, o.channel),
       ),
     );

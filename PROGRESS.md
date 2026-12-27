@@ -94,3 +94,4 @@ B2, B3, B6, B12, B16, B17.
 - [x] Vérifié dans l'application locale : Cal.com (connexion, signature, étape, notification), `GET /events`, catalogue ; fournisseurs simulés en test
 - [x] docs/architecture/systeme.md, docs/integrations/connecteurs.md, docs/api.md
 - [ ] Essais avec de vrais comptes ; applications OAuth à créer ; revue de sécurité du lot ; interface (agent front)
+- [x] Revue du hub (docs/securite/revue-hub.md) corrigée : 1 haute, 3 moyennes, 6 basses (27/12)

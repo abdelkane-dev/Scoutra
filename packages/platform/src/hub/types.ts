@@ -84,6 +84,16 @@ export interface Auth {
   [k: string]: unknown;
 }
 
+export interface Suppression {
+  prospectId: string;
+  externalId?: string;
+  email?: string;
+  /** Effacement demandé (sinon opposition). */
+  erase: boolean;
+  /** Note à inscrire sur la fiche distante, sans donnée personnelle. */
+  text: string;
+}
+
 export interface Ctx {
   auth: Auth;
   config: Record<string, unknown>;
@@ -121,5 +131,10 @@ export interface Adapter {
   pull?(ctx: Ctx, cursor: unknown): Promise<{ items: RemoteContact[]; cursor: unknown }>;
   note?(ctx: Ctx, externalId: string, text: string): Promise<void>;
   notify?(ctx: Ctx, text: string): Promise<void>;
+  /**
+   * Retire ou désinscrit la personne. `manual` : l'outil ne le permet pas entièrement,
+   * l'utilisateur doit finir à la main (il en est averti).
+   */
+  suppress?(ctx: Ctx, q: Suppression): Promise<'removed' | 'manual'>;
   enrich?(ctx: Ctx, q: { domain: string; name: string; country: string }): Promise<Enrichment>;
 }

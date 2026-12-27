@@ -105,6 +105,11 @@ export const hubspot: Adapter = {
       },
     });
   },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await hubspot.note!(ctx, q.externalId, q.text);
+    return 'manual';
+  },
 };
 
 export const pipedrive: Adapter = {
@@ -161,6 +166,11 @@ export const pipedrive: Adapter = {
       headers: bearer(ctx),
       json: { content: text, person_id: Number(externalId) },
     });
+  },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await pipedrive.note!(ctx, q.externalId, q.text);
+    return 'manual';
   },
 };
 
@@ -220,6 +230,16 @@ export const salesforce: Adapter = {
       headers: bearer(ctx),
       json: { Subject: 'Scoutra', Description: text, Status: 'Completed', WhoId: externalId },
     });
+  },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await ctx.http(`${ctx.auth.baseUrl}${SF}/sobjects/Lead/${encodeURIComponent(q.externalId)}`, {
+      method: 'PATCH',
+      headers: bearer(ctx),
+      json: { HasOptedOutOfEmail: true },
+    });
+    await salesforce.note!(ctx, q.externalId, q.text);
+    return q.erase ? 'manual' : 'removed';
   },
 };
 
@@ -281,6 +301,16 @@ export const zoho: Adapter = {
         ],
       },
     });
+  },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await ctx.http(`${ctx.auth.baseUrl}/crm/v6/Leads/${encodeURIComponent(q.externalId)}`, {
+      method: 'PUT',
+      headers: zohoHeaders(ctx),
+      json: { data: [{ Email_Opt_Out: true }] },
+    });
+    await zoho.note!(ctx, q.externalId, q.text);
+    return q.erase ? 'manual' : 'removed';
   },
 };
 
@@ -364,5 +394,16 @@ export const brevoCrm: Adapter = {
         ...(company ? { companyIds: [externalId.slice(2)] } : { contactIds: [Number(externalId)] }),
       },
     });
+  },
+  async suppress(ctx, q) {
+    const id = q.email ?? q.externalId;
+    if (!id || id.startsWith('c:')) return 'manual';
+    await ctx.http(`${BREVO}/contacts/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: brevoHeaders(ctx),
+      json: { emailBlacklisted: true },
+      allow: [404],
+    });
+    return q.erase ? 'manual' : 'removed';
   },
 };

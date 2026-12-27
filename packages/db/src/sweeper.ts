@@ -130,3 +130,11 @@ export async function purgeDomainEvents(db: Database, days = 90): Promise<number
   const res = await db.execute<{ n: string }>(sql`select app_purge_domain_events(${days}) as n`);
   return Number(res.rows[0]?.n ?? 0);
 }
+
+/** Organisations ayant des numéros de téléphone (migration de normalisation). */
+export async function phoneContactOrgs(db: Database): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_phone_contact_orgs()`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

@@ -16,5 +16,7 @@ export * from './retention';
 export * from './notify';
 export * from './xlsx';
 export * from './outbox';
+export * from './phone';
+export * from './removal';
 export * from './output';
 export * from './rights-purge';

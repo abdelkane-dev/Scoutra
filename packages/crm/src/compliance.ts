@@ -21,7 +21,10 @@ import {
   writeAudit,
   type Transaction,
 } from '@scoutra/db';
+import { normalizePhone } from '@scoutra/agents';
 import { emitEvent } from './outbox';
+import { phoneHashes } from './phone';
+import { removeContacts, type RemovalReason } from './removal';
 import { stopSequencesFor } from './sequences';
 
 /**
@@ -51,8 +54,20 @@ export function erasedHint(kind: 'email' | 'phone', hint: string): string {
   return kind === 'email' ? `•••@•••.${hint.split('.').pop() ?? ''}` : '•••';
 }
 
+/** Pays de l'organisation : lecture par défaut d'un numéro saisi sans indicatif. */
+async function orgCountry(tx: Transaction): Promise<string | undefined> {
+  const [o] = await tx.select({ c: schema.organizations.countryCode }).from(schema.organizations);
+  return o?.c;
+}
+const removalReason = (r: string): RemovalReason => (r === 'erasure' ? 'erasure' : 'opposition');
+
 /** Valeur normalisée + empreinte (même calcul que l'insertion des contacts). */
-export function subjectHash(kind: 'email' | 'phone' | 'domain', value: string, hashKey: Buffer) {
+export function subjectHash(
+  kind: 'email' | 'phone' | 'domain',
+  value: string,
+  hashKey: Buffer,
+  country?: string | null,
+) {
   if (kind === 'domain') {
     const d = normalizeDomainName(value);
     if (!d)
@@ -64,7 +79,8 @@ export function subjectHash(kind: 'email' | 'phone' | 'domain', value: string, h
       ]);
     return { normalized: d, hash: keyedHash(d, hashKey, 'domain'), channel: 'email' as const };
   }
-  const normalized = normalizeContactValue(kind, value);
+  const normalized =
+    kind === 'phone' ? normalizePhone(value, country) : normalizeContactValue(kind, value);
   if (kind === 'email' && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(normalized))
     throw new AppError('invalid_input', 'email', [{ path: 'value', code: 'invalid_email' }]);
   if (kind === 'phone' && !/^\+?\d{6,16}$/.test(normalized))
@@ -83,7 +99,8 @@ export async function addSuppression(
 ) {
   // Un domaine entier touche les contacts de tous les membres : réservé à compliance:manage (2FA).
   if (i.kind === 'domain' && !o.canManageDomains) throw new AppError('forbidden');
-  const s = subjectHash(i.kind, i.value, o.hashKey);
+  const country = await orgCountry(tx);
+  const s = subjectHash(i.kind, i.value, o.hashKey, country);
   const [row] = await tx
     .insert(schema.suppressionList)
     .values({
@@ -98,7 +115,7 @@ export async function addSuppression(
     })
     .onConflictDoNothing()
     .returning();
-  let contactsDeleted = 0;
+  let contactsDeleted: number;
   let prospectsSuppressed = 0;
   const affected: string[] = [];
   if (i.kind === 'domain') {
@@ -115,23 +132,22 @@ export async function addSuppression(
       .returning({ id: schema.prospects.id });
     prospectsSuppressed = rows.length;
     affected.push(...rows.map((r) => r.id));
-    if (rows.length)
-      contactsDeleted = (
-        await tx
-          .delete(schema.contacts)
-          .where(
-            inArray(
-              schema.contacts.prospectId,
-              rows.map((r) => r.id),
-            ),
-          )
-          .returning({ id: schema.contacts.id })
-      ).length;
+    contactsDeleted = (
+      await removeContacts(tx, o.orgId, {
+        reason: removalReason(i.reason),
+        prospectIds: rows.map((r) => r.id),
+      })
+    ).length;
   } else {
-    const gone = await tx
-      .delete(schema.contacts)
-      .where(and(eq(schema.contacts.valueHash, s.hash), eq(schema.contacts.channel, i.kind)))
-      .returning({ id: schema.contacts.id, prospectId: schema.contacts.prospectId });
+    const gone = await removeContacts(tx, o.orgId, {
+      reason: removalReason(i.reason),
+      where: and(
+        eq(schema.contacts.channel, i.kind),
+        i.kind === 'phone'
+          ? inArray(schema.contacts.valueHash, phoneHashes(i.value, o.hashKey, country))
+          : eq(schema.contacts.valueHash, s.hash),
+      ),
+    });
     contactsDeleted = gone.length;
     affected.push(...new Set(gone.map((g) => g.prospectId)));
   }
@@ -347,7 +363,7 @@ export async function createRequest(
 ) {
   let subject: { hash: string; hint: string };
   if (i.kind === 'email' || i.kind === 'phone') {
-    const s = subjectHash(i.kind, i.value, o.hashKey);
+    const s = subjectHash(i.kind, i.value, o.hashKey, await orgCountry(tx));
     subject = { hash: s.hash, hint: maskHint(i.kind, s.normalized) };
   } else {
     const hint =
@@ -449,26 +465,26 @@ export async function processRequest(
         .where(inArray(schema.prospects.id, prospectIds));
       // Fiche désignée explicitement (URL, identifiant) ou particulier : effacée entièrement.
       const explicit = !channel || !!extra.url || !!extra.prospectId;
-      prospectsDeleted = await eraseProspects(
-        tx,
-        o,
-        persons.filter((p) => explicit || isIndividualKind(p.kind)).map((p) => p.id),
-      );
+      const erased = persons.filter((p) => explicit || isIndividualKind(p.kind)).map((p) => p.id);
+      // Avant la suppression des fiches : leurs liens avec les outils disparaissent avec elles.
+      await removeContacts(tx, o.orgId, { reason: 'erasure', prospectIds: erased });
+      prospectsDeleted = await eraseProspects(tx, o, erased);
     } else if (r.type === 'opposition' && !channel && prospectIds.length) {
       await tx
         .update(schema.prospects)
         .set({ status: 'suppressed', rejectionReason: 'opposition', updatedAt: sql`now()` })
         .where(inArray(schema.prospects.id, prospectIds));
-      await tx.delete(schema.contacts).where(inArray(schema.contacts.prospectId, prospectIds));
+      await removeContacts(tx, o.orgId, { reason: 'opposition', prospectIds });
       await stopSequencesFor(tx, prospectIds);
     }
     if (contacts.length)
-      await tx.delete(schema.contacts).where(
-        inArray(
+      await removeContacts(tx, o.orgId, {
+        reason: removalReason(r.type),
+        where: inArray(
           schema.contacts.id,
           contacts.map((c) => c.id),
         ),
-      );
+      });
     // L'opposition est enregistrée même sans résultat : la valeur ne sera jamais collectée.
     if (channel || kind === 'name' || kind === 'url')
       await tx

@@ -63,6 +63,8 @@ export const eventDeliveries = pgTable(
     attempts: integer('attempts').notNull().default(0),
     nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
     lastError: varchar('last_error', { length: 100 }),
+    /** Enveloppes chiffrées nécessaires au traitement (retrait chez un outil), puis effacées. */
+    secret: jsonb('secret'),
     createdAt: ts('created_at').notNull().defaultNow(),
     finishedAt: ts('finished_at'),
   },
@@ -172,6 +174,12 @@ export const recordLinks = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/** Migrations de données applicatives (hors organisation) déjà passées. */
+export const dataMigrations = pgTable('data_migrations', {
+  name: varchar('name', { length: 100 }).primaryKey(),
+  appliedAt: ts('applied_at').notNull().defaultNow(),
+});
 
 /** Messages reçus des fournisseurs : un identifiant n'est traité qu'une fois. */
 export const inboundEvents = pgTable(

@@ -44,12 +44,18 @@ vers d'autres connecteurs (droits de redistribution).
 
 ## Comportement commun
 
+- **Numéros** : stockés et comparés au format international (E.164).
 - **Envoi automatique** (`autoPush`, CRM et tableurs) : à chaque `prospect.delivered`.
 - **Activité** (`syncActivity`, CRM) : note sur la fiche à chaque changement d'étape, réponse, rendez-vous.
 - **Doublons et conflits** : avant de créer, la fiche est cherchée chez le client ; si elle existe,
   elle n'est **pas modifiée** (sauf `overwrite: true`). `sync` en mode `pull` rapproche à l'avance.
 - **Mappage** : `config.mapping` = champ de l'outil → `name`, `email`, `phone`, `website`, `city`,
   `country`, `score` ou `url`. Défauts dans le catalogue.
+- **Opposition et effacement** : Lemlist, Instantly, Smartlead, Brevo et Mailchimp désinscrivent
+  l'adresse ; Airtable, Notion et Sheets retirent l'enregistrement créé ; Salesforce, Zoho et Brevo CRM
+  posent le drapeau d'opposition ; HubSpot et Pipedrive reçoivent une note (les administrateurs sont
+  avertis qu'il reste à agir). Rien n'est jamais supprimé d'un CRM.
+- **`overwrite` désactivé** : aucune fiche existante n'est modifiée, quel que soit l'outil.
 - **Limites** : débit par connexion, `Retry-After` respecté, disjoncteur après 5 pannes consécutives.
 
 ## <a id="zapier"></a><a id="make"></a><a id="n8n"></a>Zapier, Make, n8n (API publique + webhooks)

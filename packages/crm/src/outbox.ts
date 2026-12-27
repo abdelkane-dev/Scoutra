@@ -43,7 +43,7 @@ export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
  * `prospect.found` reste interne : un prospect retenu n'est annoncé à l'extérieur
  * (`prospect.delivered`) qu'après la validation humaine quand la mission l'exige.
  */
-export const DOMAIN_EVENTS = [...WEBHOOK_EVENTS, 'prospect.found'] as const;
+export const DOMAIN_EVENTS = [...WEBHOOK_EVENTS, 'prospect.found', 'contact.opposed'] as const;
 export type DomainEventType = (typeof DOMAIN_EVENTS)[number];
 
 export type EventData = Record<string, string | number | string[]>;
@@ -54,6 +54,10 @@ export interface EmitOptions {
   origin?: string;
   /** Un même événement n'est enregistré qu'une fois. */
   dedupeKey?: string;
+  /** Destinataires asynchrones désignés (en plus des abonnés). */
+  consumers?: string[];
+  /** Contenu chiffré joint à la livraison, effacé une fois traitée. */
+  secret?: unknown;
 }
 
 /** Consommateur asynchrone « notifications » : les événements qu'il suit. */
@@ -81,7 +85,7 @@ export async function emitEvent(
     .onConflictDoNothing()
     .returning();
   if (!row) return 0;
-  await enqueueDeliveries(tx, orgId, row);
+  await enqueueDeliveries(tx, orgId, row, opts);
   const hooks = await enqueueWebhooks(tx, orgId, event, ref);
   if (row.origin !== 'automation') await applyAutomations(tx, orgId, row);
   return hooks;
@@ -142,8 +146,13 @@ async function applyAutomations(tx: Transaction, orgId: string, e: DomainEvent):
 }
 
 /** Une livraison par consommateur asynchrone abonné. */
-async function enqueueDeliveries(tx: Transaction, orgId: string, e: DomainEvent): Promise<void> {
-  const consumers: string[] = [];
+async function enqueueDeliveries(
+  tx: Transaction,
+  orgId: string,
+  e: DomainEvent,
+  opts: EmitOptions,
+): Promise<void> {
+  const consumers: string[] = [...(opts.consumers ?? [])];
   if ((NOTIFY_EVENTS as readonly string[]).includes(e.type)) consumers.push('notifications');
   const c = schema.connections;
   const subscribed = await tx
@@ -159,6 +168,7 @@ async function enqueueDeliveries(tx: Transaction, orgId: string, e: DomainEvent)
       eventId: e.id,
       consumer,
       orderingKey: e.subjectId ?? `event:${e.id}`,
+      secret: opts.consumers?.includes(consumer) ? opts.secret : null,
     })),
   );
 }
@@ -189,7 +199,7 @@ export interface ConsumerHandler {
   /** Effets en base : même transaction que l'accusé (exactement une fois). */
   tx?: (tx: Transaction, orgId: string, e: DomainEvent) => Promise<void>;
   /** Effets externes : au moins une fois, le consommateur doit être idempotent. */
-  io?: (orgId: string, e: DomainEvent, consumer: string) => Promise<void>;
+  io?: (orgId: string, e: DomainEvent, consumer: string, secret: unknown) => Promise<void>;
 }
 
 const errorCode = (err: unknown) => {
@@ -244,11 +254,17 @@ export async function processDelivery(
   const { row, event } = claimed;
   const finish = (tx: Transaction, set: Partial<typeof d.$inferInsert>) =>
     tx.update(d).set(set).where(eq(d.id, row.id));
-  const done = { state: 'done', finishedAt: now, lastError: null, attempts: row.attempts + 1 };
+  const done = {
+    state: 'done',
+    finishedAt: now,
+    lastError: null,
+    attempts: row.attempts + 1,
+    secret: null,
+  };
   try {
     const handler = o.handlers(row.consumer);
     if (!handler) throw new PermanentDeliveryError('unknown_consumer');
-    if (handler.io) await handler.io(o.orgId, event, row.consumer);
+    if (handler.io) await handler.io(o.orgId, event, row.consumer, row.secret);
     await withTenant(db, t, async (tx) => {
       if (handler.tx) await handler.tx(tx, o.orgId, event);
       await finish(tx, done);

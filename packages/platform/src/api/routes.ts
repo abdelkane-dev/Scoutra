@@ -1,4 +1,5 @@
 /** Points d'entrée de l'API publique v1 : chaque route déclare portée, action et schémas Zod. */
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { dataScope } from '@scoutra/auth/access';
 import { AppError, SIGNAL_KEYS, isoCountrySchema } from '@scoutra/core';
 import {
@@ -15,6 +16,7 @@ import {
   type Actor,
 } from '@scoutra/crm';
 import { canOutput } from '@scoutra/connectors';
+import { keyedHash } from '@scoutra/crypto';
 import {
   and,
   asc,
@@ -24,6 +26,7 @@ import {
   gt,
   inArray,
   lt,
+  lte,
   or,
   schema,
   searchPlaces,
@@ -172,6 +175,34 @@ const indexSearchSchema = z
     cursor: z.string().max(300).optional(),
   })
   .strict();
+
+export const EVENTS_SETTLE_MS = 60_000;
+
+const cursorKey = (hashKey: Buffer) =>
+  createHmac('sha256', hashKey).update('events-cursor').digest();
+
+function sealEventCursor(id: number, orgId: string, hashKey: Buffer): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', cursorKey(hashKey), iv, { authTagLength: 16 });
+  c.setAAD(Buffer.from(orgId));
+  const body = Buffer.concat([c.update(String(id)), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
+}
+
+function openEventCursor(raw: string | undefined, orgId: string, hashKey: Buffer): number {
+  if (!raw) return 0;
+  try {
+    const b = Buffer.from(raw, 'base64url');
+    const d = createDecipheriv('aes-256-gcm', cursorKey(hashKey), b.subarray(0, 12), {
+      authTagLength: 16,
+    });
+    d.setAAD(Buffer.from(orgId));
+    d.setAuthTag(b.subarray(12, 28));
+    return Number(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString());
+  } catch {
+    throw new AppError('invalid_input', 'curseur', [{ path: 'after', code: 'invalid' }]);
+  }
+}
 
 export const ROUTES: Route[] = [
   route({
@@ -753,7 +784,7 @@ export const ROUTES: Route[] = [
     summary: 'Journal des événements (identifiants seulement), du plus ancien au plus récent',
     query: z
       .object({
-        after: z.coerce.number().int().min(0).default(0),
+        after: z.string().max(100).optional(),
         limit: z.coerce.number().int().min(1).max(100).default(25),
         type: z.enum(WEBHOOK_EVENTS).optional(),
       })
@@ -764,25 +795,32 @@ export const ROUTES: Route[] = [
         (t) => caller.scopes.includes(EVENT_SCOPES[t]) && (!query.type || query.type === t),
       );
       const e = schema.domainEvents;
+      const after = openEventCursor(query.after, caller.orgId, deps.hashKey);
+      // Un événement dont la transaction se termine tard porte un numéro plus petit : on ne sert
+      // que les événements stabilisés pour que le curseur ne le saute pas.
+      const settled = new Date(Date.now() - EVENTS_SETTLE_MS);
       return withTenant(deps.db, tenant(caller), async (tx) => {
         const rows = types.length
           ? await tx
               .select()
               .from(e)
-              .where(and(gt(e.id, query.after), inArray(e.type, types)))
+              .where(and(gt(e.id, after), inArray(e.type, types), lte(e.occurredAt, settled)))
               .orderBy(asc(e.id))
               .limit(query.limit)
           : [];
         return {
           data: {
             items: rows.map((r) => ({
-              id: r.id,
+              // Ni le numéro global ni le volume des autres clients ne sont visibles.
+              id: keyedHash(`${caller.orgId}.${r.id}`, deps.hashKey, 'event-id').slice(0, 32),
               type: r.type,
               prospectId: r.subjectId,
               data: r.data,
               occurredAt: r.occurredAt,
             })),
-            nextAfter: rows.at(-1)?.id ?? query.after,
+            nextAfter: rows.length
+              ? sealEventCursor(rows.at(-1)!.id, caller.orgId, deps.hashKey)
+              : (query.after ?? null),
           },
         };
       });

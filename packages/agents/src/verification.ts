@@ -102,3 +102,27 @@ export function verifyPhone(raw: string, defaultCountry: string): PhoneCheck {
   if (!p || !p.isValid()) return { valid: false };
   return { valid: true, e164: p.number, country: p.country, type: p.getType() };
 }
+
+const basicPhone = (v: string) => v.normalize('NFKC').replace(/[^\d+]/g, '');
+
+/**
+ * Forme de référence d'un numéro (stockage, empreinte, comparaison) : E.164 avec le pays de la
+ * fiche pour un numéro national. Numéro illisible : chiffres tels quels.
+ */
+export function normalizePhone(raw: string, country?: string | null): string {
+  const digits = basicPhone(raw).replace(/^00/, '+');
+  const p = parsePhoneNumberFromString(digits, (country || undefined) as CountryCode | undefined);
+  return p?.isPossible() ? p.number : digits;
+}
+
+/**
+ * Toutes les écritures à comparer aux oppositions : E.164, forme nationale et chiffres bruts (des
+ * oppositions enregistrées avant la normalisation portent l'une de ces formes).
+ */
+export function phoneForms(raw: string, country?: string | null): string[] {
+  const e164 = normalizePhone(raw, country);
+  const forms = [e164, basicPhone(raw), e164.replace(/^\+/, '')];
+  const p = parsePhoneNumberFromString(e164);
+  if (p) forms.push(basicPhone(p.formatNational()));
+  return [...new Set(forms.filter(Boolean))];
+}

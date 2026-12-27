@@ -124,7 +124,22 @@ export const connectionView = (c: Connection) => ({
 });
 
 /** Catalogue et état des connexions (aucun secret). */
-export async function catalog(deps: Pick<HubDeps, 'env'>, tx: Transaction) {
+export async function catalog(deps: Pick<HubDeps, 'env'>, tx: Transaction, manage = false) {
+  /** Sans `integration:manage` : ni réglages (identifiants de comptes) ni santé (même forme). */
+  const view = (c: Connection) =>
+    manage
+      ? connectionView(c)
+      : {
+          ...connectionView(c),
+          config: {},
+          health: {
+            lastSuccessAt: null,
+            lastErrorAt: null,
+            lastErrorCode: null,
+            failures: 0,
+            pausedUntil: null,
+          },
+        };
   const rows = await tx.select().from(schema.connections);
   return {
     items: MANIFESTS.map((m) => {
@@ -142,7 +157,7 @@ export async function catalog(deps: Pick<HubDeps, 'env'>, tx: Transaction) {
         docs: m.docs,
         defaultMapping: m.mapping ?? null,
         configured: m.oauth ? oauthConfigured(deps.env, m) : true,
-        connection: c ? connectionView(c) : null,
+        connection: c ? view(c) : null,
       };
     }),
     excluded: EXCLUDED_CONNECTORS,

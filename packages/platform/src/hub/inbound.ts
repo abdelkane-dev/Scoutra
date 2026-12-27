@@ -8,6 +8,8 @@ import {
   emitEvent,
   listStages,
   logActivity,
+  phoneHashes,
+  removeContacts,
   stopSequencesFor,
   stopSequencesOnReply,
   subjectHash,
@@ -244,9 +246,42 @@ async function booking(deps: HubDeps, tx: Transaction, conn: Connection, payload
   await journalInbound(tx, conn, touched);
 }
 
-const STOP = /^\s*(stop|arr[eê]t(er)?|unsubscribe|d[ée]sabonner?)\b/i;
+const fold = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+/** Mots sans ambiguïté, où qu'ils soient dans la réponse. */
+const STOP_ANYWHERE =
+  /(^|\W)(stop|stopall|unsubscribe|opt[ -]?out|desabonne\w*|desinscri\w*|se desinscrire|descadastrar|abmelden|uitschrijven)($|\W)/;
+/** Mots ambigus : seulement s'ils sont toute la réponse. */
+const STOP_ALONE =
+  /^(arret|arreter|arretez|alto|baja|parar|pare|sair|stopp|stoppen|remove|cancelar|توقف|الغاء الاشتراك|停止|退订)$/;
 
-/** Réponse reçue sur WhatsApp ; « STOP » retire le consentement et enregistre l'opposition. */
+/**
+ * Demande de ne plus être contacté, en plusieurs langues. Au moindre doute on s'oppose : une
+ * opposition de trop se corrige, un message de trop non.
+ */
+export function isOptOut(text: string): boolean {
+  const t = fold(text).replace(/^[\s.,!?*_"'«»-]+|[\s.,!?*_"'«»-]+$/g, '');
+  return (
+    STOP_ANYWHERE.test(t) ||
+    STOP_ALONE.test(t) ||
+    /ne (plus )?(me |m.)(contacte|ecrive|ecri)|do not (contact|message)|don.t (contact|message)/.test(
+      t,
+    )
+  );
+}
+
+/** Texte d'une réponse : message libre, bouton de modèle ou choix interactif. */
+const answers = (m: unknown): string[] =>
+  [
+    get(m, 'text', 'body'),
+    get(m, 'button', 'text'),
+    get(m, 'button', 'payload'),
+    get(m, 'interactive', 'button_reply', 'title'),
+    get(m, 'interactive', 'button_reply', 'id'),
+    get(m, 'interactive', 'list_reply', 'title'),
+    get(m, 'interactive', 'list_reply', 'id'),
+  ].flatMap((v) => (typeof v === 'string' && v ? [v] : []));
+
+/** Réponse reçue sur WhatsApp ; une demande d'arrêt retire le consentement et s'oppose. */
 async function whatsappMessages(
   deps: HubDeps,
   tx: Transaction,
@@ -262,14 +297,17 @@ async function whatsappMessages(
     const from = str(get(m, 'from'))?.replace(/\D/g, '');
     if (!id || !from || from.length < 6 || from.length > 16) continue;
     if (!(await firstTime(tx, conn, id))) continue;
-    const hashes = [`+${from}`, from].map((v) => subjectHash('phone', v, deps.hashKey).hash);
+    // Meta donne le numéro international sans « + ».
+    const number = `+${from}`;
+    const hashes = phoneHashes(number, deps.hashKey);
     const found = await prospectsByHash(tx, hashes);
-    if (STOP.test(str(get(m, 'text', 'body')) ?? '')) {
+    if (answers(m).some(isOptOut)) {
       const o = schema.messagingOptins;
       await tx
         .update(o)
         .set({ revokedAt: new Date() })
         .where(and(inArray(o.valueHash, hashes), isNull(o.revokedAt)));
+      // Une ligne par écriture du numéro (E.164 et nationale) : toute nouvelle collecte est bloquée.
       for (const valueHash of hashes) {
         const [row] = await tx
           .insert(schema.suppressionList)
@@ -283,10 +321,13 @@ async function whatsappMessages(
           })
           .onConflictDoNothing()
           .returning({ id: schema.suppressionList.id });
-        if (row)
+        if (row && valueHash === hashes[0])
           await emitEvent(tx, conn.organizationId, 'suppression.added', { suppressionId: row.id });
       }
-      await tx.delete(schema.contacts).where(inArray(schema.contacts.valueHash, hashes));
+      await removeContacts(tx, conn.organizationId, {
+        reason: 'opposition',
+        where: inArray(schema.contacts.valueHash, hashes),
+      });
       await stopSequencesFor(
         tx,
         found.map((p) => p.id),

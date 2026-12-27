@@ -1015,5 +1015,11 @@ Réglages communs (`config`) : `mapping`, `overwrite`, `autoPush`, `syncActivity
 `no_phone`, `no_email`, `not_exportable`.
 
 API publique : `GET /api/public/v1/events?after=&limit=&type=` (portée `prospects:read`, vue
-d'équipe) → `{items:[{id,type,prospectId,data,occurredAt}],nextAfter}`. Nouveaux événements de
+d'équipe) → `{items:[{id,type,prospectId,data,occurredAt}],nextAfter}`. `after` est le curseur opaque
+`nextAfter` de l'appel précédent ; un événement n'est servi qu'après 60 s (aucun n'est sauté). Nouveaux événements de
 webhook : `message.approved`, `message.sent`, `meeting.booked`, `task.due`.
+
+`GET /api/connectors` : `config` et `health` sont vides sans `integration:manage`. Exécutions de type
+`suppress` : retrait d'une personne après opposition ou effacement (`manual_action_required` : à
+terminer dans l'outil).
+

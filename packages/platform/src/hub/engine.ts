@@ -11,6 +11,7 @@ import {
   isDomainSuppressed,
   logActivity,
   outputProspects,
+  phoneHashes,
   prospectWhere,
   subjectHash,
   type Actor,
@@ -164,7 +165,7 @@ export async function openRun(
   deps: HubDeps,
   orgId: string,
   connectionId: string,
-  kind: 'push' | 'pull' | 'event' | 'outreach' | 'inbound' | 'enrich',
+  kind: 'push' | 'pull' | 'event' | 'outreach' | 'inbound' | 'enrich' | 'suppress',
 ): Promise<string> {
   const [row] = await withTenant(deps.db, { orgId }, (tx) =>
     tx
@@ -330,32 +331,28 @@ async function pull(deps: HubDeps, conn: Connection, run: RunLog) {
   });
 }
 
+/**
+ * Les fiches lues chez le client sont des PERSONNES : rapprochement par adresse seulement. Un
+ * rapprochement par domaine lierait des inconnus à une entreprise (et pourrait les réécrire).
+ */
 async function matchProspects(
   deps: HubDeps,
   tx: Transaction,
-  item: { email?: string; domain?: string },
+  item: { email?: string },
 ): Promise<string[]> {
-  if (item.email) {
-    try {
-      const { hash } = subjectHash('email', item.email, deps.hashKey);
-      const rows = await tx
-        .select({ id: schema.contacts.prospectId })
-        .from(schema.contacts)
-        .where(eq(schema.contacts.valueHash, hash))
-        .limit(10);
-      if (rows.length) return [...new Set(rows.map((x) => x.id))];
-    } catch {
-      // Adresse illisible côté fournisseur : rapprochement par domaine seulement.
-    }
+  if (!item.email) return [];
+  let hash: string;
+  try {
+    ({ hash } = subjectHash('email', item.email, deps.hashKey));
+  } catch {
+    return [];
   }
-  if (!item.domain) return [];
-  const p = schema.prospects;
   const rows = await tx
-    .select({ id: p.id })
-    .from(p)
-    .where(eq(p.websiteDomain, item.domain.replace(/^www\./, '')))
+    .select({ id: schema.contacts.prospectId })
+    .from(schema.contacts)
+    .where(eq(schema.contacts.valueHash, hash))
     .limit(10);
-  return rows.map((x) => x.id);
+  return [...new Set(rows.map((x) => x.id))];
 }
 
 // ---- Synchronisation demandée ------------------------------------------------------------------
@@ -452,7 +449,7 @@ export function noticeText(deps: HubDeps, e: Pick<DomainEvent, 'type' | 'subject
 
 export function connectorConsumer(deps: HubDeps): ConsumerHandler {
   return {
-    io: async (orgId, e, consumer) => {
+    io: async (orgId, e, consumer, secret) => {
       const id = consumer.slice('connector:'.length);
       const [conn] = await withTenant(deps.db, { orgId }, (tx) =>
         tx.select().from(schema.connections).where(eq(schema.connections.id, id)),
@@ -461,6 +458,7 @@ export function connectorConsumer(deps: HubDeps): ConsumerHandler {
       if (conn.status !== 'connected')
         throw new PermanentDeliveryError(`connection_${conn.status}`);
       const { manifest, adapter } = connectorOf(conn.connector);
+      if (e.type === 'contact.opposed') return opposition(deps, conn, e, secret);
       if (manifest.category === 'chat') {
         await execute(deps, conn, (ctx) => adapter.notify!(ctx, noticeText(deps, e)));
         return;
@@ -486,6 +484,81 @@ export function connectorConsumer(deps: HubDeps): ConsumerHandler {
         );
     },
   };
+}
+
+/** Opposition ou effacement : la personne est retirée de l'outil, et la trace est journalisée. */
+async function opposition(
+  deps: HubDeps,
+  conn: Connection,
+  e: DomainEvent,
+  secret: unknown,
+): Promise<void> {
+  const { manifest, adapter } = connectorOf(conn.connector);
+  if (!e.subjectId) return;
+  const orgId = conn.organizationId;
+  const prospectId = e.subjectId;
+  const data = e.data as { externalId?: string; reason?: string };
+  const l = schema.recordLinks;
+  const mine = and(eq(l.connectionId, conn.id), eq(l.prospectId, prospectId));
+  const [link] = await withTenant(deps.db, { orgId }, (tx) => tx.select().from(l).where(mine));
+  const emails = ((secret ?? []) as { channel: string; value: EncryptedSecret }[])
+    .filter((c) => c.channel === 'email')
+    .map((c) => decryptSecret(c.value, { orgId, purpose: 'contact:email' }, deps.keyring));
+  const externalId = data.externalId ?? link?.externalId;
+  if (externalId?.includes('@') && !emails.includes(externalId)) emails.push(externalId);
+  const erase = data.reason === 'erasure';
+  const text = erase
+    ? 'Scoutra : demande d’effacement. Ne plus contacter et supprimer cette fiche.'
+    : 'Scoutra : opposition à la prospection. Ne plus contacter.';
+  const runId = await openRun(deps, orgId, conn.id, 'suppress');
+  await journal(deps, orgId, runId, async (log) => {
+    let manual = !adapter.suppress;
+    if (adapter.suppress)
+      await execute(deps, conn, async (ctx) => {
+        for (const email of emails.length ? emails : [undefined]) {
+          const r = await adapter.suppress!(ctx, {
+            prospectId,
+            externalId,
+            email,
+            erase,
+            text,
+          });
+          if (r === 'manual') manual = true;
+        }
+      });
+    note(
+      log,
+      prospectId,
+      manual ? 'skipped' : 'updated',
+      manual ? 'manual_action_required' : 'opposed',
+    );
+    await withTenant(deps.db, { orgId }, async (tx) => {
+      // CRM : le lien est gardé pour ne pas recréer la fiche. Ailleurs, il disparaît.
+      if (manifest.category !== 'crm') await tx.delete(l).where(mine);
+      await writeAudit(tx, {
+        orgId,
+        actorType: 'system',
+        action: 'connection.contact_opposed',
+        targetType: 'connection',
+        targetId: conn.id,
+        metadata: { connector: conn.connector, manual, prospectId },
+      });
+      if (!manual) return;
+      const admins = await tx
+        .select({ userId: schema.members.userId })
+        .from(schema.members)
+        .where(inArray(schema.members.role, ['owner', 'admin']));
+      if (admins.length)
+        await tx.insert(schema.notifications).values(
+          admins.map((a) => ({
+            organizationId: orgId,
+            userId: a.userId,
+            title: `Opposition : retrait à terminer à la main dans ${manifest.name}`.slice(0, 200),
+            link: '/integrations',
+          })),
+        );
+    });
+  });
 }
 
 // ---- Outils de campagne du client --------------------------------------------------------------
@@ -561,6 +634,7 @@ async function asUserCall<T>(call: Promise<T>): Promise<T> {
 
 // ---- WhatsApp ----------------------------------------------------------------------------------
 
+/** Fiche LIVRÉE et visible par l'acteur (`prospectWhere` exclut les autres). */
 async function visibleProspect(tx: Transaction, actor: Actor, prospectId: string) {
   const [p] = await tx
     .select()
@@ -674,15 +748,19 @@ export async function sendWhatsApp(
       .from(o)
       .where(and(eq(o.prospectId, pr.id), eq(o.valueHash, contact.valueHash), isNull(o.revokedAt)));
     if (!optin) throw refuse(isIndividualKind(pr.kind) ? 'individual_without_consent' : 'no_optin');
-    const [blocked] = await tx
-      .select({ id: schema.suppressionList.id })
-      .from(schema.suppressionList)
-      .where(eq(schema.suppressionList.valueHash, contact.valueHash));
     const to = decryptSecret(
       contact.valueEncrypted as EncryptedSecret,
       { orgId: actor.orgId, purpose: 'contact:phone' },
       deps.keyring,
     );
+    // Sans indicatif, Meta compléterait avec celui de l'expéditeur : envoi refusé.
+    if (!/^\+\d{8,15}$/.test(to)) throw refuse('invalid_phone');
+    const [blocked] = await tx
+      .select({ id: schema.suppressionList.id })
+      .from(schema.suppressionList)
+      .where(
+        inArray(schema.suppressionList.valueHash, phoneHashes(to, deps.hashKey, pr.countryCode)),
+      );
     if (blocked || (await isDomainSuppressed(tx, deps.hashKey, [pr.websiteDomain ?? undefined])))
       throw refuse('opposition');
     const [org] = await tx.select().from(schema.organizations);
@@ -811,14 +889,19 @@ export async function enrichProspect(
     for (const c of found.contacts.slice(0, 10)) {
       let s: ReturnType<typeof subjectHash>;
       try {
-        s = subjectHash(c.channel, c.value, deps.hashKey);
+        s = subjectHash(c.channel, c.value, deps.hashKey, pr.countryCode);
       } catch {
         continue;
       }
       const [blocked] = await tx
         .select({ id: schema.suppressionList.id })
         .from(schema.suppressionList)
-        .where(eq(schema.suppressionList.valueHash, s.hash));
+        .where(
+          inArray(
+            schema.suppressionList.valueHash,
+            c.channel === 'phone' ? phoneHashes(c.value, deps.hashKey, pr.countryCode) : [s.hash],
+          ),
+        );
       if (blocked) continue;
       const [row] = await tx
         .insert(schema.contacts)

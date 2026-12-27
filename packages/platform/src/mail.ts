@@ -20,6 +20,7 @@ import {
   logActivity,
   outputProspects,
   prospectWhere,
+  removeContacts,
   stopSequencesFor,
   type Actor,
 } from '@scoutra/crm';
@@ -432,10 +433,10 @@ export async function applyOptOut(db: Database, o: { orgId: string; valueHash: s
       .onConflictDoNothing()
       .returning({ id: schema.suppressionList.id });
     const c = schema.contacts;
-    const gone = await tx
-      .delete(c)
-      .where(and(eq(c.valueHash, o.valueHash), eq(c.channel, 'email')))
-      .returning({ prospectId: c.prospectId });
+    const gone = await removeContacts(tx, o.orgId, {
+      reason: 'opposition',
+      where: and(eq(c.valueHash, o.valueHash), eq(c.channel, 'email')),
+    });
     await stopSequencesFor(tx, [...new Set(gone.map((g) => g.prospectId))]);
     if (inserted[0])
       await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: inserted[0].id });

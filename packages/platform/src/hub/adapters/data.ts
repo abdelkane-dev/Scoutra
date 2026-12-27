@@ -40,29 +40,49 @@ export const googleSheets: Adapter = {
       await ctx.http(`${SHEETS}/${id}/values/A1:append?valueInputOption=RAW`, {
         method: 'POST',
         headers,
-        json: { values: [Object.keys(item.fields)] },
+        json: { values: [['Scoutra ID', ...Object.keys(item.fields)]] },
       });
     }
+    // Ligne retrouvée par l'identifiant Scoutra (colonne A), jamais par sa position : la
+    // feuille peut avoir été triée ou des lignes supprimées.
+    const rowOf = async () => {
+      const r = await ctx.http(`${SHEETS}/${id}/values/A:A`, { headers });
+      const i = list(get(r.json, 'values')).findIndex((v) => get(v, 0) === item.record.prospectId);
+      return i < 0 ? undefined : i + 1;
+    };
+    const row = item.externalId ? await rowOf() : undefined;
+    if (row && !item.overwrite) return { externalId: item.record.prospectId, action: 'skipped' };
     // RAW : une valeur commençant par « = » reste du texte (pas d'injection de formule).
-    const values = [Object.values(item.fields)];
-    if (item.externalId) {
-      const row = Number(item.externalId);
+    const values = [[item.record.prospectId, ...Object.values(item.fields)]];
+    if (row) {
       const range = `A${row}:${column(values[0]!.length)}${row}`;
       await ctx.http(`${SHEETS}/${id}/values/${range}?valueInputOption=RAW`, {
         method: 'PUT',
         headers,
         json: { values },
       });
-      return { externalId: item.externalId, action: 'updated' };
+      return { externalId: item.record.prospectId, action: 'updated' };
     }
-    const r = await ctx.http(`${SHEETS}/${id}/values/A1:append?valueInputOption=RAW`, {
+    await ctx.http(`${SHEETS}/${id}/values/A1:append?valueInputOption=RAW`, {
       method: 'POST',
       headers,
       json: { values },
     });
-    const row = /![A-Z]+(\d+)/.exec(str(get(r.json, 'updates', 'updatedRange')) ?? '')?.[1];
-    if (!row) throw new Error('ligne non confirmée');
-    return { externalId: row, action: 'created' };
+    return { externalId: item.record.prospectId, action: 'created' };
+  },
+  async suppress(ctx, q) {
+    const id = str(ctx.config.spreadsheetId);
+    if (!id || !q.prospectId) return 'manual';
+    const headers = bearer(ctx);
+    const r = await ctx.http(`${SHEETS}/${id}/values/A:A`, { headers });
+    const i = list(get(r.json, 'values')).findIndex((v) => get(v, 0) === q.prospectId);
+    if (i >= 0)
+      await ctx.http(`${SHEETS}/${id}/values/A${i + 1}:Z${i + 1}:clear`, {
+        method: 'POST',
+        headers,
+        json: {},
+      });
+    return 'removed';
   },
 };
 
@@ -83,6 +103,8 @@ export const airtable: Adapter = {
     });
   },
   async push(ctx, item) {
+    if (item.externalId && !item.overwrite)
+      return { externalId: item.externalId, action: 'skipped' };
     const headers = { authorization: `Bearer ${ctx.auth.apiKey}` };
     const record = { fields: item.fields, ...(item.externalId ? { id: item.externalId } : {}) };
     const r = await ctx.http(airtableUrl(ctx), {
@@ -93,6 +115,15 @@ export const airtable: Adapter = {
     const id = str(get(r.json, 'records', 0, 'id'));
     if (!id) throw new Error('réponse sans identifiant');
     return { externalId: id, action: item.externalId ? 'updated' : 'created' };
+  },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await ctx.http(`${airtableUrl(ctx)}/${encodeURIComponent(q.externalId)}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${ctx.auth.apiKey}` },
+      allow: [404],
+    });
+    return 'removed';
   },
 };
 
@@ -122,6 +153,8 @@ export const notion: Adapter = {
     await ctx.http(`${NOTION}/databases/${ctx.config.databaseId}`, { headers: notionHeaders(ctx) });
   },
   async push(ctx, item) {
+    if (item.externalId && !item.overwrite)
+      return { externalId: item.externalId, action: 'skipped' };
     const headers = notionHeaders(ctx);
     const db = await ctx.http(`${NOTION}/databases/${ctx.config.databaseId}`, { headers });
     const columns = (get(db.json, 'properties') ?? {}) as Record<string, { type?: string }>;
@@ -151,5 +184,15 @@ export const notion: Adapter = {
     const id = str(get(r.json, 'id'));
     if (!id) throw new Error('réponse sans identifiant');
     return { externalId: id, action: item.externalId ? 'updated' : 'created' };
+  },
+  async suppress(ctx, q) {
+    if (!q.externalId) return 'manual';
+    await ctx.http(`${NOTION}/pages/${encodeURIComponent(q.externalId)}`, {
+      method: 'PATCH',
+      headers: notionHeaders(ctx),
+      json: { archived: true },
+      allow: [404],
+    });
+    return 'removed';
   },
 };

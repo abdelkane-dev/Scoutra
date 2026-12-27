@@ -124,6 +124,11 @@ async function freshAuth(deps: HubDeps, conn: Connection, force = false): Promis
 
 export const BREAKER_AFTER = 5;
 
+type PgUpdateSet = {
+  [K in keyof typeof schema.connections.$inferInsert]?:
+    (typeof schema.connections.$inferInsert)[K] | ReturnType<typeof sql>;
+};
+
 const codeOf = (err: unknown) =>
   (err instanceof ProviderError || err instanceof AppError ? err.code : 'error').slice(0, 60);
 
@@ -142,11 +147,24 @@ export async function execute<T>(
       'circuit_open',
     );
   const t = schema.connections;
-  const save = (set: Partial<typeof t.$inferInsert>) =>
+  const save = (set: PgUpdateSet) =>
     withTenant(deps.db, { orgId: conn.organizationId }, (tx) =>
       tx.update(t).set(set).where(eq(t.id, conn.id)),
     );
   let ctx: Ctx | undefined;
+  // Seules les clés modifiées par l'adaptateur sont fusionnées : un réglage changé entre-temps
+  // par un administrateur n'est jamais réécrit avec la copie lue au début.
+  const changed = () => {
+    const before = conn.config as Record<string, unknown>;
+    const diff = Object.fromEntries(
+      Object.entries(ctx?.config ?? {}).filter(
+        ([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]),
+      ),
+    );
+    return Object.keys(diff).length
+      ? { config: sql`${t.config} || ${JSON.stringify(diff)}::jsonb` }
+      : {};
+  };
   try {
     ctx = contextFor(deps, conn, await freshAuth(deps, conn));
     let out: T;
@@ -159,12 +177,12 @@ export async function execute<T>(
       out = await fn(ctx);
     }
     await save({
+      ...changed(),
       status: 'connected',
       failures: 0,
       openUntil: null,
       lastSuccessAt: new Date(),
       lastErrorCode: null,
-      config: ctx.config,
     });
     return out;
   } catch (err) {
@@ -181,7 +199,7 @@ export async function execute<T>(
           lastErrorCode: codeOf(err),
           ...(expired ? { status: 'expired' } : {}),
           ...(outage ? { failures: sql`${t.failures} + 1` } : {}),
-          ...(ctx ? { config: ctx.config } : {}),
+          ...changed(),
         })
         .where(eq(t.id, conn.id))
         .returning({ failures: t.failures }),

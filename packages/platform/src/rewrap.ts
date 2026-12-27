@@ -87,6 +87,20 @@ export async function rewrapAll(db: Database, keyring: Keyring): Promise<RewrapR
           report.rewrapped++;
         }
       }
+      const d = schema.eventDeliveries;
+      for (const row of await tx
+        .select({ id: d.id, v: d.secret })
+        .from(d)
+        .where(sql`${d.secret} is not null`)) {
+        const items = row.v as { channel: string; value: EncryptedSecret }[];
+        if (items.every((i) => i.value.keyVersion === version)) continue;
+        const next = items.map((i) => ({
+          channel: i.channel,
+          value: attempt(i.value, orgId, `contact:${i.channel}`) ?? i.value,
+        }));
+        await tx.update(d).set({ secret: next }).where(eq(d.id, row.id));
+        report.rewrapped++;
+      }
       const b = schema.bulkItems;
       for (const row of await tx.select({ id: b.id, v: b.result }).from(b).where(stale(b.result))) {
         const next = attempt(row.v as EncryptedSecret, orgId, 'bulk_result');

@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { get, str } from '../http';
+import { ProviderError, get, str } from '../http';
 import type { Adapter, Ctx, PushItem, PushResult } from '../types';
 import { apiKey } from './crm';
 
@@ -35,6 +35,20 @@ export const lemlist: Adapter = {
     );
     return done(email);
   },
+  async suppress(ctx, q) {
+    if (!q.email) return 'manual';
+    const mail = encodeURIComponent(q.email);
+    await ctx.http(`https://api.lemlist.com/api/unsubscribes/${mail}`, {
+      method: 'POST',
+      headers: basic(ctx),
+      allow: [409],
+    });
+    await ctx.http(
+      `https://api.lemlist.com/api/campaigns/${ctx.config.campaignId}/leads/${mail}?action=remove`,
+      { method: 'DELETE', headers: basic(ctx), allow: [404] },
+    );
+    return 'removed';
+  },
 };
 const basic = (ctx: Ctx, user = '') => ({
   authorization: `Basic ${Buffer.from(`${user}:${ctx.auth.apiKey}`).toString('base64')}`,
@@ -62,6 +76,23 @@ export const instantly: Adapter = {
     });
     return { externalId: str(get(r.json, 'id')) ?? email, action: 'created' };
   },
+  async suppress(ctx, q) {
+    const headers = { authorization: `Bearer ${ctx.auth.apiKey}` };
+    if (q.email)
+      await ctx.http('https://api.instantly.ai/api/v2/block-lists-entries', {
+        method: 'POST',
+        headers,
+        json: { bl_value: q.email },
+        allow: [409],
+      });
+    if (q.externalId && !q.externalId.includes('@'))
+      await ctx.http(`https://api.instantly.ai/api/v2/leads/${encodeURIComponent(q.externalId)}`, {
+        method: 'DELETE',
+        headers,
+        allow: [404],
+      });
+    return q.email ? 'removed' : 'manual';
+  },
 };
 
 const smartleadUrl = (ctx: Ctx, path: string) =>
@@ -85,6 +116,20 @@ export const smartlead: Adapter = {
     });
     return done(email);
   },
+  async suppress(ctx, q) {
+    if (!q.email) return 'manual';
+    const found = await ctx.http(
+      `${smartleadUrl(ctx, '/leads/')}&email=${encodeURIComponent(q.email)}`,
+      { allow: [404] },
+    );
+    const id = str(get(found.json, 'id'));
+    if (id)
+      await ctx.http(smartleadUrl(ctx, `/leads/${encodeURIComponent(id)}/unsubscribe`), {
+        method: 'POST',
+        json: {},
+      });
+    return 'removed';
+  },
 };
 
 export const brevo: Adapter = {
@@ -97,18 +142,39 @@ export const brevo: Adapter = {
   },
   async push(ctx, item) {
     const email = need(item);
-    await ctx.http('https://api.brevo.com/v3/contacts', {
+    const headers = { 'api-key': ctx.auth.apiKey ?? '' };
+    const r = await ctx.http('https://api.brevo.com/v3/contacts', {
       method: 'POST',
-      headers: { 'api-key': ctx.auth.apiKey ?? '' },
+      headers,
       // `emailBlacklisted` jamais touché : une désinscription reste acquise.
       json: {
         email,
         attributes: item.fields,
         listIds: [ctx.config.listId],
-        updateEnabled: true,
+        updateEnabled: item.overwrite,
       },
+      allow: [400],
     });
-    return done(email);
+    if (r.status !== 400) return done(email);
+    if (get(r.json, 'code') !== 'duplicate_parameter') throw new ProviderError('provider_rejected');
+    // Contact déjà chez le client : ajouté à la liste sans toucher à sa fiche.
+    await ctx.http(`https://api.brevo.com/v3/contacts/lists/${ctx.config.listId}/contacts/add`, {
+      method: 'POST',
+      headers,
+      json: { emails: [email] },
+      allow: [400],
+    });
+    return { externalId: email, action: 'skipped' };
+  },
+  async suppress(ctx, q) {
+    if (!q.email) return 'manual';
+    await ctx.http(`https://api.brevo.com/v3/contacts/${encodeURIComponent(q.email)}`, {
+      method: 'PUT',
+      headers: { 'api-key': ctx.auth.apiKey ?? '' },
+      json: { emailBlacklisted: true },
+      allow: [404],
+    });
+    return 'removed';
   },
 };
 
@@ -127,16 +193,40 @@ export const mailchimp: Adapter = {
   },
   async push(ctx, item) {
     const email = need(item);
-    // Identifiant imposé par l'API Mailchimp (MD5 de l'adresse), sans rôle de sécurité.
-    const hash = createHash('md5').update(email.toLowerCase()).digest('hex');
-    await ctx.http(`${mailchimpBase(ctx)}/lists/${ctx.config.listId}/members/${hash}`, {
+    const members = `${mailchimpBase(ctx)}/lists/${ctx.config.listId}/members`;
+    const headers = basic(ctx, 'scoutra');
+    // `pending` : Mailchimp demande sa confirmation ; un désinscrit n'est jamais réabonné.
+    if (!item.overwrite) {
+      const r = await ctx.http(members, {
+        method: 'POST',
+        headers,
+        json: { email_address: email, status: 'pending', merge_fields: item.fields },
+        allow: [400],
+      });
+      if (r.status !== 400) return done(email);
+      if (get(r.json, 'title') !== 'Member Exists') throw new ProviderError('provider_rejected');
+      return { externalId: email, action: 'skipped' };
+    }
+    await ctx.http(`${members}/${memberHash(email)}`, {
       method: 'PUT',
-      headers: basic(ctx, 'scoutra'),
-      // `pending` : Mailchimp demande sa confirmation ; un désinscrit n'est jamais réabonné.
+      headers,
       json: { email_address: email, status_if_new: 'pending', merge_fields: item.fields },
     });
     return done(email);
   },
+  async suppress(ctx, q) {
+    if (!q.email) return 'manual';
+    const member = `${mailchimpBase(ctx)}/lists/${ctx.config.listId}/members/${memberHash(q.email)}`;
+    await ctx.http(member, {
+      method: 'PATCH',
+      headers: basic(ctx, 'scoutra'),
+      json: { status: 'unsubscribed' },
+      allow: [404],
+    });
+    return 'removed';
+  },
 };
+// Identifiant imposé par l'API Mailchimp (MD5 de l'adresse), sans rôle de sécurité.
+const memberHash = (email: string) => createHash('md5').update(email.toLowerCase()).digest('hex');
 const mailchimpBase = (ctx: Ctx) =>
   `https://${ctx.auth.apiKey?.split('-')[1]}.api.mailchimp.com/3.0`;
