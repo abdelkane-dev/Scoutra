@@ -64,3 +64,4 @@
 - 27/12/2026 — Copies d'une coordonnée : toute opposition ou tout effacement supprime tout de suite les réponses rejouables et les cellules des fiches visées, puis le worker relit les valeurs chiffrées contre la liste d'opposition (événement interne `data.purge_requested`).
 - 27/12/2026 — Les erreurs de requête ne recopient plus leurs paramètres (journaux et sortie des tâches).
 - 27/12/2026 — WhatsApp et enrichissement depuis la fiche : un geste par envoi ; coût affiché avant (0 crédit Scoutra, décompte chez le fournisseur).
+- 27/12/2026 — Consentements WhatsApp en ajout seul (la dernière saisie serveur fait foi). Journaux en ajout seul : seule une modification de masquage (« ••• ») du texte libre est admise, pour l'effacement.

@@ -48,3 +48,11 @@ ALTER TABLE inbound_events FORCE ROW LEVEL SECURITY;
 ```
 
 Les identifiants de plus de 200 caractères avaient été tronqués : leur empreinte ne correspondra pas au rejeu (cas marginal).
+
+## Corrections (27/12/2026)
+
+- M1 : `eraseProspects` passe par `removeContacts` (retrait demandé aux outils). Autres chemins de suppression vérifiés : purge de conservation, droits des sources et contacts non livrés ne sont pas des oppositions, aucun retrait émis.
+- M2 : consentements en ajout seul (déclencheur, DELETE retiré), la dernière saisie serveur fait foi, date antérieure à un retrait refusée.
+- M3 : lien et STOP rejoués sans effet ; demande de purge fusionnée tant qu'une passe attend.
+- Basses : purge page par page avec curseur dans le bus, lignes illisibles signalées, alerte si abandon ; revérification à l'écriture (masse, tables) ; validation WhatsApp réinitialisée et aperçu ; noms masqués en mots entiers.
+- Texte libre : liste `crm/src/free-text.ts` (test de classement) ; anciens identifiants entrants hachés (0035).

@@ -97,10 +97,11 @@ B2, B3, B6, B12, B16, B17.
 - [x] Revue de sécurité du hub corrigée (1 haute, 3 moyennes, 6 basses ; migration 0032)
 - [x] Opposition et effacement : copies purgées (cellules des tables, traitements en masse, réponses rejouables, notifications, vues enregistrées, identifiants entrants, journaux) ; test `purge.int.test.ts`
 - [x] Fiche prospect, onglet Actions : envoi WhatsApp (consentement, modèle approuvé, validation explicite, refus traduits), consentement enregistré et retiré (migration 0033), enrichissement à la demande avec coût affiché ; FR/EN
+- [x] Revue purge et actions corrigée (docs/securite/revue-purge-actions.md : 3 moyennes, 4 basses, texte libre, anciens identifiants entrants ; migrations 0034 et 0035)
 - [x] Vérifié dans l'application locale (fournisseurs simulés ou injoignables) ; docs/architecture/systeme.md, docs/integrations/connecteurs.md, docs/api.md
 
 ### Restant
 - [ ] Essais avec de vrais comptes (dont format des API de retrait et envoi WhatsApp réel) ; applications OAuth à créer chez chaque fournisseur
-- [ ] Revue de sécurité de la purge des copies et de l'onglet Actions
-- [ ] Texte libre saisi par l'utilisateur (objectif de recherche, titres d'autres fiches) non purgé à l'effacement
+- [ ] Effacement : un nom écrit autrement (diminutif, faute) dans un texte libre se traite à la main
+- [ ] La purge de conservation (durées légales) ne demande pas le retrait aux outils connectés (ce n'est pas une opposition)
 - [ ] Nombre de variables d'un modèle WhatsApp non lu chez Meta (saisie libre, une par ligne)

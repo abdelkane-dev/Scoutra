@@ -438,6 +438,8 @@ export async function applyOptOut(db: Database, o: { orgId: string; valueHash: s
       reason: 'opposition',
       where: and(eq(c.valueHash, o.valueHash), eq(c.channel, 'email')),
     });
+    // Lien rejoué : déjà appliqué, rien à refaire.
+    if (!inserted[0] && !gone.length) return;
     await stopSequencesFor(tx, [...new Set(gone.map((g) => g.prospectId))]);
     await requestPurge(tx, o.orgId);
     if (inserted[0])

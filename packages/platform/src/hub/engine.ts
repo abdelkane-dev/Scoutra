@@ -677,25 +677,36 @@ export async function recordOptIn(
   const contact = await phoneContact(tx, input.prospectId);
   if (!contact) throw new AppError('conflict', 'no_phone');
   const t = schema.messagingOptins;
-  const values = {
-    proof: input.proof,
-    source: input.source ?? 'other',
-    givenAt: new Date(input.givenAt),
-    recordedBy: actor.userId,
-    revokedAt: null,
-  };
-  await tx
+  const givenAt = new Date(input.givenAt);
+  // Un consentement antérieur à un retrait ne le remplace pas.
+  const [withdrawn] = await tx
+    .select({ at: t.revokedAt })
+    .from(t)
+    .where(
+      and(
+        eq(t.prospectId, input.prospectId),
+        eq(t.valueHash, contact.valueHash),
+        gte(t.revokedAt, givenAt),
+      ),
+    )
+    .limit(1);
+  if (withdrawn)
+    throw new AppError('invalid_input', 'retrait plus récent', [
+      { path: 'givenAt', code: 'before_revocation' },
+    ]);
+  const source = input.source ?? 'other';
+  const [row] = await tx
     .insert(t)
     .values({
       organizationId: actor.orgId,
       prospectId: input.prospectId,
       valueHash: contact.valueHash,
-      ...values,
+      proof: input.proof,
+      source,
+      givenAt,
+      recordedBy: actor.userId,
     })
-    .onConflictDoUpdate({
-      target: [t.organizationId, t.prospectId, t.channel, t.valueHash],
-      set: values,
-    });
+    .returning({ id: t.id });
   await writeAudit(tx, {
     orgId: actor.orgId,
     actorType: 'user',
@@ -703,26 +714,33 @@ export async function recordOptIn(
     action: 'whatsapp.optin_recorded',
     targetType: 'prospect',
     targetId: input.prospectId,
+    metadata: { optinId: row!.id, source, givenAt: input.givenAt },
   });
+}
+
+/** Dernier consentement saisi pour ce numéro de la fiche : c'est lui qui fait foi. */
+async function latestOptIn(tx: Transaction, prospectId: string, valueHash: string) {
+  const o = schema.messagingOptins;
+  const [row] = await tx
+    .select({
+      source: o.source,
+      proof: o.proof,
+      givenAt: o.givenAt,
+      revokedAt: o.revokedAt,
+    })
+    .from(o)
+    .where(and(eq(o.prospectId, prospectId), eq(o.valueHash, valueHash)))
+    .orderBy(desc(o.recordedAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Consentement WhatsApp du numéro actuel d'une fiche, pour l'afficher avant tout envoi. */
 export async function consentStatus(tx: Transaction, actor: Actor, prospectId: string) {
   await visibleProspect(tx, actor, prospectId);
   const contact = await phoneContact(tx, prospectId);
-  const o = schema.messagingOptins;
-  const [row] = contact
-    ? await tx
-        .select({
-          source: o.source,
-          proof: o.proof,
-          givenAt: o.givenAt,
-          revokedAt: o.revokedAt,
-        })
-        .from(o)
-        .where(and(eq(o.prospectId, prospectId), eq(o.valueHash, contact.valueHash)))
-    : [];
-  return { hasPhone: !!contact, consent: row ?? null };
+  const consent = contact ? await latestOptIn(tx, prospectId, contact.valueHash) : null;
+  return { hasPhone: !!contact, consent };
 }
 
 /** Retrait du consentement : plus aucun message sur cette fiche, la preuve reste datée. */
@@ -786,11 +804,8 @@ export async function sendWhatsApp(
     if ((await pendingApproval(tx, [pr.id])).size) throw refuse('not_approved');
     const contact = await phoneContact(tx, pr.id);
     if (!contact) throw refuse('no_phone');
-    const o = schema.messagingOptins;
-    const [optin] = await tx
-      .select({ id: o.id })
-      .from(o)
-      .where(and(eq(o.prospectId, pr.id), eq(o.valueHash, contact.valueHash), isNull(o.revokedAt)));
+    const latest = await latestOptIn(tx, pr.id, contact.valueHash);
+    const optin = latest && !latest.revokedAt;
     if (!optin) throw refuse(isIndividualKind(pr.kind) ? 'individual_without_consent' : 'no_optin');
     const to = decryptSecret(
       contact.valueEncrypted as EncryptedSecret,

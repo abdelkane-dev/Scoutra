@@ -312,6 +312,11 @@ function SendForm({
   const [confirm, setConfirm] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const lines = params
+    .split('\n')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const tooMany = lines.length > 10;
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,11 +327,7 @@ function SendForm({
       prospectId,
       template,
       language,
-      parameters: params
-        .split('\n')
-        .map((v) => v.trim())
-        .filter(Boolean)
-        .slice(0, 10),
+      parameters: lines,
       confirm: true,
     });
     setBusy(false);
@@ -348,7 +349,13 @@ function SendForm({
   return (
     <form onSubmit={(e) => void send(e)} className="grid gap-2">
       <Label htmlFor="pa-template">{t('hub.fiche.template')}</Label>
-      <Select value={picked} onValueChange={setPicked}>
+      <Select
+        value={picked}
+        onValueChange={(v) => {
+          setPicked(v);
+          setConfirm(false);
+        }}
+      >
         <SelectTrigger id="pa-template" className="max-sm:h-11">
           <SelectValue placeholder={t('hub.fiche.templatePick')} />
         </SelectTrigger>
@@ -366,12 +373,38 @@ function SendForm({
         rows={2}
         maxLength={2000}
         value={params}
-        onChange={(e) => setParams(e.target.value)}
+        onChange={(e) => {
+          setParams(e.target.value);
+          setConfirm(false);
+        }}
         aria-describedby="pa-params-hint"
       />
       <p id="pa-params-hint" className="text-label-12 font-normal text-ink-3">
         {t('hub.fiche.paramsHint')}
       </p>
+      {tooMany ? (
+        <p role="alert" className="text-copy-14 text-bad">
+          {t('hub.fiche.tooManyParams')}
+        </p>
+      ) : null}
+      {picked ? (
+        <div className="grid gap-1 rounded-md border border-line bg-canvas px-3 py-2.5 text-copy-14">
+          <p className="font-medium">
+            {t('hub.fiche.preview', { name: picked.replace('|', ' (') + ')' })}
+          </p>
+          {lines.length ? (
+            <ol className="list-decimal pl-5">
+              {lines.map((v, i) => (
+                <li key={i} className="break-words">
+                  {v}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-ink-3">{t('hub.fiche.noParams')}</p>
+          )}
+        </div>
+      ) : null}
       <Label className="flex min-h-11 items-center gap-3 font-normal">
         <Checkbox checked={confirm} onCheckedChange={(v) => setConfirm(v === true)} />
         {t('hub.fiche.confirm')}
@@ -385,7 +418,7 @@ function SendForm({
         type="submit"
         variant="primary"
         className="justify-self-start max-sm:h-11"
-        disabled={busy || !picked || !confirm}
+        disabled={busy || !picked || !confirm || tooMany}
       >
         <Send aria-hidden strokeWidth={1.75} />
         {t('hub.fiche.send')}

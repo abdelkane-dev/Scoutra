@@ -217,9 +217,13 @@ export const messagingOptins = pgTable(
     recordedBy: uuid('recorded_by'),
     givenAt: ts('given_at').notNull(),
     revokedAt: ts('revoked_at'),
+    /** Date de saisie par le serveur : la ligne la plus récente fait foi. Historique en ajout seul. */
+    recordedAt: ts('recorded_at')
+      .notNull()
+      .default(sql`clock_timestamp()`),
   },
   (t) => [
-    unique('messaging_optins_unique').on(t.organizationId, t.prospectId, t.channel, t.valueHash),
+    index('messaging_optins_contact_idx').on(t.organizationId, t.prospectId, t.valueHash),
     foreignKey({
       name: 'messaging_optins_prospect_fk',
       columns: [t.organizationId, t.prospectId],

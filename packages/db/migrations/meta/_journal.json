@@ -239,6 +239,20 @@
       "when": 1798342940124,
       "tag": "0033_optin_source",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798343854923,
+      "tag": "0034_optin_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798343855578,
+      "tag": "0035_hash_inbound_and_grants",
+      "breakpoints": true
     }
   ]
 }

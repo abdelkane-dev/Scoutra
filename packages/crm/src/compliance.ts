@@ -24,6 +24,7 @@ import {
 import { normalizePhone } from '@scoutra/agents';
 import { emitEvent } from './outbox';
 import { phoneHashes } from './phone';
+import { scrubNames } from './free-text';
 import { requestPurge } from './purge';
 import { removeContacts, type RemovalReason } from './removal';
 import { stopSequencesFor } from './sequences';
@@ -186,7 +187,7 @@ export async function addSuppression(
       },
     });
   if (row) await emitEvent(tx, o.orgId, 'suppression.added', { suppressionId: row.id });
-  await requestPurge(tx, o.orgId);
+  if (row || contactsDeleted || prospectsSuppressed) await requestPurge(tx, o.orgId);
   return {
     id: row?.id ?? null,
     duplicate: !row,
@@ -305,7 +306,9 @@ export async function eraseProspects(
       })),
     ])
     .onConflictDoNothing();
-  await scrubMentions(tx, rows);
+  await scrubMentions(tx, o.hashKey, rows);
+  // Retrait chez les outils connectés AVANT la cascade qui détruit liens et coordonnées.
+  await removeContacts(tx, o.orgId, { reason: 'erasure', prospectIds: found });
   // Notifications liées (titre ou lien désignant le prospect) : supprimées avec lui.
   await tx.delete(schema.notifications).where(
     inArray(
@@ -328,14 +331,14 @@ export async function eraseProspects(
 }
 
 /**
- * Nom d'un particulier ou titre de tâche recopié hors de la fiche : notifications (titre d'une
- * tâche échue, texte libre) et texte recherché des vues et recherches enregistrées.
+ * Nom d'un particulier ou titre de tâche recopié hors de la fiche : notifications, texte
+ * recherché des vues et recherches enregistrées, puis toutes les colonnes de texte libre.
  */
 async function scrubMentions(
   tx: Transaction,
+  hashKey: Buffer,
   rows: (typeof schema.prospects.$inferSelect)[],
 ): Promise<void> {
-  const n = schema.notifications;
   const tasks = await tx
     .select({ title: schema.tasks.title })
     .from(schema.tasks)
@@ -346,27 +349,14 @@ async function scrubMentions(
       ),
     );
   if (tasks.length)
-    await tx.delete(n).where(
+    await tx.delete(schema.notifications).where(
       inArray(
-        n.title,
+        schema.notifications.title,
         tasks.map((t) => `Tâche échue : ${t.title}`.slice(0, 200)),
       ),
     );
   const names = rows.filter((r) => isIndividualKind(r.kind)).map((r) => r.displayName);
-  for (const name of names.filter((x) => x.length >= 3)) {
-    await tx.update(n).set({
-      title: sql`replace(${n.title}, ${name}, '•••')`,
-      body: sql`replace(${n.body}, ${name}, '•••')`,
-    });
-    for (const t of [schema.savedViews, schema.savedSearches])
-      await tx
-        .update(t)
-        .set({ filters: sql`${t.filters} - 'q'` })
-        .where(
-          sql`length(${t.filters}->>'q') >= 3 and (position(lower(${t.filters}->>'q') in lower(${name})) > 0
-              or position(lower(${name}) in lower(${t.filters}->>'q')) > 0)`,
-        );
-  }
+  await scrubNames(tx, names);
 }
 
 /** Fiches désignées par une empreinte d'identité (nom d'un particulier, URL ou identifiant). */
@@ -509,8 +499,6 @@ export async function processRequest(
       // Fiche désignée explicitement (URL, identifiant) ou particulier : effacée entièrement.
       const explicit = !channel || !!extra.url || !!extra.prospectId;
       const erased = persons.filter((p) => explicit || isIndividualKind(p.kind)).map((p) => p.id);
-      // Avant la suppression des fiches : leurs liens avec les outils disparaissent avec elles.
-      await removeContacts(tx, o.orgId, { reason: 'erasure', prospectIds: erased });
       prospectsDeleted = await eraseProspects(tx, o, erased);
     } else if (r.type === 'opposition' && !channel && prospectIds.length) {
       await tx

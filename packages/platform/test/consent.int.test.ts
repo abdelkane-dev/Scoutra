@@ -70,5 +70,29 @@ describe.skipIf(!info.available)('consentement WhatsApp', () => {
     });
     await T((tx) => revokeOptIn(tx, actor, id));
     expect((await T((tx) => consentStatus(tx, actor, id))).consent!.revokedAt).toBeInstanceOf(Date);
+    // M2 : un consentement antidaté ne remplace ni le retrait ni la preuve précédente.
+    const record = (givenAt: Date, proof: string) =>
+      T((tx) =>
+        recordOptIn(tx, actor, {
+          prospectId: id,
+          source: 'email',
+          proof,
+          givenAt: givenAt.toISOString(),
+        }),
+      );
+    await expect(
+      record(new Date(Date.now() - 3_600_000), 'Ancien message retrouvé'),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    await record(new Date(), 'Nouvel accord écrit après le retrait');
+    const history = await T((tx) =>
+      tx.select().from(schema.messagingOptins).orderBy(schema.messagingOptins.recordedAt),
+    );
+    expect(history.map((r) => [r.proof, !!r.revokedAt])).toEqual([
+      ['Formulaire du salon, case cochée', true],
+      ['Nouvel accord écrit après le retrait', false],
+    ]);
+    for (const change of [{ proof: 'réécrite' }, { revokedAt: null }])
+      await expect(T((tx) => tx.update(schema.messagingOptins).set(change))).rejects.toThrow();
+    await expect(T((tx) => tx.delete(schema.messagingOptins))).rejects.toThrow();
   });
 });

@@ -449,6 +449,9 @@ export const hubEn: Widen<typeof hubFr> = {
     cost: 'Cost: 0 Scoutra credits. {name} counts one lookup on your account, according to your plan.',
     costConfirm: 'Run the lookup',
     enriched: '{n} contact details added',
+    preview: 'Will be sent: template {name}',
+    noParams: 'No variables.',
+    tooManyParams: '10 variables at most.',
     reasons: {
       opposition: 'This person or their domain has objected.',
       not_approved: 'The record still awaits approval in the mission.',
@@ -463,6 +466,7 @@ export const hubEn: Widen<typeof hubFr> = {
       no_website: 'The record has no website to search.',
       not_approved_template: 'Meta no longer approves this template.',
       provider_refused: 'The provider refused the request. Test the connection under Integrations.',
+      before_revocation: 'Consent was withdrawn since that date: a newer one is required.',
       future: 'The date cannot be in the future.',
     },
   },

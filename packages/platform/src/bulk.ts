@@ -28,6 +28,7 @@ import {
   type SiteReader,
 } from './enrich';
 import { suppressionFor } from './index-service';
+import { scrubResult } from './purge';
 
 export const MAX_BULK_ITEMS = 2000;
 export const BULK_BATCH = 25;
@@ -221,10 +222,12 @@ export async function runBulkBatch(
     return { items, country: org!.country };
   });
   if (!loaded) return 'done';
+  const seal = (v: Stored) => encryptSecret(JSON.stringify(v), { orgId, purpose }, deps.keyring);
   let stop: string | null = null;
   for (const item of loaded.items) {
     let status: 'done' | 'not_found' | 'error' = 'error';
     let sealed: EncryptedSecret | null = null;
+    let found: Stored | null = null;
     let cost = 0;
     // Ligne effacée par une opposition pendant l'attente : rien à chercher.
     if ((item.input as { redacted?: boolean }).redacted) status = 'not_found';
@@ -251,12 +254,10 @@ export async function runBulkBatch(
           }),
         );
         status = r.matched ? 'done' : 'not_found';
-        if (r.matched)
-          sealed = encryptSecret(
-            JSON.stringify({ company: r.company, website: r.website }),
-            { orgId, purpose },
-            deps.keyring,
-          );
+        if (r.matched) {
+          found = { company: r.company, website: r.website };
+          sealed = seal(found);
+        }
       } catch (err) {
         if (isAppError(err) && err.code === 'insufficient_credits') {
           stop = 'insufficient_credits';
@@ -264,6 +265,19 @@ export async function runBulkBatch(
         }
       }
     await withTenant(deps.db, { orgId }, async (tx) => {
+      // Opposition arrivée pendant la recherche : revérifiée dans la transaction d'écriture.
+      const [current] = await tx
+        .select({ input: t.input })
+        .from(t)
+        .where(eq(t.id, item.id))
+        .for('update');
+      if (found) {
+        const check = await scrubResult(tx, deps.hashKey, current?.input ?? item.input, found);
+        if (check.gone) {
+          sealed = null;
+          status = 'not_found';
+        } else if (check.touched) sealed = seal(found);
+      }
       await tx.update(t).set({ status, result: sealed, creditsMc: cost }).where(eq(t.id, item.id));
       await tx
         .update(j)

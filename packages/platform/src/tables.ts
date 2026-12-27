@@ -29,6 +29,7 @@ import { z } from 'zod';
 import { COSTS_MC, assertBalance, charge, type Mode } from './billing';
 import { enrichCompany, type SiteReader } from './enrich';
 import { suppressionFor } from './index-service';
+import { isValueSuppressed } from './purge';
 
 export const MAX_TABLES = 50;
 export const MAX_ROWS = 2000;
@@ -718,6 +719,13 @@ export async function runTableBatch(
           outputTokens: found.usage.outputTokens,
           costMicroUsd: found.usage.costMicroUsd,
         });
+      // Opposition arrivée pendant le calcul : la valeur n'est pas écrite.
+      if (
+        found.value &&
+        row &&
+        (await isValueSuppressed(tx, deps.hashKey, found.value, row.prospect.countryCode))
+      )
+        found = { ...found, value: null, state: 'not_found' };
       await tx
         .update(cells)
         .set({

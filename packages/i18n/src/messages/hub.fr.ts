@@ -445,6 +445,9 @@ export const hubFr = {
     cost: 'Coût : 0 crédit Scoutra. Une recherche est décomptée par {name} sur votre compte, selon votre offre.',
     costConfirm: 'Lancer la recherche',
     enriched: '{n} coordonnées ajoutées',
+    preview: 'Sera envoyé : modèle {name}',
+    noParams: 'Sans variable.',
+    tooManyParams: '10 variables au maximum.',
     reasons: {
       opposition: 'Cette personne ou son domaine est en opposition.',
       not_approved: 'La fiche attend encore sa validation dans la mission.',
@@ -460,6 +463,8 @@ export const hubFr = {
       not_approved_template: 'Ce modèle n’est plus approuvé par Meta.',
       provider_refused:
         'Le fournisseur a refusé la demande. Testez la connexion dans Intégrations.',
+      before_revocation:
+        'Le consentement a été retiré depuis cette date : il en faut un nouveau, postérieur au retrait.',
       future: 'La date ne peut pas être dans le futur.',
     },
   },

@@ -21,3 +21,4 @@ export * from './removal';
 export * from './output';
 export * from './rights-purge';
 export * from './purge';
+export * from './free-text';

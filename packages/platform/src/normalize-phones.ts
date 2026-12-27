@@ -11,16 +11,7 @@ import {
   type EncryptedSecret,
   type Keyring,
 } from '@scoutra/crypto';
-import {
-  and,
-  eq,
-  inArray,
-  phoneContactOrgs,
-  schema,
-  sql,
-  withTenant,
-  type Database,
-} from '@scoutra/db';
+import { and, eq, inArray, phoneContactOrgs, schema, withTenant, type Database } from '@scoutra/db';
 
 const NAME = 'phones-e164';
 
@@ -68,14 +59,7 @@ export async function normalizePhones(
         await tx
           .update(o)
           .set({ valueHash: hash })
-          .where(
-            and(
-              eq(o.prospectId, contact.prospectId),
-              eq(o.valueHash, contact.valueHash),
-              sql`not exists (select 1 from messaging_optins x where x.prospect_id =
-                ${contact.prospectId} and x.value_hash = ${hash})`,
-            ),
-          );
+          .where(and(eq(o.prospectId, contact.prospectId), eq(o.valueHash, contact.valueHash)));
         const [twin] = await tx
           .select({ id: c.id })
           .from(c)

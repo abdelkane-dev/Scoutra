@@ -5,7 +5,7 @@ import {
   processDelivery,
   type ConsumerHandler,
 } from '@scoutra/crm';
-import { eq, schema, withTenant, type Database } from '@scoutra/db';
+import { eq, inArray, schema, withTenant, type Database } from '@scoutra/db';
 import { connectorConsumer } from './hub/engine';
 import type { HubDeps } from './hub/core';
 import { purgeConsumer } from './purge';
@@ -22,15 +22,40 @@ export const consumers =
     return c.startsWith('connector:') ? connectorConsumer(hub) : undefined;
   };
 
-export const dispatchDelivery = (
+export async function dispatchDelivery(
   db: Database,
   o: { orgId: string; deliveryId: string; hub?: HubDeps },
-) =>
-  processDelivery(db, {
+) {
+  const outcome = await processDelivery(db, {
     orgId: o.orgId,
     deliveryId: o.deliveryId,
     handlers: consumers(o.hub),
   });
+  if (outcome === 'dead') await alertDeadPurge(db, o.orgId, o.deliveryId);
+  return outcome;
+}
+
+/** Une purge abandonnée laisse des copies : les administrateurs sont prévenus. */
+async function alertDeadPurge(db: Database, orgId: string, deliveryId: string) {
+  await withTenant(db, { orgId }, async (tx) => {
+    const d = schema.eventDeliveries;
+    const [row] = await tx.select({ consumer: d.consumer }).from(d).where(eq(d.id, deliveryId));
+    if (row?.consumer !== 'purge') return;
+    const admins = await tx
+      .select({ userId: schema.members.userId })
+      .from(schema.members)
+      .where(inArray(schema.members.role, ['owner', 'admin']));
+    if (admins.length)
+      await tx.insert(schema.notifications).values(
+        admins.map((a) => ({
+          organizationId: orgId,
+          userId: a.userId,
+          title: 'Effacement à terminer : le nettoyage des copies a échoué',
+          link: '/integrations',
+        })),
+      );
+  });
+}
 
 /** Tâche arrivée à échéance : annoncée une seule fois. */
 export async function announceDueTask(db: Database, orgId: string, taskId: string) {

@@ -304,10 +304,12 @@ async function whatsappMessages(
     const found = await prospectsByHash(tx, hashes);
     if (answers(m).some(isOptOut)) {
       const o = schema.messagingOptins;
-      await tx
+      const revoked = await tx
         .update(o)
         .set({ revokedAt: new Date() })
-        .where(and(inArray(o.valueHash, hashes), isNull(o.revokedAt)));
+        .where(and(inArray(o.valueHash, hashes), isNull(o.revokedAt)))
+        .returning({ id: o.id });
+      let added = false;
       // Une ligne par écriture du numéro (E.164 et nationale) : toute nouvelle collecte est bloquée.
       for (const valueHash of hashes) {
         const [row] = await tx
@@ -322,10 +324,11 @@ async function whatsappMessages(
           })
           .onConflictDoNothing()
           .returning({ id: schema.suppressionList.id });
+        added ||= !!row;
         if (row && valueHash === hashes[0])
           await emitEvent(tx, conn.organizationId, 'suppression.added', { suppressionId: row.id });
       }
-      await removeContacts(tx, conn.organizationId, {
+      const gone = await removeContacts(tx, conn.organizationId, {
         reason: 'opposition',
         where: inArray(schema.contacts.valueHash, hashes),
       });
@@ -333,7 +336,7 @@ async function whatsappMessages(
         tx,
         found.map((p) => p.id),
       );
-      await requestPurge(tx, conn.organizationId);
+      if (added || revoked.length || gone.length) await requestPurge(tx, conn.organizationId);
       await writeAudit(tx, {
         orgId: conn.organizationId,
         actorType: 'system',
