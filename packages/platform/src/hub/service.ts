@@ -28,7 +28,7 @@ import {
   type HubDeps,
   type Who,
 } from './core';
-import { hookUrl } from './inbound';
+import { OUTREACH, hookUrl } from './inbound';
 import { EXCLUDED_CONNECTORS, MANIFESTS } from './manifests';
 import {
   authorizeUrl,
@@ -248,7 +248,8 @@ export async function connect(deps: HubDeps, o: Who, input: z.infer<typeof conne
   let row = await save(deps, o, m, auth, config);
   const url = hookUrl(deps, o.orgId, row.id);
   if (m.id === 'calcom') inbound = { url, secret: auth.signingKey as string };
-  if (m.id === 'whatsapp') inbound = { url };
+  // Outils de campagne : adresse à coller dans leurs webhooks pour remonter les rebonds.
+  if (m.id === 'whatsapp' || OUTREACH.includes(m.id)) inbound = { url };
   if (m.id === 'calendly') {
     try {
       const sub = await execute(deps, row, (ctx) => subscribeCalendly(ctx, url));

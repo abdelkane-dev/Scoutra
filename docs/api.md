@@ -1078,3 +1078,28 @@ La cascade essaie les fournisseurs dans l'ordre et s'arrête à la première val
 États d'une cellule : `done` (vérifiée), `probable`, `unverified`, `not_found`, `error`.
 `website.checks` (`[{ channel, value, level }]`) donne le statut de chaque coordonnée d'un
 enrichissement.
+
+### Rebond = crédit rendu
+
+- `POST /api/bounces` (action `prospect:write`, 30/min) : `{ "contactId": "uuid" }` (bouton de la
+  fiche) ou `{ "channel": "email" | "phone", "value": "…" }` (saisie manuelle, couvre aussi les
+  valeurs de tables). Réponse `{ "results": [{ "prospectId", "status", "credits" }] }` ; liste vide
+  si aucune fiche livrée ne porte la valeur. Un member ne signale que ses prospects.
+- `GET /api/bounces` (action `prospect:read`) : journal (sans aucune coordonnée) et
+  `policy { windowDays, capCredits, refundedCredits }`.
+- Règles : signalement dans les **30 jours** suivant la livraison (ou l'enrichissement de la
+  cellule) ; chaque débit rendu une seule fois ; plafond sur 30 jours glissants =
+  max(20 crédits, 15 % de la consommation) ; crédits rendus valables 90 jours ; en mode licence,
+  le rebond est enregistré sans crédit. La coordonnée passe « invalide » et rejoint la liste
+  d'opposition (motif `bounce`) : jamais recollectée.
+- `status` : `refunded`, `partial`, `capped`, `outside_window`, `not_charged`,
+  `already_refunded`, `duplicate`, `license`.
+- Outils de campagne : la connexion Lemlist, Instantly, Smartlead ou Brevo renvoie une adresse
+  `/api/hooks/<jeton>` à coller dans leurs webhooks (événements `emailsBounced`, `email_bounced`,
+  `EMAIL_BOUNCE`, `hard_bounce` ; rebonds temporaires ignorés). L'adresse signée est le secret ;
+  aucune signature de message n'est exigée, le plafond borne l'abus. Une connexion existante doit
+  être réenregistrée pour afficher l'adresse.
+- Boîtes Gmail et Outlook : non couvertes. Scoutra n'y demande que le droit d'envoi (aucune
+  lecture de boîte) ; détecter les rebonds exigerait un droit de lecture restreint.
+- Limite : les enrichissements par API ou en masse ne sont pas rattachés à une fiche, donc non
+  remboursés automatiquement.

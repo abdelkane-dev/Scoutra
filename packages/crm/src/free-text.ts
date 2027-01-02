@@ -103,6 +103,7 @@ export const NOT_FREE_TEXT: Record<string, string[]> = {
   support_requests: ['category', 'status'],
   suppression_list: ['value_kind', 'display_hint'],
   sync_runs: ['kind', 'status', 'error_code', 'log'],
+  bounces: ['kind', 'source', 'refund_status'],
   table_cells: ['state', 'value', 'source'],
   table_columns: ['kind'],
   tasks: ['kind', 'status', 'source'],

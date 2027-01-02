@@ -1,3 +1,4 @@
+import { qualityEn } from './quality.en';
 import { hubEn } from './hub.en';
 import { uiEn } from './ui.en';
 import { v2En } from './v2.en';
@@ -1845,5 +1846,6 @@ export const en: Messages = {
   // </ui:crm>
   ui: uiEn,
   v2: v2En,
+  quality: qualityEn,
   hub: hubEn,
 };

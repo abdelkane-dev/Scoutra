@@ -84,6 +84,7 @@ export const TENANT_TABLES = [
   'record_links',
   'inbound_events',
   'messaging_optins',
+  'bounces',
 ] as const;
 export * from './playbooks';
 export * from './wallet';

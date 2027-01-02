@@ -1,4 +1,5 @@
 import { hubFr } from './hub.fr';
+import { qualityFr } from './quality.fr';
 import { uiFr } from './ui.fr';
 import { v2Fr } from './v2.fr';
 /**
@@ -1872,4 +1873,5 @@ export const fr = {
   ui: uiFr,
   v2: v2Fr,
   hub: hubFr,
+  quality: qualityFr,
 } as const;

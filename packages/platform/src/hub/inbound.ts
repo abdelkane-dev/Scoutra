@@ -10,6 +10,7 @@ import {
   logActivity,
   phoneHashes,
   removeContacts,
+  reportBounce,
   stopSequencesFor,
   stopSequencesOnReply,
   subjectHash,
@@ -98,6 +99,59 @@ export function verifySignature(
   return false;
 }
 
+export const OUTREACH: readonly string[] = ['lemlist', 'instantly', 'smartlead', 'brevo'];
+
+/** Adresses d'un rebond DÉFINITIF dans la notification d'un outil de campagne. */
+export function bouncedEmails(connector: string, payload: unknown): string[] {
+  const events = (Array.isArray(payload) ? payload : [payload]).slice(0, 50);
+  const read: Record<string, [string[], string[]]> = {
+    // [champ du type, champ de l'adresse], types acceptés ci-dessous.
+    lemlist: [['type'], ['leadEmail', 'email']],
+    instantly: [['event_type'], ['lead_email', 'email']],
+    smartlead: [['event_type'], ['sl_lead_email', 'to_email']],
+    brevo: [['event'], ['email']],
+  };
+  const types: Record<string, RegExp> = {
+    lemlist: /^emailsBounced$/,
+    instantly: /^email_bounced$/,
+    smartlead: /^EMAIL_BOUNCE$/,
+    // Rebonds temporaires (`soft_bounce`) ignorés.
+    brevo: /^(hard_?bounce|invalid_email)$/i,
+  };
+  const spec = read[connector];
+  if (!spec) return [];
+  const [typeKeys, emailKeys] = spec;
+  return events.flatMap((e) => {
+    const type = typeKeys.map((k) => str(get(e, k))).find(Boolean);
+    if (!type || !types[connector]!.test(type)) return [];
+    const email = emailKeys.map((k) => str(get(e, k))).find(Boolean);
+    const parsed = z.email().safeParse(email?.trim().toLowerCase());
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+async function outreachBounces(deps: HubDeps, tx: Transaction, conn: Connection, payload: unknown) {
+  const touched: string[] = [];
+  const emails = bouncedEmails(conn.connector, payload);
+  for (const email of emails) {
+    const results = await reportBounce(
+      tx,
+      {
+        orgId: conn.organizationId,
+        hashKey: deps.hashKey,
+        keyring: deps.keyring,
+        mode: deps.mode ?? 'saas',
+        ownerOnly: null,
+        source: `connector:${conn.connector}`,
+      },
+      { channel: 'email', value: email },
+    );
+    touched.push(...results.filter((r) => r.status !== 'duplicate').map((r) => r.prospectId));
+  }
+  // Rejeu sans effet : le journal des rebonds est unique par prospect et par valeur.
+  if (emails.length) await journalInbound(tx, conn, touched);
+}
+
 export async function handleInbound(
   deps: HubDeps,
   token: string,
@@ -109,7 +163,8 @@ export async function handleInbound(
   const [conn] = await withTenant(deps.db, scope, (tx) =>
     tx.select().from(schema.connections).where(eq(schema.connections.id, t.connectionId)),
   );
-  if (!conn || !['calendly', 'calcom', 'whatsapp'].includes(conn.connector))
+  const bounceTool = !!conn && OUTREACH.includes(conn.connector);
+  if (!conn || (!bounceTool && !['calendly', 'calcom', 'whatsapp'].includes(conn.connector)))
     return reply(404, 'not_found');
   const auth = openAuth(deps, conn);
   if (req.method === 'GET') {
@@ -122,7 +177,9 @@ export async function handleInbound(
       ? reply(200, String(req.query['hub.challenge'] ?? '').slice(0, 200))
       : reply(403, 'forbidden');
   }
-  if (!verifySignature(conn.connector, auth, req.headers, req.body))
+  // Outils de campagne : aucune signature vérifiable chez tous ; l'adresse secrète (jeton signé)
+  // autorise, et le remboursement reste plafonné.
+  if (!bounceTool && !verifySignature(conn.connector, auth, req.headers, req.body))
     return reply(401, 'invalid_signature');
   let payload: unknown;
   try {
@@ -131,9 +188,11 @@ export async function handleInbound(
     return reply(400, 'invalid_json');
   }
   await withTenant(deps.db, scope, (tx) =>
-    conn.connector === 'whatsapp'
-      ? whatsappMessages(deps, tx, conn, payload)
-      : booking(deps, tx, conn, payload),
+    bounceTool
+      ? outreachBounces(deps, tx, conn, payload)
+      : conn.connector === 'whatsapp'
+        ? whatsappMessages(deps, tx, conn, payload)
+        : booking(deps, tx, conn, payload),
   );
   return reply(200, 'ok');
 }

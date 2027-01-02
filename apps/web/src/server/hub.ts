@@ -16,6 +16,7 @@ export async function hubDeps(): Promise<HubDeps> {
     baseUrl: new URL(env.BETTER_AUTH_URL).origin,
     env: env as unknown as Record<string, string | undefined>,
     boss: getBoss,
+    mode: env.SCOUTRA_MODE,
   };
 }
 
