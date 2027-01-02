@@ -15,6 +15,7 @@ import { handlePing } from './handlers/ping';
 import { startNotificationSender } from './notifications';
 import { registerPlatformWorkers } from './platform';
 import { startRetentionPurge } from './retention';
+import { startManualRenewals } from './renewals';
 
 async function main() {
   const env = loadEnv(workerEnvSchema);
@@ -34,6 +35,7 @@ async function main() {
   const stopSweeper = startCampaignSweeper(campaignDeps);
   const stopSequences = await registerSequenceWorker(campaignDeps);
   const stopRetention = startRetentionPurge(handle.db);
+  const stopRenewals = startManualRenewals(handle.db);
   const stopPlatform = await registerPlatformWorkers(campaignDeps, {
     db: handle.db,
     keyring: campaignDeps.keyring,
@@ -74,6 +76,7 @@ async function main() {
     stopSweeper();
     stopSequences();
     stopRetention();
+    stopRenewals();
     stopPlatform();
     emails?.();
     console.info(`[worker] ${signal} reçu, arrêt propre…`);

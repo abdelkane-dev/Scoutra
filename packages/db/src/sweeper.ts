@@ -138,3 +138,11 @@ export async function phoneContactOrgs(db: Database): Promise<string[]> {
   );
   return res.rows.map((r) => r.organization_id);
 }
+
+/** Organisations dont la période mensuelle d'un abonnement hors ligne est terminée. */
+export async function dueManualRenewals(db: Database): Promise<string[]> {
+  const res = await db.execute<{ organization_id: string }>(
+    sql`select organization_id from app_due_manual_renewals()`,
+  );
+  return res.rows.map((r) => r.organization_id);
+}

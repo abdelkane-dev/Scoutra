@@ -506,6 +506,10 @@ interface BillingOverview {
     periodStart: string;
     periodEnd: string;
     renewsOn: string | null;
+    offline?: boolean;
+    endsOn?: string | null;
+    ended?: boolean;
+    reference?: string | null;
   } | null;
   plan: {
     code: string;
@@ -528,6 +532,8 @@ interface BillingOverview {
 }
 
 /** Facturation réelle (GET /api/billing/overview). Sans prestataire : état vide honnête. */
+const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+
 export function BillingSettings() {
   const t = useT();
   const fmt = useFormat();
@@ -659,8 +665,31 @@ export function BillingSettings() {
                   </span>
                 </p>
               ) : null}
-              {d.subscription ? (
+              {d.subscription?.ended ? (
+                <p className="text-ink-3">
+                  {t('prefs.billing.ended', {
+                    date: new Date(
+                      d.subscription.endsOn ?? d.subscription.periodEnd,
+                    ).toLocaleDateString(fmt.tag, longDate),
+                  })}
+                </p>
+              ) : d.subscription ? (
                 <>
+                  {d.subscription.offline && d.subscription.endsOn ? (
+                    <>
+                      <p className="font-semibold">
+                        {t('prefs.billing.validUntil', {
+                          date: new Date(d.subscription.endsOn).toLocaleDateString(
+                            fmt.tag,
+                            longDate,
+                          ),
+                        })}
+                      </p>
+                      <p className="text-ink-3">
+                        {t('prefs.billing.offline', { ref: d.subscription.reference ?? '—' })}
+                      </p>
+                    </>
+                  ) : null}
                   <p className="text-ink-2">
                     {t('prefs.billing.seats', {
                       n: d.subscription.seats,

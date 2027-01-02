@@ -37,7 +37,18 @@ export const GET = apiRoute({ action: 'billing:read' }, async ({ ctx }) => {
             seats: sub.seats,
             periodStart: sub.periodStart,
             periodEnd: sub.periodEnd,
-            renewsOn: sub.status === 'active' ? sub.periodEnd : null,
+            renewsOn:
+              sub.status === 'active' &&
+              (sub.provider !== 'manual' || (sub.contractEnd ?? sub.periodEnd) > sub.periodEnd)
+                ? sub.periodEnd
+                : null,
+            /** Facturé hors ligne (virement, facture) : fin d'engagement et référence. */
+            offline: sub.provider === 'manual',
+            endsOn: sub.provider === 'manual' ? sub.contractEnd : null,
+            ended:
+              sub.status === 'canceled' ||
+              (sub.provider === 'manual' && (sub.contractEnd ?? sub.periodEnd) <= now),
+            reference: sub.provider === 'manual' ? sub.providerRef : null,
           }
         : null,
       plan: {

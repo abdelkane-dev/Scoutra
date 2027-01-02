@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Ban, Coins, Play, Search } from 'lucide-react';
+import { Ban, Coins, CreditCard, Play, Search } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
 import { useFormat, useT } from '@/lib/i18n/client';
 import { apiSend, type ApiError } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
+import { PlanDialog, type OperatorSubscription } from './plan-dialog';
 
 interface OrgRow {
   id: string;
@@ -61,13 +62,7 @@ interface OrgDetail {
   status: 'active' | 'suspended';
   suspendedAt: string | null;
   suspendedReason: string | null;
-  subscription: {
-    plan: string;
-    status: string;
-    seats: number;
-    periodStart: string;
-    periodEnd: string;
-  } | null;
+  subscription: OperatorSubscription | null;
   members: {
     userId: string;
     name: string;
@@ -309,6 +304,7 @@ function OrgSheet({
   const t = useT();
   const fmt = useFormat();
   const d = useApi<OrgDetail>(id ? `/api/operator/organizations/${id}` : null);
+  const [plan, setPlan] = React.useState(false);
   const [grant, setGrant] = React.useState(false);
   const [suspend, setSuspend] = React.useState(false);
   const o = d.data;
@@ -341,6 +337,10 @@ function OrgSheet({
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
+                <Button variant="primary" onClick={() => setPlan(true)}>
+                  <CreditCard aria-hidden strokeWidth={1.75} />
+                  {t('ui.operator.plan')}
+                </Button>
                 <Button variant="ink" onClick={() => setGrant(true)}>
                   <Coins aria-hidden strokeWidth={1.75} />
                   {t('ui.operator.grant')}
@@ -369,6 +369,19 @@ function OrgSheet({
                     ? `${o.subscription.plan} · ${o.subscription.status} · ${t('ui.operator.seats', { n: o.subscription.seats })}`
                     : t('ui.operator.noPlan')}
                 </p>
+                {o.subscription?.provider === 'manual' ? (
+                  <p className="text-label-12 font-normal text-ink-3">
+                    {t('ui.operator.offline')}
+                    {o.subscription.reference
+                      ? ` · ${t('ui.operator.reference')} ${o.subscription.reference}`
+                      : ''}
+                    {o.subscription.contractEnd
+                      ? ` · ${t('ui.operator.endsOn', {
+                          date: new Date(o.subscription.contractEnd).toLocaleDateString(fmt.tag),
+                        })}`
+                      : ''}
+                  </p>
+                ) : null}
               </section>
               <section className="grid gap-2">
                 <h3 className="t-heading-16">{t('ui.operator.creditsTitle')}</h3>
@@ -473,6 +486,13 @@ function OrgSheet({
         </SheetBody>
         {o ? (
           <>
+            <PlanDialog
+              orgId={o.id}
+              subscription={o.subscription}
+              open={plan}
+              onOpenChange={setPlan}
+              onDone={refresh}
+            />
             <GrantDialog orgId={o.id} open={grant} onOpenChange={setGrant} onDone={refresh} />
             <SuspendDialog
               orgId={o.id}

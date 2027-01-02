@@ -179,3 +179,16 @@ export async function grantOperatorCredits(
     return { granted, balanceMc: await walletBalanceMc(tx, g.orgId) };
   });
 }
+
+/** Contrôles d'une attribution de formule : organisation propre, plafond journalier. */
+export function operatorCheckPlan(
+  db: Executor,
+  operatorId: string,
+  orgId: string,
+  credits: number,
+) {
+  return one<'ok' | 'own_organization' | 'daily_cap'>(
+    db,
+    sql`select app_operator_check_plan(${operatorId}::uuid, ${orgId}::uuid, ${credits}::int) as r`,
+  );
+}

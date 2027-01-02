@@ -22,6 +22,13 @@ const REASONS = new Set([
   'individual',
   'no_website',
   'provider_refused',
+  'provider_managed',
+  'no_subscription',
+  'already_active',
+  'own_organization',
+  'daily_cap',
+  'retry_later',
+  'start_date',
 ]);
 const NO_STORE = { 'cache-control': 'no-store' };
 

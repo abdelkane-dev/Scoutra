@@ -253,6 +253,13 @@
       "when": 1798343855578,
       "tag": "0035_hash_inbound_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798880208156,
+      "tag": "0036_manual_plans",
+      "breakpoints": true
     }
   ]
 }

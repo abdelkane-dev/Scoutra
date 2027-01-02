@@ -596,6 +596,26 @@ de prospect. `404` si inconnue.
 "expiresInDays": 365 }` (`credits` 1 à 100 000 ; `reason` 3 à 500 caractères, obligatoire). Réponse
 `201 { granted: true, balanceMc }` ; rejouer le même `requestId` : `200 { granted: false, balanceMc }`.
 
+### `POST /api/operator/organizations/:id/subscription`
+
+Formule payée hors ligne (virement, facture). Corps, selon `action` :
+
+- `{ "action": "assign", "plan": "free|research|pipeline|api_scale|api_volume", "months": 1-12,
+  "startsAt": ISO (31 jours dans le passé au plus, jamais futur), "seats": n (formules à sièges
+  supplémentaires), "reference", "reason", "requestId" }` (`plan: "free"` : résiliation
+  immédiate, sans `reference`).
+- `{ "action": "renew", "months": 1-12, "reference", "reason", "requestId" }` : prolonge
+  l'engagement en cours.
+- `{ "action": "cancel", "when": "now" | "period_end", "reason", "requestId" }`.
+
+Réponse `201` (`200` si `requestId` déjà appliqué) : `{ applied, plan, status, periodStart,
+periodEnd, contractEnd }`. L'action émet les mêmes événements de facturation qu'un prestataire
+(`billing_events`) ; le worker ouvre chaque mois suivant et clôt à l'échéance. « now » retire les
+crédits de forfait restants (les packs restent). Refus `409` avec `reason` : `provider_managed`,
+`already_active`, `no_subscription`, `own_organization`, `retry_later` ; `429 daily_cap`
+(1 500 000 crédits engagés par opérateur et par 24 h) ; `400` pour `start_date` ou des sièges
+invalides.
+
 ### `POST /api/operator/organizations/:id/suspension`
 
 `{ "suspended": true, "reason": "…" }` (motif obligatoire, aussi pour réactiver). Réponse `{ id,

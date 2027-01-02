@@ -619,6 +619,9 @@ export const subscriptions = pgTable(
     periodEnd: ts('period_end').notNull(),
     provider: varchar('provider', { length: 30 }).notNull(),
     providerRef: varchar('provider_ref', { length: 200 }),
+    /** Engagement payé hors ligne (attribution opérateur) : début et fin. */
+    contractStart: ts('contract_start'),
+    contractEnd: ts('contract_end'),
     /** Date du dernier événement appliqué : un événement plus ancien est ignoré (ordre). */
     lastEventAt: ts('last_event_at'),
     createdAt: ts('created_at').notNull().defaultNow(),

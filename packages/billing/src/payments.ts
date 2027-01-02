@@ -18,6 +18,19 @@ export const billingEventSchema = z.discriminatedUnion('type', [
     periodStart: z.iso.datetime(),
     periodEnd: z.iso.datetime(),
     providerRef: z.string().max(200),
+    /** Origine de l'abonnement ; `manual` : attribué par l'opérateur (virement, facture). */
+    provider: z.string().min(1).max(30).optional(),
+    /** Fin de l'engagement payé ; les périodes mensuelles s'enchaînent jusque-là. */
+    contractEnd: z.iso.datetime().optional(),
+  }),
+  z.object({
+    /** Engagement prolongé (renouvellement) ou raccourci (résiliation à l'échéance). */
+    type: z.literal('subscription.contract_changed'),
+    eventId: z.string().min(4).max(200),
+    occurredAt: z.iso.datetime(),
+    organizationId: z.uuid(),
+    contractEnd: z.iso.datetime(),
+    providerRef: z.string().max(200).optional(),
   }),
   z.object({
     type: z.literal('subscription.renewed'),

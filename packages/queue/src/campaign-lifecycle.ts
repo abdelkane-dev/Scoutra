@@ -32,7 +32,9 @@ export async function planFor(
   now: Date,
 ): Promise<{ plan: PlanConfig; periodStart: Date; costCapUsd: number }> {
   const [s] = await tx.select().from(schema.subscriptions);
-  if (s && (s.status === 'active' || s.status === 'trialing' || s.status === 'past_due')) {
+  // Engagement hors ligne échu : retour immédiat à l'offre de base, sans attendre le balayage.
+  const ended = s?.provider === 'manual' && (s.contractEnd ?? s.periodEnd) <= now;
+  if (s && !ended && ['active', 'trialing', 'past_due'].includes(s.status)) {
     const plan = PLANS[s.plan as keyof typeof PLANS] ?? PLANS.research;
     return { plan, periodStart: s.periodStart, costCapUsd: plan.costGuardUsd };
   }
