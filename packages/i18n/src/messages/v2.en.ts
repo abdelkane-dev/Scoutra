@@ -722,6 +722,7 @@ export const v2En: Widen<typeof v2Fr> = {
       not_found: 'Not found',
       error: 'Error',
       unverified: 'Unverified',
+      probable: 'Probable (catch-all)',
     },
     cost: '{n} cr.',
     cellSource: 'Source: {source}',

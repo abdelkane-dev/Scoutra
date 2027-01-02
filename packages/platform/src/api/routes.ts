@@ -301,7 +301,8 @@ export const ROUTES: Route[] = [
     scope: 'index:read',
     action: 'prospect:read',
     spends: true,
-    summary: 'Enrichit une entreprise (0,1 crédit ; 1 si coordonnées trouvées sur son site)',
+    summary:
+      'Enrichit une entreprise (0,1 crédit ; 1 si une coordonnée vérifiée est trouvée sur son site)',
     body: enrichInputSchema,
     handler: async ({ deps, caller, body, requestId }) => {
       await assertBalance(
@@ -317,6 +318,7 @@ export const ROUTES: Route[] = [
           senderCountry: caller.countryCode,
           hashKey: deps.hashKey,
           readSite: deps.readSite,
+          verify: deps.verify,
         },
         body,
       );

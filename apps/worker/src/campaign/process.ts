@@ -15,6 +15,7 @@ import { allowedChannels, type ComplianceDecision } from '@scoutra/compliance';
 import { readWebsite, websiteManifest } from '@scoutra/connectors';
 import {
   isIndividualKind,
+  verificationLevel,
   type ContactChannel,
   type SignalKey,
   type VerificationStatus,
@@ -47,6 +48,23 @@ const CHANNEL_PRIORITY: ContactChannel[] = [
   'website_form',
   'social_page',
 ];
+
+/** Part du prix de livraison quand seule une adresse non vérifiée est disponible. */
+export const UNVERIFIED_DELIVERY_RATIO = 0.5;
+
+export function deliveryAmountMc(
+  quality: DeliveryQuality,
+  contacts: readonly { channel: ContactChannel; status: VerificationStatus }[],
+): number {
+  const full = DELIVERY_CREDITS[quality] * MILLICREDITS_PER_CREDIT;
+  const levels = contacts.map((c) => ({
+    channel: c.channel,
+    level: verificationLevel(c.status),
+  }));
+  const verified = levels.some((c) => c.level === 'verified');
+  const unverifiedEmail = levels.some((c) => c.channel === 'email' && c.level !== 'invalid');
+  return !verified && unverifiedEmail ? Math.round(full * UNVERIFIED_DELIVERY_RATIO) : full;
+}
 
 /**
  * Un prospect : enrichissement → vérification → garde-fou → notation → livraison (débit de la
@@ -297,6 +315,12 @@ export async function handleProcess(
   );
 
   // 5. Livraison (débit) puis rédaction
+  // Sans aucune coordonnée vérifiée montrable, un prospect porté par un email « non vérifié » ou
+  // « catch-all » n'est débité qu'au tarif réduit.
+  const amountMc = deliveryAmountMc(
+    c.quality as DeliveryQuality,
+    contacts.filter((ct) => allowedSet.has(ct.channel)),
+  );
   const quality = c.quality as DeliveryQuality;
   let outcome:
     | 'delivered'
@@ -344,7 +368,7 @@ export async function handleProcess(
           orgId,
           campaignId: c.id,
           prospectId: pr.id,
-          amountMc: DELIVERY_CREDITS[quality] * MILLICREDITS_PER_CREDIT,
+          amountMc,
           key: `deliver:${c.id}:${pr.id}`,
         });
         if (r === 'budget_exhausted' || r === 'campaign_closed') return 'budget_exhausted' as const;

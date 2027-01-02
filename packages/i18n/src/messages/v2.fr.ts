@@ -741,6 +741,7 @@ export const v2Fr = {
       not_found: 'Introuvable',
       error: 'Erreur',
       unverified: 'Non vérifié',
+      probable: 'Probable (catch-all)',
     },
     cost: '{n} cr.',
     cellSource: 'Source : {source}',

@@ -1,11 +1,19 @@
 /**
  * Tables d'enrichissement : colonnes « champ » et « formule » (gratuites), « cascade » (index puis
  * site, arrêt au premier résultat) et « IA » (question sur la ligne, contenu traité en donnée non
- * fiable). Le coût annoncé est un plafond ; seul un résultat est débité, au prix affiché.
+ * fiable). Le coût annoncé est un plafond ; seul un résultat VÉRIFIÉ est débité (email accepté
+ * par le serveur, téléphone au format contrôlé) : « non vérifié » et « catch-all » sont gratuits.
  */
-import { DATA_POLICY_FR, allowedChannelsOf, canDisclose, externalData } from '@scoutra/agents';
+import {
+  DATA_POLICY_FR,
+  allowedChannelsOf,
+  canDisclose,
+  checkContacts,
+  externalData,
+  type VerifyDeps,
+} from '@scoutra/agents';
 import { usageOfError, type LlmClient } from '@scoutra/ai';
-import { AppError, isAppError, isIndividualKind } from '@scoutra/core';
+import { AppError, isAppError, isIndividualKind, type VerificationLevel } from '@scoutra/core';
 import { decryptSecret, encryptSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
 import {
   and,
@@ -30,6 +38,7 @@ import { COSTS_MC, assertBalance, charge, type Mode } from './billing';
 import { enrichCompany, type SiteReader } from './enrich';
 import { suppressionFor } from './index-service';
 import { isValueSuppressed } from './purge';
+import { verifyDepsFrom } from './verify';
 
 export const MAX_TABLES = 50;
 export const MAX_ROWS = 2000;
@@ -450,7 +459,7 @@ async function pendingRows(tx: Transaction, column: Column, limit: number) {
       and(
         eq(r.tableId, column.tableId),
         sql`not exists (select 1 from table_cells c where c.row_id = ${r.id}
-              and c.column_id = ${column.id} and c.state in ('done', 'not_found', 'unverified', 'running', 'queued'))`,
+              and c.column_id = ${column.id} and c.state in ('done', 'not_found', 'unverified', 'probable', 'running', 'queued'))`,
       ),
     )
     .orderBy(asc(r.position))
@@ -524,16 +533,29 @@ export interface TableDeps {
   hashKey: Buffer;
   llm: LlmClient;
   readSite?: SiteReader;
+  verify?: VerifyDeps;
 }
 
 interface Found {
   value: string | null;
   source: string | null;
-  state: 'done' | 'not_found' | 'unverified' | 'error';
+  state: 'done' | 'not_found' | 'unverified' | 'probable' | 'error';
   costMc: number;
   usage?: { inputTokens: number; outputTokens: number; costMicroUsd: number };
 }
 
+const defaultVerify = verifyDepsFrom(undefined);
+const STATE_OF: Record<Exclude<VerificationLevel, 'invalid'>, Found['state']> = {
+  verified: 'done',
+  probable: 'probable',
+  unverified: 'unverified',
+};
+
+/**
+ * Fournisseurs dans l'ordre, arrêt à la première valeur VÉRIFIÉE (seule débitée). À défaut, la
+ * meilleure valeur non vérifiée est rendue gratuitement avec son statut ; une valeur refusée
+ * (adresse inexistante ou jetable) n'est jamais rendue.
+ */
 async function cascade(
   deps: TableDeps,
   orgId: string,
@@ -542,6 +564,8 @@ async function cascade(
   values: Record<string, string>,
 ): Promise<Found> {
   const target = fieldOf(column.name) ?? 'email';
+  const verify = deps.verify ?? defaultVerify;
+  let fallback: Found | null = null;
   for (const provider of (column.config as { providers?: string[] }).providers ?? []) {
     if (provider !== 'scoutra_index' && provider !== 'website') continue;
     const input = {
@@ -553,26 +577,38 @@ async function cascade(
     };
     const r = await enrichCompany(
       deps.db,
-      { orgId, senderCountry, hashKey: deps.hashKey, readSite: deps.readSite },
+      { orgId, senderCountry, hashKey: deps.hashKey, readSite: deps.readSite, verify },
       input as never,
     );
-    const from = provider === 'website' ? r.website : r.company;
-    const value =
-      target === 'phone'
-        ? from?.phones[0]
-        : target === 'website'
-          ? r.company?.website
-          : from?.emails[0];
-    // Arrêt au premier résultat ; les adresses trouvées restent « non vérifiées ».
-    if (value)
-      return {
-        value,
+    if (target === 'website') {
+      const value = r.company?.website;
+      if (value)
+        return { value, source: provider, state: 'done', costMc: CASCADE_PROVIDERS[provider] };
+      continue;
+    }
+    const checks =
+      provider === 'website'
+        ? (r.website?.checks ?? [])
+        : await checkContacts(
+            { emails: r.company?.emails ?? [], phones: r.company?.phones ?? [] },
+            values.country,
+            verify,
+          );
+    const channel = target === 'phone' ? 'phone' : 'email';
+    for (const c of checks) {
+      if (c.channel !== channel || c.level === 'invalid') continue;
+      const found: Found = {
+        value: c.value,
         source: provider,
-        state: target === 'website' ? 'done' : 'unverified',
-        costMc: CASCADE_PROVIDERS[provider],
+        state: STATE_OF[c.level],
+        costMc: c.level === 'verified' ? CASCADE_PROVIDERS[provider] : 0,
       };
+      if (c.level === 'verified') return found;
+      if (!fallback || (c.level === 'probable' && fallback.state === 'unverified'))
+        fallback = found;
+    }
   }
-  return { value: null, source: null, state: 'not_found', costMc: 0 };
+  return fallback ?? { value: null, source: null, state: 'not_found', costMc: 0 };
 }
 
 /** Refus d'un appel IA : garde-fou de coût réel ou plafond du jour (revue M4). */

@@ -1,4 +1,3 @@
-import { promises as dns } from 'node:dns';
 import type { LlmClient } from '@scoutra/ai';
 import type { VerifyDeps } from '@scoutra/agents';
 import { PLATFORM_KEYS, type AgentsEnv } from '@scoutra/config';
@@ -13,6 +12,7 @@ import {
 import { SlidingWindowLimiter, type ScoutraMode } from '@scoutra/core';
 import { decodeMasterKey, decryptSecret, keyringFromEnv, type Keyring } from '@scoutra/crypto';
 import { isNull, schema, withTenant, type Database } from '@scoutra/db';
+import { verifyDepsFrom } from '@scoutra/platform';
 import type { Boss } from '@scoutra/queue';
 import { orgPlaceIndex } from './place-index';
 
@@ -84,28 +84,7 @@ export function createCampaignDeps(o: {
       const k = PLATFORM_KEYS[p];
       return k ? (o.env[k] as string | undefined) : undefined;
     },
-    verify: {
-      resolveMx: async (d) => (await dns.resolveMx(d)).map((m) => m.exchange),
-      ...(reacherUrl
-        ? {
-            reacher: async (email: string) => {
-              const res = await http.internal(`${reacherUrl.replace(/\/$/, '')}/v0/check_email`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ to_email: email }),
-                timeoutMs: 30_000,
-              });
-              const r = res.json<{ is_reachable?: string }>();
-              const map: Record<string, 'safe' | 'invalid' | 'risky' | 'unknown'> = {
-                safe: 'safe',
-                invalid: 'invalid',
-                risky: 'risky',
-              };
-              return map[r.is_reachable ?? ''] ?? 'unknown';
-            },
-          }
-        : {}),
-    },
+    verify: verifyDepsFrom(reacherUrl, { http }),
     now: () => new Date(),
   };
 }

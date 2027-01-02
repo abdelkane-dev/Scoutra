@@ -2,6 +2,7 @@
  * Enrichissement en masse asynchrone : un travail et ses lignes (RLS), traité par lots par le
  * worker. Débit ligne par ligne (idempotent) ; solde épuisé : travail arrêté net.
  */
+import type { VerifyDeps } from '@scoutra/agents';
 import { AppError, isAppError } from '@scoutra/core';
 import { decryptSecret, encryptSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
 import {
@@ -200,6 +201,7 @@ export async function runBulkBatch(
     keyring: Keyring;
     hashKey: Buffer;
     readSite?: SiteReader;
+    verify?: VerifyDeps;
   },
   orgId: string,
   jobId: string,
@@ -240,6 +242,7 @@ export async function runBulkBatch(
             senderCountry: loaded.country,
             hashKey: deps.hashKey,
             readSite: deps.readSite,
+            verify: deps.verify,
           },
           item.input as EnrichInput,
         );

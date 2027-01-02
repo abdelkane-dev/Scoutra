@@ -67,6 +67,7 @@ const STATE_ICON: Record<CellState, LucideIcon> = {
   not_found: X,
   error: AlertCircle,
   unverified: TriangleAlert,
+  probable: TriangleAlert,
 };
 /** Raisons renvoyées par le serveur dans `source` quand une cellule n'a pas été remplie. */
 const CELL_REASONS = ['daily_cap', 'cost_guard', 'individual', 'insufficient_credits'] as const;
@@ -80,6 +81,7 @@ const STATE_TONE: Record<CellState, string> = {
   not_found: 'text-ink-3',
   error: 'text-bad',
   unverified: 'text-warn',
+  probable: 'text-warn',
 };
 
 /* ----------------------------------- Liste ----------------------------------- */
@@ -268,9 +270,9 @@ function Cell({ cell, showCost }: { cell?: TableCell; showCost: boolean }) {
     ? t(`v2.tables.cellReason.${reason}.short`)
     : t(`v2.tables.cellState.${state}`);
   const content =
-    state === 'done' || state === 'unverified' ? (
+    state === 'done' || state === 'unverified' || state === 'probable' ? (
       <span className="flex min-w-0 items-center gap-1.5">
-        {state === 'unverified' ? (
+        {state === 'unverified' || state === 'probable' ? (
           <Icon
             className={cn('size-3.5 shrink-0', STATE_TONE[state])}
             strokeWidth={2}

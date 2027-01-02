@@ -141,6 +141,11 @@ export async function scrubResult(
     const phones = x.phones.filter((v) => !sup.contact('phone', v));
     touched ||= emails.length !== x.emails.length || phones.length !== x.phones.length;
     Object.assign(x, { emails, phones });
+    const checked = x as { checks?: { value: string }[] };
+    if (checked.checks)
+      checked.checks = checked.checks.filter(
+        (c) => emails.includes(c.value) || phones.includes(c.value),
+      );
   }
   return { gone: false, touched };
 }

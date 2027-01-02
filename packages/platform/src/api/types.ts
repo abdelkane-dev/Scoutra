@@ -1,3 +1,4 @@
+import type { VerifyDeps } from '@scoutra/agents';
 import type { Action } from '@scoutra/auth/access';
 import type { OrgRole } from '@scoutra/core';
 import type { Keyring } from '@scoutra/crypto';
@@ -20,6 +21,8 @@ export interface PlatformDeps {
     countryCode: string,
   ) => Promise<'valid' | 'grace' | 'read_only' | 'invalid'>;
   readSite?: SiteReader;
+  /** Vérification des coordonnées (MX, Reacher si configuré). */
+  verify?: VerifyDeps;
 }
 
 /** Appelant authentifié par une clé d'API. */

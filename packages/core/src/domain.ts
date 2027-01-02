@@ -122,6 +122,21 @@ export const VERIFICATION_STATUSES = [
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
 /**
+ * Niveau public d'une coordonnée. `verified` : seule valeur débitée au plein tarif (email accepté
+ * par le serveur destinataire ; téléphone au format contrôlé). `probable` : domaine « catch-all »
+ * qui accepte toute adresse, sans confirmation possible. `unverified` : non testée (MX seul,
+ * messagerie grand public, réponse incertaine). `invalid` : refusée ou jetable.
+ */
+export const VERIFICATION_LEVELS = ['verified', 'probable', 'unverified', 'invalid'] as const;
+export type VerificationLevel = (typeof VERIFICATION_LEVELS)[number];
+export function verificationLevel(status: string): VerificationLevel {
+  if (status === 'valid') return 'verified';
+  if (status === 'accept_all') return 'probable';
+  if (status === 'invalid' || status === 'disposable') return 'invalid';
+  return 'unverified';
+}
+
+/**
  * Rôles d'une organisation (décision du 22/11/2026). Ce n'est PAS une hiérarchie linéaire :
  * `billing` ne voit que la facturation, `viewer` ne fait que lire. Les permissions effectives
  * sont définies par la matrice de @scoutra/auth (access.ts), à refus par défaut.

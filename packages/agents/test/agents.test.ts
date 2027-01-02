@@ -5,6 +5,7 @@ import { evaluate } from '@scoutra/compliance';
 import { selectConnectors, type RawCandidate } from '@scoutra/connectors';
 import type { TargetSpec } from '@scoutra/core';
 import {
+  checkContacts,
   computeBaseScore,
   dedupeKey,
   draftMessage,
@@ -550,5 +551,35 @@ describe('liens des brouillons : domaines nus et adresses (audit B8)', () => {
     expect(r.text).not.toContain('mauvais.net');
     expect(r.text).toContain('acme.sn/offre');
     expect(r.text).toContain('moi@acme.sn');
+  });
+});
+
+describe('niveaux de vérification', () => {
+  const mx = { resolveMx: async () => ['mx'] };
+  it('seul le SMTP accepté est « vérifié » ; catch-all « probable » ; MX seul « non vérifié »', async () => {
+    const level = async (reacher?: 'safe' | 'catch_all' | 'risky' | 'invalid') =>
+      (
+        await checkContacts(
+          { emails: ['a@exemple.sn'], phones: [] },
+          'SN',
+          reacher ? { ...mx, reacher: async () => reacher } : mx,
+        )
+      )[0]!.level;
+    expect(await level('safe')).toBe('verified');
+    expect(await level('catch_all')).toBe('probable');
+    expect(await level('risky')).toBe('unverified');
+    expect(await level('invalid')).toBe('invalid');
+    expect(await level()).toBe('unverified');
+  });
+  it('jetables (liste CC0) refusés, sous-domaines compris ; téléphone au format', async () => {
+    const r = await checkContacts(
+      {
+        emails: ['a@mailinator.com', 'b@x.yopmail.com'],
+        phones: ['+221 77 123 45 67', '12'],
+      },
+      'SN',
+      mx,
+    );
+    expect(r.map((c) => c.level)).toEqual(['invalid', 'invalid', 'verified', 'unverified']);
   });
 });

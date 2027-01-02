@@ -47,6 +47,7 @@ describe.skipIf(!info.available)('tables d’enrichissement', () => {
       keyring,
       hashKey,
       llm: mockLlmClient(() => ({ answer: null, evidence: null })),
+      verify: { resolveMx: async () => ['mx.example.org'] },
       readSite: async (domain) =>
         domain === 'a.example.org'
           ? {
@@ -119,7 +120,8 @@ describe.skipIf(!info.available)('tables d’enrichissement', () => {
       columnId: column.id,
     });
     expect(await runTableBatch(deps, O.orgId, column.id)).toBe('done');
-    expect(await T((tx) => walletBalanceMc(tx, O.orgId))).toBe(before - 1000);
+    // MX seul : « non vérifié », rendu gratuitement.
+    expect(await T((tx) => walletBalanceMc(tx, O.orgId))).toBe(before);
     const view = await T((tx) =>
       getTable(tx, { orgId: O.orgId, keyring, hashKey, ownerOnly: null }, table.id),
     );
@@ -128,5 +130,43 @@ describe.skipIf(!info.available)('tables d’enrichissement', () => {
     expect(cells.find((c) => c.value)!.value).toBe('contact@a.example.org');
     const raw = await T((tx) => tx.select().from(schema.tableCells));
     expect(JSON.stringify(raw)).not.toContain('contact@a');
+  });
+
+  it('seule une valeur vérifiée est débitée ; catch-all « probable » gratuit', async () => {
+    const T = <R>(fn: Parameters<typeof withTenant<R>>[2]) => withTenant(h.app.db, O, fn);
+    const who = { ...O, ownerOnly: null };
+    for (const [answer, state, debit] of [
+      ['catch_all', 'probable', 0],
+      ['safe', 'done', 1000],
+      ['invalid', 'not_found', 0],
+    ] as const) {
+      const table = await T((tx) =>
+        createTable(tx, who, { name: answer, source: { type: 'prospects' } }),
+      );
+      const column = await T((tx) =>
+        addColumn(
+          tx,
+          who,
+          table.id,
+          columnInputSchema.parse({
+            name: 'Email',
+            kind: 'cascade',
+            config: { providers: ['website'] },
+          }),
+        ),
+      );
+      const before = await T((tx) => walletBalanceMc(tx, O.orgId));
+      await runColumn(h.app.db, async () => boss, { ...who, mode: 'saas' }, table.id, {
+        columnId: column.id,
+      });
+      const verify = { ...deps.verify!, reacher: async () => answer };
+      await runTableBatch({ ...deps, verify }, O.orgId, column.id);
+      expect(await T((tx) => walletBalanceMc(tx, O.orgId))).toBe(before - debit);
+      const view = await T((tx) =>
+        getTable(tx, { orgId: O.orgId, keyring, hashKey, ownerOnly: null }, table.id),
+      );
+      const states = view.rows.map((r) => (r.cells[column.id] as { state: string }).state);
+      expect(states).toContain(state);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { DISPOSABLE_DOMAINS } from '@scoutra/core';
+import { isDisposableEmail, verificationLevel, type VerificationLevel } from '@scoutra/core';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import type { VerificationStatus } from '@scoutra/core';
 
@@ -57,7 +57,7 @@ export async function verifyEmail(raw: string, deps: VerifyDeps): Promise<EmailC
     syntax,
     mx: null,
     smtp: null,
-    disposable: DISPOSABLE_DOMAINS.has(domain),
+    disposable: !!domain && isDisposableEmail(normalized),
     webmail: WEBMAIL.has(domain),
   };
   if (!syntax) return { ...base, status: 'invalid', checks };
@@ -125,4 +125,32 @@ export function phoneForms(raw: string, country?: string | null): string[] {
   const p = parsePhoneNumberFromString(e164);
   if (p) forms.push(basicPhone(p.formatNational()));
   return [...new Set(forms.filter(Boolean))];
+}
+
+export interface ContactCheck {
+  channel: 'email' | 'phone';
+  value: string;
+  level: VerificationLevel;
+}
+
+/** Niveau de chaque coordonnée : email testé (MX, SMTP si disponible), téléphone au format. */
+export async function checkContacts(
+  found: { emails: readonly string[]; phones: readonly string[] },
+  country: string | null | undefined,
+  deps: VerifyDeps,
+): Promise<ContactCheck[]> {
+  const out: ContactCheck[] = [];
+  for (const value of found.emails.slice(0, 5))
+    out.push({
+      channel: 'email',
+      value,
+      level: verificationLevel((await verifyEmail(value, deps)).status),
+    });
+  for (const value of found.phones.slice(0, 5))
+    out.push({
+      channel: 'phone',
+      value,
+      level: verifyPhone(value, country ?? '').valid ? 'verified' : 'unverified',
+    });
+  return out;
 }

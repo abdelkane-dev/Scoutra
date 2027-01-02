@@ -51,7 +51,11 @@ export async function registerPlatformWorkers(
     { localConcurrency: 4 },
   );
   await workTenant(boss, db, bulkRunJob, async (p) => {
-    const r = await runBulkBatch({ db, mode, keyring, hashKey }, p.organizationId, p.jobId);
+    const r = await runBulkBatch(
+      { db, mode, keyring, hashKey, verify: deps.verify },
+      p.organizationId,
+      p.jobId,
+    );
     return r === 'more' ? new Deferred(1) : r;
   });
   await workTenant(boss, db, missionRunJob, (p) =>
@@ -59,7 +63,7 @@ export async function registerPlatformWorkers(
   );
   await workTenant(boss, db, tableRunJob, async (p) => {
     const r = await runTableBatch(
-      { db, mode, keyring, hashKey, llm: deps.llm },
+      { db, mode, keyring, hashKey, llm: deps.llm, verify: deps.verify },
       p.organizationId,
       p.columnId,
     );

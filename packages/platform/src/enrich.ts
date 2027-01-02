@@ -3,6 +3,7 @@
  * du site public sur demande (`deep`, 1 crédit si des coordonnées autorisées sont trouvées).
  * Rien trouvé : rien débité.
  */
+import { checkContacts, type ContactCheck, type VerifyDeps } from '@scoutra/agents';
 import { allowedChannels } from '@scoutra/compliance';
 import {
   createHttpClient,
@@ -16,6 +17,7 @@ import { placesByDomain, searchPlaces, withTenant, type Database } from '@scoutr
 import { z } from 'zod';
 import { COSTS_MC } from './billing';
 import { fullRecord, suppressionFor } from './index-service';
+import { verifyDepsFrom } from './verify';
 
 export const enrichInputSchema = z
   .object({
@@ -42,6 +44,8 @@ export const readPublicSite: SiteReader = (domain) =>
     now: () => new Date(),
   });
 
+const defaultVerify = verifyDepsFrom(undefined);
+
 export interface EnrichResult {
   matched: boolean;
   company: ReturnType<typeof fullRecord> | null;
@@ -53,6 +57,8 @@ export interface EnrichResult {
     phones: string[];
     signals: string[];
     attribution: string | null;
+    /** Statut de vérification de chaque coordonnée du site. */
+    checks: ContactCheck[];
   } | null;
   /** Coût à débiter pour ce résultat, en millicrédits. */
   costMc: number;
@@ -65,6 +71,8 @@ export async function enrichCompany(
     senderCountry: string;
     hashKey: Buffer;
     readSite?: SiteReader;
+    /** MX seul par défaut (rien n'est alors déclaré « vérifié » pour un email). */
+    verify?: VerifyDeps;
   },
   input: EnrichInput,
 ): Promise<EnrichResult> {
@@ -114,9 +122,12 @@ export async function enrichCompany(
       phones: allowed.has('phone') ? site.phones.filter((p) => !sup.contact('phone', p)) : [],
       signals: site.signals.map((s) => s.key),
       attribution: rightsFor('website').attribution,
+      checks: [],
     };
+    website.checks = await checkContacts(website, country, o.verify ?? defaultVerify);
   }
-  const found = !!website && website.emails.length + website.phones.length > 0;
+  // Plein tarif seulement pour une coordonnée vérifiée ; sinon tarif de la fiche d'index.
+  const found = !!website?.checks.some((c) => c.level === 'verified');
   return {
     matched: !!company || !!website,
     company,

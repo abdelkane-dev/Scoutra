@@ -8,3 +8,6 @@ Crawl4AI project (https://github.com/unclecode/crawl4ai). Licence Apache-2.0 ave
 d'attribution.
 
 Reacher (check-if-email-exists), https://github.com/reacherhq/check-if-email-exists — licence MIT.
+
+Liste des domaines d'emails jetables, https://github.com/disposable-email-domains/disposable-email-domains
+— CC0-1.0 (domaine public), copiée dans packages/core/src/disposable-domains.generated.ts.

@@ -218,7 +218,7 @@ export interface Delivery {
 }
 
 export type CellState =
-  'empty' | 'queued' | 'running' | 'done' | 'not_found' | 'error' | 'unverified';
+  'empty' | 'queued' | 'running' | 'done' | 'not_found' | 'error' | 'unverified' | 'probable';
 export interface TableColumn {
   id: string;
   name: string;

@@ -1047,3 +1047,34 @@ webhook : `message.approved`, `message.sent`, `meeting.booked`, `task.due`.
 `suppress` : retrait d'une personne après opposition ou effacement (`manual_action_required` : à
 terminer dans l'outil).
 
+
+## Qualité des données
+
+### Statut de vérification
+
+Chaque coordonnée a un niveau : `verified` (email accepté par le serveur destinataire, test SMTP
+Reacher ; téléphone au format contrôlé), `probable` (domaine « catch-all » : aucune confirmation
+possible), `unverified` (MX seul, messagerie grand public, réponse incertaine), `invalid` (refusée
+ou jetable : jamais livrée). Le test SMTP exige `SCOUTRA_REACHER_URL` **et** le port 25 sortant :
+sans eux aucun email n'est déclaré vérifié.
+
+**Aucune adresse n'est devinée** (pas de permutation `prenom.nom@`) : seules les adresses publiées
+par une source sont retenues. La CNIL n'admet les adresses professionnelles reconstituées sur
+intérêt légitime que sous conditions
+(https://cnil.fr/fr/reconstitution-adresses-professionnelles-quel-cadre, 16/10/2026).
+
+Les domaines jetables viennent de la liste CC0 `disposable-email-domains` embarquée dans le code
+(`node scripts/update-disposable-domains.mjs <liste> <sha>` pour la mettre à jour).
+
+### Débits : seulement le vérifié
+
+| Consommation | Coordonnée vérifiée | Seulement « non vérifié » / « probable » |
+|---|---|---|
+| Colonne « cascade » d'une table | prix du fournisseur | **0** (valeur rendue avec son statut) |
+| `POST /companies/enrich`, enrichissement en masse (`deep`) | 1 crédit | 0,1 crédit si la fiche d'index est trouvée, sinon 0 |
+| Prospect livré par une recherche | plein tarif | **moitié** si son seul moyen direct est un email non vérifié ; plein tarif sinon |
+
+La cascade essaie les fournisseurs dans l'ordre et s'arrête à la première valeur vérifiée.
+États d'une cellule : `done` (vérifiée), `probable`, `unverified`, `not_found`, `error`.
+`website.checks` (`[{ channel, value, level }]`) donne le statut de chaque coordonnée d'un
+enrichissement.
