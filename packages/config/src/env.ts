@@ -46,6 +46,7 @@ const baseSchema = z.object({
     .regex(/^\d+:[A-Za-z0-9+/=]+$/)
     .optional(),
   SCOUTRA_HASH_KEY: base64Key,
+  /** Absent en mode licence : accès métier fermé, écran « licence requise » (docs/licence.md). */
   SCOUTRA_LICENSE_TOKEN: z.string().max(4096).optional(),
   SCOUTRA_LICENSE_PUBLIC_KEYS: z.string().optional(),
 });
@@ -160,13 +161,6 @@ export const webEnvSchema = baseSchema
         code: 'custom',
         path: ['SCOUTRA_ENFORCE_ADMIN_2FA'],
         message: 'false interdit en production (recette uniquement)',
-      });
-    }
-    if (env.SCOUTRA_MODE === 'license' && !env.SCOUTRA_LICENSE_TOKEN) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['SCOUTRA_LICENSE_TOKEN'],
-        message: 'obligatoire en mode licence',
       });
     }
   });

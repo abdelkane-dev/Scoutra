@@ -182,6 +182,18 @@ describe.skipIf(!info.available)('Better Auth (Postgres réel)', () => {
     expect(await authDb.db.select().from(schema.trialClaims)).not.toHaveLength(0);
   });
 
+  it('reconnexion : l’organisation de l’utilisateur redevient active', async () => {
+    const [u] = await authDb.db
+      .select({ email: schema.users.email })
+      .from(schema.users)
+      .innerJoin(schema.members, eq(schema.members.userId, schema.users.id))
+      .where(eq(schema.members.organizationId, orgId));
+    const session = await auth.api.getSession({ headers: await signIn(u!.email) });
+    expect((session!.session as { activeOrganizationId?: string }).activeOrganizationId).toBe(
+      orgId,
+    );
+  });
+
   it('constat 4 (étape 2) : essai réservé à la première organisation, non falsifiable', async () => {
     const org2 = await auth.api.createOrganization({
       headers: H.owner,

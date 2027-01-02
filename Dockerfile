@@ -9,6 +9,9 @@ WORKDIR /repo
 COPY . .
 # Scripts d'installation bloqués par défaut (pnpm 10), lockfile figé.
 RUN pnpm install --frozen-lockfile
+# Licence auto-hébergée : clés PUBLIQUES inscrites dans l'application (docs/licence.md).
+ARG SCOUTRA_LICENSE_BUILD_KEYS=""
+RUN node scripts/embed-license-keys.mjs
 RUN pnpm --filter @scoutra/web build && pnpm --filter @scoutra/worker build
 
 # --- Application web (Next.js standalone) ---

@@ -114,6 +114,61 @@ export const uiEn: Widen<typeof uiFr> = {
     finalTitle: 'Describe your next target. The agents handle the rest.',
   },
   live: { done: 'Done', run: 'Working…', wait: 'Waiting' },
+  licenseRequired: {
+    title: 'Licence required',
+    lede: 'Send these details to your vendor, then put the licence you receive in SCOUTRA_LICENSE_TOKEN and restart the application. Your data is kept.',
+    org: 'Organization',
+    orgId: 'Organization identifier',
+    country: 'Country',
+    users: 'Current users',
+    retry: 'I have installed the licence',
+    reasons: {
+      format: 'No readable licence is installed (missing, altered or signed with another key).',
+      not_yet_valid: 'The installed licence is not valid yet.',
+      country_mismatch: 'The installed licence does not cover this organization’s country.',
+      org_mismatch: 'The installed licence was issued for another organization.',
+      expired_grace: 'The licence has expired.',
+      expired: 'The licence has expired.',
+      max_users_exceeded: 'The licence does not cover that many users.',
+    },
+  },
+  licenseHelp: {
+    title: 'Country licences',
+    lede: 'Sell Scoutra installed at the customer’s. Everything happens on your computer: this page is only a reminder.',
+    warning:
+      'The private key (.key) never leaves your computer and its backup. Never put it on a server, in the repository or in a message.',
+    steps: {
+      keys: {
+        title: 'Create your key pair (once)',
+        body: 'Back the folder up on an encrypted USB stick kept elsewhere. Without the private key you can no longer issue licences.',
+      },
+      build: {
+        title: 'Build the customer image',
+        body: 'Only the public key (.pub) is given to the build. An image built this way ignores any key added by the customer.',
+      },
+      collect: {
+        title: 'Ask the customer for the identifier',
+        body: 'After sign-up, the “Licence required” screen shows the organization identifier, country and number of users.',
+      },
+      sign: {
+        title: 'Sign the licence',
+        body: 'The country must be the organization’s. --days sets the expiry; a 30-day grace period follows.',
+      },
+      deliver: {
+        title: 'Deliver the licence',
+        body: 'Send the token to the customer (it is not a signing secret). They put it in SCOUTRA_LICENSE_TOKEN and restart. Record the invoice, identifier and end date.',
+      },
+      renew: {
+        title: 'Renew',
+        body: 'Once paid, sign a new token with the same command; the customer replaces the old one. Without renewal: read-only after the grace period, nothing is deleted.',
+      },
+      rotate: {
+        title: 'Revoke by rotating keys',
+        body: 'Checks are offline: a token cannot be cut remotely. Create a key with a new kid, build the new image without the old one and re-issue the licences in good standing.',
+      },
+    },
+    more: 'Full guide: docs/licence.md in the repository.',
+  },
   operator: {
     badge: 'Platform',
     backToApp: 'Back to the app',
@@ -122,6 +177,7 @@ export const uiEn: Widen<typeof uiFr> = {
       orgs: 'Organizations',
       health: 'Health',
       audit: 'Log',
+      licenses: 'Licences',
     },
     orgsTitle: 'Customer organizations',
     orgsLede: 'Usage, credits and status of each organization. No prospect data is visible here.',

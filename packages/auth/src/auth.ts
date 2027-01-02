@@ -424,19 +424,33 @@ export function createAuth({
           },
           before: async (session, context) => {
             const path = context?.path ?? '';
-            if (TOTP_PATHS.has(path)) return { data: { mfaVerifiedAt: new Date() } };
+            // Reconnexion : la plus ancienne adhésion redevient l'organisation active (le rôle
+            // reste relu en base à chaque requête).
+            const [membership] = await authDb
+              .select({ organizationId: schema.members.organizationId })
+              .from(schema.members)
+              .where(eq(schema.members.userId, session.userId))
+              .orderBy(schema.members.createdAt)
+              .limit(1);
+            const activeOrganizationId =
+              (session as { activeOrganizationId?: string | null }).activeOrganizationId ??
+              membership?.organizationId ??
+              null;
+            if (TOTP_PATHS.has(path))
+              return { data: { mfaVerifiedAt: new Date(), activeOrganizationId } };
             const [u] = await authDb
               .select({ twoFactor: schema.users.twoFactorEnabled })
               .from(schema.users)
               .where(eq(schema.users.id, session.userId))
               .limit(1);
-            if (!u?.twoFactor) return { data: { mfaVerifiedAt: null } };
+            if (!u?.twoFactor) return { data: { mfaVerifiedAt: null, activeOrganizationId } };
             if (!PASSWORD_PATHS.has(path)) deny('two_factor_required');
             // Changement de mot de passe : la nouvelle session garde la vérification de l'actuelle.
             const current = context?.context.session?.session as
               { mfaVerifiedAt?: Date | null } | undefined;
             return {
               data: {
+                activeOrganizationId,
                 mfaVerifiedAt:
                   path === '/change-password' ? (current?.mfaVerifiedAt ?? null) : null,
               },

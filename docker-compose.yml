@@ -97,7 +97,11 @@ services:
     mem_limit: 1g
 
   web:
-    build: { context: ., target: web }
+    build:
+      context: .
+      target: web
+      args:
+        SCOUTRA_LICENSE_BUILD_KEYS: ${SCOUTRA_LICENSE_BUILD_KEYS:-}
     <<: *hardened
     user: node
     environment:

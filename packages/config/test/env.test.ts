@@ -50,9 +50,10 @@ describe('validation de l’environnement', () => {
     ).toThrow(/GOOGLE/);
   });
 
-  it('HTTPS obligatoire en production, licence obligatoire en mode licence', () => {
+  it('HTTPS obligatoire en production ; mode licence sans jeton : démarrage permis', () => {
     expect(() => loadEnv(webEnvSchema, { ...valid(), NODE_ENV: 'production' })).toThrow(/HTTPS/);
-    expect(() => loadEnv(webEnvSchema, { ...valid(), SCOUTRA_MODE: 'license' })).toThrow(/LICENSE/);
+    // Sans jeton, l'instance démarre (écran « licence requise ») : l'accès reste fermé.
+    expect(() => loadEnv(webEnvSchema, { ...valid(), SCOUTRA_MODE: 'license' })).not.toThrow();
   });
 
   it('proxys de confiance et 2FA (constats 4 et 5)', () => {

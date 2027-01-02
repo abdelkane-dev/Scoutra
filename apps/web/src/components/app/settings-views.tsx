@@ -813,6 +813,11 @@ export function LicenseSettings() {
           {t(`prefs.license.statuses.${status}` as MessageKey)}
         </Status>
       </Row>
+      {app.mode === 'license' ? (
+        <Row label={t('prefs.license.orgId')}>
+          <p className="text-copy-14 [overflow-wrap:anywhere]">{app.org.id}</p>
+        </Row>
+      ) : null}
       <Row label={t('prefs.license.country')}>
         <p className="text-copy-14">
           {fmt.country(app.org.countryCode)} ({app.org.countryCode})

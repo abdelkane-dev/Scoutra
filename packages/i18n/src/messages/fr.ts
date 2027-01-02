@@ -1529,6 +1529,7 @@ export const fr = {
         read_only: 'Lecture seule',
         invalid: 'Invalide',
       },
+      orgId: 'Identifiant de l’organisation',
       country: 'Pays couvert',
       users: 'Utilisateurs',
       expires: 'Expiration',

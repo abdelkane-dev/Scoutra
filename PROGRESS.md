@@ -105,3 +105,11 @@ B2, B3, B6, B12, B16, B17.
 - [ ] Effacement : un nom écrit autrement (diminutif, faute) dans un texte libre se traite à la main
 - [ ] La purge de conservation (durées légales) ne demande pas le retrait aux outils connectés (ce n'est pas une opposition)
 - [ ] Nombre de variables d'un modèle WhatsApp non lu chez Meta (saisie libre, une par ligne)
+
+## Vendre pendant la bêta (janvier 2027)
+
+- [x] Console opérateur : formule attribuée, renouvelée ou résiliée à la main (virement, facture), mêmes événements de facturation qu'un prestataire, mensualités ouvertes par le worker, visible dans Facturation (migration 0036)
+- [x] Licence pays : clé publique inscrite à la construction, écran « licence requise », aide opérateur, docs/licence.md, test de bout en bout
+- [x] Corrigé : après reconnexion, l'organisation active n'était pas restaurée (écran « Créer votre organisation »)
+- [ ] À faire par le porteur : générer sa paire de clés sur son ordinateur et la sauvegarder hors ligne ; modèle de facture et contrat de licence (juriste)
+- [ ] Limite : en mode licence expirée, les missions programmées continuent de tourner dans le worker

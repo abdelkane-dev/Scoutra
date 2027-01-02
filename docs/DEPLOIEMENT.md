@@ -99,7 +99,7 @@ docker compose up -d
 
 ### 5 bis. Te donner la console opérateur (mode SaaS)
 
-La console `/operator` (organisations, crédits, suspension, santé) demande un compte **avec mot de
+La console `/operator` (organisations, formules, crédits, suspension, santé) demande un compte **avec mot de
 passe** (pas de connexion Google) et la double authentification activée.
 
 ```bash
@@ -159,31 +159,44 @@ cd /opt/scoutra && git pull && docker compose up -d --build
 
 ## C. Mode licence (client qui installe chez lui)
 
-Sur **ton ordinateur** (jamais sur le serveur du client) :
-
-```bash
-pnpm install
-pnpm license keygen --out ~/scoutra-cles      # clé privée hors du dépôt, à garder secrète
-```
-
-Puis ajoute la clé publique obtenue dans `packages/license/src/keys.ts` (ou demande-le moi dans une prochaine session), et signe une licence par client :
-
-```bash
-pnpm license sign --help                        # pays, organisation, utilisateurs, expiration
-```
-
-Le client suit la partie B avec `SCOUTRA_MODE=license`, `SCOUTRA_LICENSE_TOKEN=<sa licence>` et **ses propres** clés IA et de recherche.
+Guide complet (vendeur et client) : [`docs/licence.md`](licence.md). Résumé : vous générez une paire
+de clés sur **votre** ordinateur (`pnpm -s license keygen`), construisez l'image avec la clé
+**publique** (`SCOUTRA_LICENSE_BUILD_KEYS`), puis signez une licence par client
+(`pnpm -s license sign`).
 
 ---
 
-## D. Ce qui manque encore avant d'encaisser de l'argent
+## D. Vendre pendant la bêta (sans prestataire de paiement)
 
-1. **Paiement par carte** : module prêt, mais aucun prestataire branché. Il faut une structure juridique acceptée par un prestataire de cartes (ex. société créée via Stripe Atlas, ou prestataire acceptant le Mali). D'ici là : bêta gratuite (100 crédits d'essai offerts automatiquement).
+Vous pouvez encaisser par **virement** (ou tout autre moyen traçable) sur facture, puis attribuer la
+formule à la main.
+
+1. Le client crée son compte et son organisation (formule Gratuit + essai).
+2. Vous lui envoyez une **facture** numérotée (montant, formule, période, coordonnées de virement).
+   Vérifiez avec un comptable les mentions obligatoires et la TVA de votre pays.
+3. Quand l'argent est **reçu** (pas sur simple avis), ouvrez `/operator`, cliquez sur
+   l'organisation, puis **Formule** : formule, date de début, nombre de mois, référence de facture,
+   motif.
+4. Le client voit sa formule, sa date de fin et la référence dans Paramètres > Facturation.
+5. Les crédits sont ouverts mois par mois par le worker, jusqu'à la date de fin ; la formule revient
+   ensuite au Gratuit toute seule. Aucune relance automatique : notez les échéances.
+6. Renouvellement : nouvelle facture, puis **Formule > Renouveler**. Impayé ou remboursement :
+   **Formule > Résilier** (immédiat : les crédits de forfait restants sont retirés).
+
+Chaque action est journalisée (journal opérateur et audit de l'organisation). Vous ne pouvez pas
+attribuer une formule à une organisation dont vous êtes membre. Les packs de crédits se vendent de la
+même façon avec **Octroyer des crédits** (motif = référence de facture).
+
+---
+
+## E. Ce qui manque encore avant d'encaisser de l'argent
+
+1. **Paiement par carte** : module prêt, mais aucun prestataire branché. Il faut une structure juridique acceptée par un prestataire de cartes (ex. société créée via Stripe Atlas, ou prestataire acceptant le Mali). D'ici là : vente sur facture (partie D) et essai de 100 crédits offert.
 2. **Contrats** : CGU/CGV, licence, accord de traitement des données, politique de confidentialité (pages présentes, marquées « à rédiger »). À faire relire par un avocat.
 3. **Proxy de sortie filtrant** (sécurité réseau du worker) et **Crawl4AI** : recommandés avant l'ouverture à grande échelle.
 4. **Règles juridiques par pays** : à faire valider par un juriste.
 
-## E. En cas de problème
+## F. En cas de problème
 
 ```bash
 docker compose ps                     # état des services
