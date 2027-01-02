@@ -506,6 +506,7 @@ interface BillingOverview {
     periodStart: string;
     periodEnd: string;
     renewsOn: string | null;
+    portal?: boolean;
     offline?: boolean;
     endsOn?: string | null;
     ended?: boolean;
@@ -534,10 +535,45 @@ interface BillingOverview {
 /** Facturation réelle (GET /api/billing/overview). Sans prestataire : état vide honnête. */
 const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 
+/** Paiement par carte : redirige vers la page du prestataire, ou confirme un changement. */
+function useCheckout(reload: () => void) {
+  const t = useT();
+  const [busy, setBusy] = React.useState(false);
+  const pay = async (path: string, body?: Record<string, unknown>) => {
+    setBusy(true);
+    const r = await apiSend<{ url?: string; changed?: boolean }>(path, 'POST', body);
+    setBusy(false);
+    if (r.error?.reason === 'confirm_plan_change') {
+      if (window.confirm(t('prefs.billing.confirmChange')))
+        await pay(path, { ...body, confirmChange: true });
+      return;
+    }
+    if (r.error) {
+      const known = ['managed_offline', 'already_active', 'no_subscription'];
+      toast(
+        known.includes(r.error.reason ?? '')
+          ? t(`prefs.billing.refused.${r.error.reason}` as MessageKey)
+          : r.error.message || t('crm.loadError'),
+      );
+      return;
+    }
+    if (r.data?.changed) {
+      toast(t('prefs.billing.changeSent'));
+      reload();
+      return;
+    }
+    const url = safeHref(r.data?.url);
+    if (url) window.location.assign(url);
+  };
+  return { busy, pay };
+}
+
 export function BillingSettings() {
   const t = useT();
   const fmt = useFormat();
   const b = useApi<BillingOverview>('/api/billing/overview');
+  const app = useApp();
+  const checkout = useCheckout(b.reload);
   if (b.loading)
     return (
       <Panel>
@@ -556,6 +592,9 @@ export function BillingSettings() {
     );
   const d = b.data;
   if (d.mode === 'license') return <LicenseSettings />;
+  // Sans 2FA, les boutons restent visibles : le serveur explique quoi activer.
+  const canPay =
+    !!d.provider && [...app.org.permissions, ...app.org.needsTwoFactor].includes('billing:manage');
   const c = d.credits;
   const parts = c
     ? (
@@ -635,6 +674,17 @@ export function BillingSettings() {
                     {t('prefs.billing.packLine', { credits: fmt.n(p.credits) })}
                   </span>
                   <span className="text-label-14 font-semibold tnum">{fmt.money(p.priceUsd)}</span>
+                  {canPay && d.catalog ? (
+                    <Button
+                      size="sm"
+                      disabled={checkout.busy}
+                      onClick={() =>
+                        checkout.pay('/api/billing/checkout', { kind: 'pack', pack: p.code })
+                      }
+                    >
+                      {t('prefs.billing.buy')}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -710,6 +760,40 @@ export function BillingSettings() {
               ) : (
                 <p className="text-ink-3">{t('crm.noSubscription')}</p>
               )}
+              {d.subscription?.status === 'past_due' || d.subscription?.status === 'on_hold' ? (
+                <p role="alert" className="text-label-13 text-bad">
+                  {t(`prefs.billing.paymentState.${d.subscription.status}` as MessageKey)}
+                </p>
+              ) : null}
+              {canPay && d.subscription?.portal ? (
+                <Button
+                  className="mt-2 justify-self-start"
+                  disabled={checkout.busy}
+                  onClick={() => checkout.pay('/api/billing/portal')}
+                >
+                  {t('prefs.billing.manage')}
+                </Button>
+              ) : null}
+              {canPay ? (
+                <div className="mt-2 grid gap-2">
+                  {(['research', 'pipeline', 'api_scale', 'api_volume'] as const)
+                    .filter((code) => code !== d.plan?.code)
+                    .map((code) => (
+                      <Button
+                        key={code}
+                        size="sm"
+                        disabled={checkout.busy}
+                        onClick={() =>
+                          checkout.pay('/api/billing/checkout', { kind: 'plan', plan: code })
+                        }
+                      >
+                        {t('prefs.billing.choose', {
+                          plan: t(`ui.operator.planNames.${code}` as MessageKey),
+                        })}
+                      </Button>
+                    ))}
+                </div>
+              ) : null}
             </div>
           </Panel>
           <Panel>
@@ -731,7 +815,9 @@ export function BillingSettings() {
                   </p>
                 </div>
               ) : (
-                <p className="text-copy-14 text-ink-3">{t('crm.paymentSoon')}</p>
+                <p className="text-copy-14 text-ink-3">
+                  {t(d.provider ? 'prefs.billing.cardAtProvider' : 'crm.paymentSoon')}
+                </p>
               )}
             </div>
           </Panel>

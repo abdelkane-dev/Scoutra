@@ -33,6 +33,11 @@ const bool = z
   .optional()
   .transform((v) => v === 'true' || v === '1');
 
+const dodoId = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{4,100}$/)
+  .optional();
+
 const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   SCOUTRA_MODE: z.enum(['saas', 'license']).default('saas'),
@@ -117,6 +122,26 @@ export const webEnvSchema = baseSchema
       .string()
       .regex(/^[A-Za-z0-9.-]{1,64}$/)
       .optional(),
+    /**
+     * Dodo Payments (merchant of record). Désactivé tant que la clé d'API ET le secret de
+     * webhook sont absents ; mode test par défaut (docs/DEPLOIEMENT.md).
+     */
+    DODO_PAYMENTS_API_KEY: z.string().min(16).max(500).optional(),
+    DODO_PAYMENTS_WEBHOOK_KEY: z
+      .string()
+      .regex(/^(whsec_)?[A-Za-z0-9+/]{24,}={0,2}$/)
+      .optional(),
+    DODO_ENVIRONMENT: z.enum(['test', 'live']).default('test'),
+    DODO_PRODUCT_RESEARCH: dodoId,
+    DODO_PRODUCT_PIPELINE: dodoId,
+    DODO_PRODUCT_API_SCALE: dodoId,
+    DODO_PRODUCT_API_VOLUME: dodoId,
+    DODO_PRODUCT_PACK_500: dodoId,
+    DODO_PRODUCT_PACK_2500: dodoId,
+    DODO_PRODUCT_PACK_10000: dodoId,
+    DODO_ADDON_SEAT_PIPELINE: dodoId,
+    DODO_ADDON_SEAT_API_SCALE: dodoId,
+    DODO_ADDON_SEAT_API_VOLUME: dodoId,
     /** Envoi d'emails (Resend). Obligatoire en production pour vérifier les adresses. */
     RESEND_API_KEY: z.string().min(10).optional(),
     SCOUTRA_EMAIL_FROM: z.string().min(3).max(320).optional(),
@@ -127,6 +152,13 @@ export const webEnvSchema = baseSchema
         code: 'custom',
         path: ['SCOUTRA_EMAIL_FROM'],
         message: 'RESEND_API_KEY et SCOUTRA_EMAIL_FROM vont ensemble',
+      });
+    }
+    if (!!env.DODO_PAYMENTS_API_KEY !== !!env.DODO_PAYMENTS_WEBHOOK_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DODO_PAYMENTS_WEBHOOK_KEY'],
+        message: 'DODO_PAYMENTS_API_KEY et DODO_PAYMENTS_WEBHOOK_KEY vont ensemble',
       });
     }
     if (!!env.GOOGLE_CLIENT_ID !== !!env.GOOGLE_CLIENT_SECRET) {

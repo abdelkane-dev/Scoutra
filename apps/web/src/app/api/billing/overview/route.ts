@@ -42,6 +42,8 @@ export const GET = apiRoute({ action: 'billing:read' }, async ({ ctx }) => {
               (sub.provider !== 'manual' || (sub.contractEnd ?? sub.periodEnd) > sub.periodEnd)
                 ? sub.periodEnd
                 : null,
+            /** Payé par carte : portail client disponible. */
+            portal: !!sub.providerRef && sub.provider === getPaymentProvider()?.code,
             /** Facturé hors ligne (virement, facture) : fin d'engagement et référence. */
             offline: sub.provider === 'manual',
             endsOn: sub.provider === 'manual' ? sub.contractEnd : null,

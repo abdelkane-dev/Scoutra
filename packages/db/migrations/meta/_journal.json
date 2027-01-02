@@ -260,6 +260,13 @@
       "when": 1798880208156,
       "tag": "0036_manual_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798881475975,
+      "tag": "0037_subscription_on_hold",
+      "breakpoints": true
     }
   ]
 }

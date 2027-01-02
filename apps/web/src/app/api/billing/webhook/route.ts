@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { InvalidSignatureError } from '@scoutra/billing';
 import { applyBillingEvent } from '@scoutra/queue';
 import { appDb } from '@/server/db';
 import { readBounded } from '@/server/http';
@@ -28,8 +29,12 @@ export async function POST(req: NextRequest) {
   let event;
   try {
     event = await provider.parseWebhook(raw, req.headers);
-  } catch {
-    return reply(400, { error: { code: 'invalid_signature' } });
+  } catch (e) {
+    if (e instanceof InvalidSignatureError)
+      return reply(400, { error: { code: 'invalid_signature' } });
+    // Contenu inattendu ou prestataire injoignable : 500, le prestataire réessaiera.
+    console.error('[billing] événement de paiement illisible pour le moment');
+    return reply(500, { error: { code: 'internal' } });
   }
   if (!event) return reply(200, { received: true, ignored: true });
   try {

@@ -635,7 +635,7 @@ export const subscriptions = pgTable(
     ),
     check(
       'subscriptions_status_valid',
-      sql`${t.status} in ('trialing', 'active', 'past_due', 'canceled')`,
+      sql`${t.status} in ('trialing', 'active', 'past_due', 'on_hold', 'canceled')`,
     ),
   ],
 );

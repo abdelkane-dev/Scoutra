@@ -29,6 +29,8 @@ const REASONS = new Set([
   'daily_cap',
   'retry_later',
   'start_date',
+  'managed_offline',
+  'confirm_plan_change',
 ]);
 const NO_STORE = { 'cache-control': 'no-store' };
 

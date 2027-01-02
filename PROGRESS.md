@@ -111,5 +111,7 @@ B2, B3, B6, B12, B16, B17.
 - [x] Console opérateur : formule attribuée, renouvelée ou résiliée à la main (virement, facture), mêmes événements de facturation qu'un prestataire, mensualités ouvertes par le worker, visible dans Facturation (migration 0036)
 - [x] Licence pays : clé publique inscrite à la construction, écran « licence requise », aide opérateur, docs/licence.md, test de bout en bout
 - [x] Corrigé : après reconnexion, l'organisation active n'était pas restaurée (écran « Créer votre organisation »)
+- [x] Paiement par carte Dodo Payments (désactivé sans clés, mode test) : caisse, changement d'offre, portail, webhooks signés, impayé, remboursement, litige (migration 0037) ; testé avec des charges utiles simulées seulement
+- [ ] Dodo : accord écrit, compte, produits, essai réel en mode test (docs/DEPLOIEMENT.md D bis)
 - [ ] À faire par le porteur : générer sa paire de clés sur son ordinateur et la sauvegarder hors ligne ; modèle de facture et contrat de licence (juriste)
 - [ ] Limite : en mode licence expirée, les missions programmées continuent de tourner dans le worker

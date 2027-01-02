@@ -189,9 +189,52 @@ même façon avec **Octroyer des crédits** (motif = référence de facture).
 
 ---
 
+## D bis. Paiement par carte avec Dodo Payments
+
+> Avant tout paiement réel : obtenez leur **accord écrit** pour un outil de prospection (leur
+> politique interdit le « lead scraping » ; message type dans `docs/recherche/paiement-2027.md`).
+> Sans accord, restez à la vente sur facture (partie D).
+
+1. Créez un compte sur https://app.dodopayments.com (compte « Individual » ou société, pièce
+   d'identité). Publiez d'abord sur votre site les tarifs, conditions, remboursement et contact.
+2. Restez en **mode test** (interrupteur du tableau de bord).
+3. **Produits** : créez quatre abonnements mensuels en USD (Recherche 19,99 ; Pipeline 49,99 ; API
+   249 ; API 749), trois produits à paiement unique (packs 500, 2 500, 10 000 crédits) et, pour les
+   sièges en plus, un module complémentaire mensuel à 9,99 par formule Pipeline et API.
+4. **Developer > API Keys** : créez une clé de test.
+5. **Developer > Webhooks** : ajoutez l'URL `https://app.scoutra.ai/api/billing/webhook`, cochez
+   les événements `subscription.*`, `payment.succeeded`, `refund.succeeded`, `dispute.*`, puis
+   copiez le secret (`whsec_…`).
+6. Activez le portail client dans les réglages, puis renseignez `.env` :
+
+```
+DODO_PAYMENTS_API_KEY=dodo_test_...
+DODO_PAYMENTS_WEBHOOK_KEY=whsec_...
+DODO_ENVIRONMENT=test
+DODO_PRODUCT_RESEARCH=pdt_...
+DODO_PRODUCT_PIPELINE=pdt_...
+DODO_PRODUCT_API_SCALE=pdt_...
+DODO_PRODUCT_API_VOLUME=pdt_...
+DODO_PRODUCT_PACK_500=pdt_...
+DODO_PRODUCT_PACK_2500=pdt_...
+DODO_PRODUCT_PACK_10000=pdt_...
+DODO_ADDON_SEAT_PIPELINE=adn_...
+DODO_ADDON_SEAT_API_SCALE=adn_...
+DODO_ADDON_SEAT_API_VOLUME=adn_...
+```
+
+7. `docker compose up -d`, puis faites un achat avec une carte de test : la formule doit
+   apparaître dans Paramètres > Facturation. Testez aussi un renouvellement, un échec de carte, un
+   changement d'offre et un remboursement (onglet « Testing » des webhooks).
+8. Passage en réel : nouveaux produits, clé et webhook **live**, `DODO_ENVIRONMENT=live`.
+
+La licence auto-hébergée reste vendue sur facture.
+
+---
+
 ## E. Ce qui manque encore avant d'encaisser de l'argent
 
-1. **Paiement par carte** : module prêt, mais aucun prestataire branché. Il faut une structure juridique acceptée par un prestataire de cartes (ex. société créée via Stripe Atlas, ou prestataire acceptant le Mali). D'ici là : vente sur facture (partie D) et essai de 100 crédits offert.
+1. **Paiement par carte** : Dodo Payments est branché mais jamais essayé avec un vrai compte (partie D bis) ; leur accord écrit est nécessaire. D'ici là : vente sur facture (partie D).
 2. **Contrats** : CGU/CGV, licence, accord de traitement des données, politique de confidentialité (pages présentes, marquées « à rédiger »). À faire relire par un avocat.
 3. **Proxy de sortie filtrant** (sécurité réseau du worker) et **Crawl4AI** : recommandés avant l'ouverture à grande échelle.
 4. **Règles juridiques par pays** : à faire valider par un juriste.
