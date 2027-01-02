@@ -25,6 +25,7 @@ Recherche en ligne du 2 janvier 2027. Complète `verifications.md` §3. Ce n'est
 | **Stripe direct** | **Non** [CONFIRMÉ] | Oui | Non | — | — |
 | **Stripe Managed Payments** | Entreprise USA/Canada/Europe/Asie-Pacifique seulement [CONFIRMÉ] | Oui | Gérées | Stripe + supplément | Nécessite une société là-bas |
 | **Stripe Atlas** (société US) | Ouvert « du monde entier » ; mais voir ci-dessous | Oui | Non (sauf Managed Payments) | 500 $ puis 100 $/an + taxes et déclarations US | EIN 10 à 35 jours ouvrés sans SSN [SECONDAIRE] |
+| **SasPay** (saspay.me, Bénin) : intégrateur technique, **pas un MoR** | **Mali couvert** (Visa/Mastercard + mobile money) ; particulier accepté [SECONDAIRE] | API REST, webhooks signés, mode test. Abonnements annoncés, **aucun point d'API d'abonnement documenté** | Non : à notre charge | Carte 5 %, en USD uniquement [CONFIRMÉ] | KYC validé à la main, délai non publié ; retrait depuis le tableau de bord ; vers le Mali [INCERTAIN] |
 | **CinetPay** | Mali couvert [CONFIRMÉ] ; société exigée [INCERTAIN] | Cartes de 195 pays ; **prélèvement récurrent non documenté** | Non : à notre charge | cartes env. 3,5 % (grille CI) | FCFA, banque ou mobile money |
 | **PayDunya** | Oui, RCCM + CNI + RIB malien [SECONDAIRE] | API ; récurrent carte non documenté | Non | env. 1,5 à 3,5 % [SECONDAIRE] | FCFA, J+2 [SECONDAIRE] |
 | **Hub2** | Mali couvert en encaissement, **mais l'abonnement par carte est réservé aux marchands de Côte d'Ivoire** [CONFIRMÉ] | Non pour nous | Non | 2,5 à 3,5 % [SECONDAIRE] | — |
@@ -33,6 +34,20 @@ Recherche en ligne du 2 janvier 2027. Complète `verifications.md` §3. Ce n'est
 | **Paystack** | **Non** (Côte d'Ivoire en bêta, pas le Mali) [CONFIRMÉ en extrait] | — | — | — | — |
 
 Frais réels estimés chez Dodo (carte hors USA, hors frais de versement et change) : 19,99 $ → env. 1,60 $ (8 %) ; 49,99 $ → 3,40 $ ; 249 $ → 15,34 $ ; 749 $ → 45,34 $ ; licence 1 990 $ (paiement unique) → 109,85 $.
+
+## SasPay (ajout demandé par le porteur)
+
+**Le service existe** : saspay.me, édité par **Payix LLC**, Bohicon (Bénin), RCCM RB/ABY/25 A 33151 [CONFIRMÉ, mentions légales]. Il est jeune (page LinkedIn : fondé en 2026, 2 à 10 salariés). « SaaSPay » (Inde) et « SaasPay » (Australie) sont des entreprises sans rapport (paiement différé ou crédit pour acheter des logiciels).
+
+- **Statut** : ses conditions (16/10/2026) disent qu'il n'est ni établissement de paiement, ni agrégateur, ni PSP, et ne détient pas les fonds [CONFIRMÉ]. Pourtant l'accueil annonce des fonds « sous séquestre » et la documentation décrit des portefeuilles de solde, gelables par la plateforme [CONFIRMÉ : contradiction à faire éclaircir]. Absent des listes BCEAO d'établissements agréés [SECONDAIRE, Paymap, 01/12/2026].
+- **Cartes** : traitées « via Stripe », en USD seulement [CONFIRMÉ]. On ne sait pas au nom de qui est le compte Stripe ; ses règles s'appliquent aussi.
+- **Abonnements** : l'accueil en promet (« plans, renouvellements, rappels »), mais la liste des routes de l'API n'en contient aucune. À traiter comme des paiements ponctuels tant que ce n'est pas prouvé.
+- **Interdits** : paris, jeux, VPN, IPTV, illégal. La prospection n'est pas citée [CONFIRMÉ]. Cela ne vaut pas accord pour Scoutra.
+- **Coût estimé** (carte 5 %, hors change et retrait ; frais fixe éventuel de 100 FCFA) : 19,99 $ → env. 1 $ ; 749 $ → env. 37,50 $. Les taxes des clients étrangers restent à notre charge.
+- **Retours d'utilisateurs** : aucun avis indépendant trouvé. Un service tiers (Monetiz) l'utilise et nomme son exploitant « Cadix », pas Payix : à demander aussi.
+- **Verdict** : repli possible pour des **achats ponctuels** pendant la bêta, après un premier petit paiement **suivi d'un retrait réellement reçu au Mali**. Pas la solution cible.
+
+**Services du même type** : Moneroo (orchestrateur au-dessus de plusieurs passerelles, cartes en USD/XOF, Orange et Moov Mali listés) et LigdiCash (Burkina Faso, annonce le Mali et la carte Visa avec redirection). Aucun n'est MoR, et je n'ai vérifié ni leurs conditions pour un marchand malien ni un prélèvement récurrent par carte [INCERTAIN].
 
 ## Ce que disent les marchands (pièges)
 
@@ -62,7 +77,7 @@ Les recettes d'exportation de services d'un résident UEMOA doivent être encais
    > We are building Scoutra, a B2B sales-research SaaS (subscriptions $19.99–$749/month, credit packs, annual licence). It finds companies and professional business contacts from public company websites, with a documented legal basis and opt-out handling. It does not scrape personal social profiles and does not send messages automatically. The founder is a resident of Mali. Is this product acceptable under your Merchant Acceptance Policy, and can we receive payouts to a Malian bank account? Please confirm in writing, including any reserve and the payout fee.
 3. **Envoyer la même demande en parallèle à FastSpring et à 2Checkout (2Monetize).**
 4. Si Dodo accepte : compte **Individual** (pièce d'identité + selfie + compte bancaire à son nom exact), seuil de versement à 50-100 $, ne pas laisser grossir le solde, remboursements et litiges très surveillés.
-5. Si tous refusent ou tardent, et dès que le RCCM est prêt : CinetPay ou PayDunya en **carte uniquement**, achats ponctuels (accès 30 jours ou packs, sans renouvellement automatique), petits montants et retraits fréquents. Taxes des clients étrangers à notre charge.
+5. Si tous refusent ou tardent, et dès que le RCCM est prêt : CinetPay ou PayDunya (ou SasPay, après un test de retrait) en **carte uniquement**, achats ponctuels (accès 30 jours ou packs, sans renouvellement automatique), petits montants et retraits fréquents. Taxes des clients étrangers à notre charge.
 
 ### 2. Cible
 
@@ -118,4 +133,6 @@ Les recettes d'exportation de services d'un résident UEMOA doivent être encais
 - FedaPay : https://support.fedapay.com/portal/fr/kb/articles/dans-quels-pays-intervient-fedapay
 - Flutterwave : https://theinternets.money/providers/flutterwave/in/mali
 - Paystack : https://support.paystack.com/en/articles/2130562
+- SasPay : https://saspay.me ; https://saspay.me/conditions-utilisation (16/10/2026) ; https://saspay.me/mentions-legales ; https://docs.saspay.me/llms.txt ; https://docs.saspay.me/api-reference/reference/formats (16/11/2026) ; https://docs.saspay.me/api-reference/wallet (24/09/2026) ; https://docs.saspay.me/account-setup ; https://paymap.africa/en/providers/saspay (21/12/2026) ; https://linkedin.com/company/saspay ; https://monetiz.app/info/cgv (10/11/2026)
+- Services proches : https://moneroo.io/en/coverage ; https://developers.ligdicash.com/api-paiement/cartes-visa/introduction
 - Changes UEMOA (09/2026) : https://bankipay.io/blog/rapatriement-recettes-exportation-uemoa
