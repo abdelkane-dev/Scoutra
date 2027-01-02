@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, Building2, HeartPulse, ScrollText, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Building2, HeartPulse, KeyRound, ScrollText, ShieldAlert } from 'lucide-react';
 import { cn, Toaster, TooltipProvider } from '@scoutra/ui';
 import { MotionConfig } from 'motion/react';
 import { useT } from '@/lib/i18n/client';
@@ -13,6 +13,7 @@ const TABS = [
   { href: '/operator', label: 'ui.operator.tabs.orgs', icon: Building2 },
   { href: '/operator/health', label: 'ui.operator.tabs.health', icon: HeartPulse },
   { href: '/operator/audit', label: 'ui.operator.tabs.audit', icon: ScrollText },
+  { href: '/operator/licenses', label: 'ui.operator.tabs.licenses', icon: KeyRound },
 ] as const;
 
 /** Coquille de la console opérateur : bandeau sombre distinct de l'espace client. */

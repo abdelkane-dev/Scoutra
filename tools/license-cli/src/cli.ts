@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   LICENSE_FEATURES,
@@ -16,8 +16,8 @@ const HELP = `scoutra-license — émission hors ligne des licences Scoutra
 
   keygen --kid <id> --out <dossier-hors-dépôt>
       Génère une paire Ed25519. La clé privée (<kid>.key, droits 600) n'est écrite
-      QUE hors d'un dépôt Git. La clé publique est affichée : à ajouter dans
-      packages/license/src/keys.ts (EMBEDDED_PUBLIC_KEYS).
+      QUE hors d'un dépôt Git. La clé publique est affichée : à donner à la construction
+      de l'image client (SCOUTRA_LICENSE_BUILD_KEYS, voir docs/licence.md).
 
   sign --key <fichier.key> --kid <id> --org <nom> --org-id <uuid> --country <ISO2>
        --max-users <n> --days <n> [--grace <jours=30>] [--features research,pipeline,byo_keys]
@@ -38,6 +38,9 @@ function req(values: Record<string, unknown>, name: string): string {
   return v;
 }
 
+/** `pnpm license` s'exécute dans tools/license-cli : les chemins partent du dossier d'appel. */
+const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
+
 function keygen(argv: string[]) {
   const { values } = parseArgs({
     args: argv,
@@ -45,7 +48,7 @@ function keygen(argv: string[]) {
   });
   const kid = req(values, 'kid');
   if (!/^[A-Za-z0-9._-]{1,32}$/.test(kid)) fail('kid invalide');
-  const out = req(values, 'out');
+  const out = fromCaller(req(values, 'out'));
   assertOutsideGitRepo(out);
   mkdirSync(out, { recursive: true, mode: 0o700 });
   const keyPath = join(out, `${kid}.key`);
@@ -100,7 +103,7 @@ function signCmd(argv: string[]) {
       graceDays: Number(req(values, 'grace')),
       kid: req(values, 'kid'),
     },
-    readFileSync(req(values, 'key'), 'utf8'),
+    readFileSync(fromCaller(req(values, 'key')), 'utf8'),
   );
   process.stdout.write(`${token}\n`);
 }

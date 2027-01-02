@@ -1509,6 +1509,7 @@ export const en: Messages = {
         read_only: 'Read-only',
         invalid: 'Invalid',
       },
+      orgId: 'Organization identifier',
       country: 'Country covered',
       users: 'Users',
       expires: 'Expiry',

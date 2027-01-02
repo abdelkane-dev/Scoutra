@@ -1,13 +1,13 @@
 import { z } from 'zod';
+import { BUILD_PUBLIC_KEYS } from './embedded-keys';
 import type { PublicKeyring } from './token';
 
 /**
- * Clés PUBLIQUES embarquées (kid → clé Ed25519 brute base64url).
- * Ajouter ici la clé publique produite par `pnpm license keygen` (la clé privée reste
- * hors ligne, jamais dans le dépôt). Plusieurs kid peuvent coexister (rotation).
- * Vide tant que la première paire de production n'a pas été générée.
+ * Clés PUBLIQUES embarquées (kid → clé Ed25519 brute base64url), inscrites à la construction
+ * (docs/licence.md) à partir de SCOUTRA_LICENSE_BUILD_KEYS. La clé privée reste hors ligne,
+ * jamais dans le dépôt ni dans l'image. Plusieurs kid peuvent coexister (rotation).
  */
-export const EMBEDDED_PUBLIC_KEYS: PublicKeyring = Object.freeze({});
+export const EMBEDDED_PUBLIC_KEYS: PublicKeyring = Object.freeze({ ...BUILD_PUBLIC_KEYS });
 
 const envKeysSchema = z.record(
   z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
@@ -15,17 +15,16 @@ const envKeysSchema = z.record(
 );
 
 /**
- * Trousseau effectif : clés embarquées + `SCOUTRA_LICENSE_PUBLIC_KEYS` (JSON kid→clé),
- * utile pour les tests et les installations de recette. Une clé embarquée n'est jamais
- * remplacée par l'environnement.
+ * Trousseau effectif. Une image construite avec des clés embarquées ne lit JAMAIS
+ * l'environnement : le client le contrôle et signerait ses propres licences. Sans clé
+ * embarquée (développement, recette), `SCOUTRA_LICENSE_PUBLIC_KEYS` (JSON kid→clé) est admise
+ * hors production.
  */
 export function loadPublicKeyring(
   envValue: string | undefined,
   opts: { allowEnvKeys?: boolean } = {},
 ): PublicKeyring {
-  // En production sous licence, le client contrôle l'environnement : ses propres clés ne
-  // doivent pas pouvoir valider ses propres licences (revue étape 1, constat 10).
-  if (opts.allowEnvKeys === false) return EMBEDDED_PUBLIC_KEYS;
-  const extra = envValue ? envKeysSchema.parse(JSON.parse(envValue)) : {};
-  return Object.freeze({ ...extra, ...EMBEDDED_PUBLIC_KEYS });
+  if (opts.allowEnvKeys === false || Object.keys(EMBEDDED_PUBLIC_KEYS).length > 0)
+    return EMBEDDED_PUBLIC_KEYS;
+  return Object.freeze(envValue ? envKeysSchema.parse(JSON.parse(envValue)) : {});
 }

@@ -56,6 +56,9 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
   } catch (e) {
     // Organisation suspendue par un opérateur : écran dédié plutôt qu'une erreur.
     if (e instanceof AppError && e.code === 'organization_suspended') redirect('/suspended');
+    // Licence absente ou invalide : écran donnant les informations à transmettre au vendeur.
+    if (e instanceof AppError && e.code === 'read_only' && env.SCOUTRA_MODE === 'license')
+      redirect('/license-required');
     throw e;
   }
 

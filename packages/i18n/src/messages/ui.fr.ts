@@ -112,6 +112,62 @@ export const uiFr = {
     finalTitle: 'Décrivez votre prochaine cible. Les agents s’occupent du reste.',
   },
   live: { done: 'Terminé', run: 'En cours…', wait: 'En attente' },
+  licenseRequired: {
+    title: 'Licence requise',
+    lede: 'Transmettez ces informations à votre vendeur, puis placez la licence reçue dans SCOUTRA_LICENSE_TOKEN et relancez l’application. Vos données sont conservées.',
+    org: 'Organisation',
+    orgId: 'Identifiant de l’organisation',
+    country: 'Pays',
+    users: 'Utilisateurs actuels',
+    retry: 'J’ai installé la licence',
+    reasons: {
+      format:
+        'Aucune licence lisible n’est installée (absente, modifiée ou signée par une autre clé).',
+      not_yet_valid: 'La licence installée n’est pas encore valable.',
+      country_mismatch: 'La licence installée ne couvre pas le pays de cette organisation.',
+      org_mismatch: 'La licence installée a été émise pour une autre organisation.',
+      expired_grace: 'La licence a expiré.',
+      expired: 'La licence a expiré.',
+      max_users_exceeded: 'La licence ne couvre pas autant d’utilisateurs.',
+    },
+  },
+  licenseHelp: {
+    title: 'Licences pays',
+    lede: 'Vendre Scoutra installé chez le client. Tout se fait sur votre ordinateur : cette page ne fait que rappeler la marche à suivre.',
+    warning:
+      'La clé privée (.key) ne quitte jamais votre ordinateur et son support de sauvegarde. Ne la mettez ni sur un serveur, ni dans le dépôt, ni dans un message.',
+    steps: {
+      keys: {
+        title: 'Créer votre paire de clés (une fois)',
+        body: 'Sauvegardez le dossier sur une clé USB chiffrée conservée à part. Sans la clé privée, vous ne pourrez plus émettre de licence.',
+      },
+      build: {
+        title: 'Construire l’image du client',
+        body: 'Seule la clé publique (.pub) est donnée à la construction. Une image construite ainsi ignore toute clé ajoutée par le client.',
+      },
+      collect: {
+        title: 'Demander au client son identifiant',
+        body: 'Après son inscription, l’écran « Licence requise » affiche l’identifiant de l’organisation, le pays et le nombre d’utilisateurs.',
+      },
+      sign: {
+        title: 'Signer la licence',
+        body: 'Le pays doit être celui de l’organisation. --days fixe l’expiration ; une période de grâce de 30 jours suit.',
+      },
+      deliver: {
+        title: 'Remettre la licence',
+        body: 'Envoyez le jeton au client (ce n’est pas un secret de signature). Il le place dans SCOUTRA_LICENSE_TOKEN puis relance l’application. Notez la facture, l’identifiant et la date de fin.',
+      },
+      renew: {
+        title: 'Renouveler',
+        body: 'Après paiement, signez un nouveau jeton avec la même commande ; le client remplace l’ancien. Sans renouvellement : lecture seule après la période de grâce, rien n’est supprimé.',
+      },
+      rotate: {
+        title: 'Révoquer par rotation de clé',
+        body: 'Le contrôle est hors ligne : on ne coupe pas un jeton à distance. Créez une clé avec un nouveau kid, construisez la nouvelle image sans l’ancienne et réémettez les licences en règle.',
+      },
+    },
+    more: 'Guide complet : docs/licence.md dans le dépôt.',
+  },
   operator: {
     badge: 'Plateforme',
     backToApp: 'Retour à l’application',
@@ -120,6 +176,7 @@ export const uiFr = {
       orgs: 'Organisations',
       health: 'Santé',
       audit: 'Journal',
+      licenses: 'Licences',
     },
     orgsTitle: 'Organisations clientes',
     orgsLede:
