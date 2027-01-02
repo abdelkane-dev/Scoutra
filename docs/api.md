@@ -1158,3 +1158,19 @@ enrichissement.
   `license`) pour nom, ville, adresse, catégorie, site, registre, signaux et coordonnées ; l'API
   publique, les webhooks et le MCP renvoient `provenance: [{ field, source, url, collectedAt,
   license }]`, limitée aux sources redistribuables.
+
+### Tableau de bord qualité et contrôle manuel
+
+Actions `quality:read` (propriétaire, admin, chef d'équipe, lecture seule) et `quality:manage`
+(propriétaire, admin, chef d'équipe). Écran : Piloter > Qualité.
+
+- `GET /api/quality` : `delivered`, `bounces`, `duplicatesAvoided`, `mergedByMatching`,
+  `closedPlaces`, `stale` (coordonnées vérifiées il y a plus de `staleDays`), `total`, `bySource`,
+  `byCountry`, `byCategory` (`contacts`, `verified`, `probable`, `unverified`, `invalid`,
+  `bounced`, `ageDays`), `accuracy`, `samples`.
+- `POST /api/quality/samples` `{ "size": 50 }` (5 à 200) : tirage au hasard de fiches livrées.
+- `GET /api/quality/samples/:id` ; `PATCH` `{ "itemId", "verdict": "correct"|"incorrect"|"unknown" }`.
+- `accuracy` : `{ judged, correct, minimum, rate, interval }`. `rate` et `interval` (Wilson 95 %)
+  restent `null` sous **30** fiches tranchées : aucun taux n'est annoncé avant.
+- Opérateur : `GET /api/operator/quality` → comptes par pays (pays de moins de 20 coordonnées
+  regroupés sous `ZZ`), sans organisation ni donnée personnelle ; consultation journalisée.

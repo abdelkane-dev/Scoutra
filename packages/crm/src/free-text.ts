@@ -105,6 +105,7 @@ export const NOT_FREE_TEXT: Record<string, string[]> = {
   sync_runs: ['kind', 'status', 'error_code', 'log'],
   bounces: ['kind', 'source', 'refund_status'],
   prospect_merges: ['source_code'],
+  quality_sample_items: ['verdict'],
   table_cells: ['state', 'value', 'source'],
   table_columns: ['kind'],
   tasks: ['kind', 'status', 'source'],

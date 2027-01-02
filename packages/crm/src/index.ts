@@ -23,3 +23,4 @@ export * from './rights-purge';
 export * from './purge';
 export * from './free-text';
 export * from './bounces';
+export * from './quality';

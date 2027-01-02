@@ -115,3 +115,20 @@ B2, B3, B6, B12, B16, B17.
 - [ ] Dodo : accord écrit, compte, produits, essai réel en mode test (docs/DEPLOIEMENT.md D bis)
 - [ ] À faire par le porteur : générer sa paire de clés sur son ordinateur et la sauvegarder hors ligne ; modèle de facture et contrat de licence (juriste)
 - [ ] Limite : en mode licence expirée, les missions programmées continuent de tourner dans le worker
+
+## Qualité des données (02/01/2027)
+
+### Fait
+- [x] Débit du seul vérifié (cascade, enrichissement, livraison à moitié prix pour un email non vérifié seul), statut par valeur, catch-all Reacher, liste CC0 des domaines jetables ; aucune adresse devinée
+- [x] Rebond = crédit rendu : bouton sur la fiche, saisie manuelle, webhooks Lemlist, Instantly, Smartlead, Brevo ; 30 jours, plafond, journal (migration 0037)
+- [x] Index : seuil de confiance, catégories écartées ; doublons rapprochés et traçables, enseignes distinctes (migration 0038)
+- [x] Fraîcheur : revérification à l'export, nouveaux et fermés entre versions (migration 0040), provenance par champ (fiche et API)
+- [x] Piloter > Qualité (FR/EN) et échantillon contrôlé (aucun taux sous 30 fiches) ; agrégat opérateur `GET /api/operator/quality` (migration 0041) ; vérifié dans l'application locale (données de démonstration)
+
+### Restant
+- [ ] Reacher réel sur un serveur avec port 25 ; sans lui aucun email n'est « vérifié »
+- [ ] Webhooks de rebond : formats à confirmer avec de vrais comptes
+- [ ] Rebonds Gmail/Outlook non lus (droit d'envoi seulement) ; API et masse non remboursés automatiquement
+- [ ] Poids de rapprochement à calibrer sur un échantillon réel ; vue opérateur de la qualité (API seule)
+- [ ] `/security-review` de ce lot
+

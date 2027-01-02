@@ -69,6 +69,9 @@ export const ACTIONS = {
   // Rapports
   'report:read_own': { roles: SALES_READ, read: true },
   'report:read_team': { roles: TEAM_READ, read: true },
+  // Qualité des données : tableau de bord et contrôle manuel d'échantillons
+  'quality:read': { roles: TEAM_READ, read: true },
+  'quality:manage': { roles: TEAM_LEAD },
   // Crédits et facturation
   'credits:read': { roles: ALL, read: true },
   'billing:read': { roles: ['owner', 'admin', 'billing'], read: true },

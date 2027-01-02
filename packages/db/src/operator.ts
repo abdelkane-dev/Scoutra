@@ -192,3 +192,19 @@ export function operatorCheckPlan(
     sql`select app_operator_check_plan(${operatorId}::uuid, ${orgId}::uuid, ${credits}::int) as r`,
   );
 }
+
+/** Qualité des données, agrégée par pays (aucune organisation ni donnée personnelle). */
+export function operatorQuality(db: Executor, operatorId: string) {
+  return one<
+    {
+      country: string;
+      contacts: number;
+      verified: number;
+      probable: number;
+      invalid: number;
+      bounces: number;
+      judged: number;
+      correct: number;
+    }[]
+  >(db, sql`select app_operator_quality(${operatorId}::uuid) as r`);
+}

@@ -79,3 +79,50 @@ export const prospectMerges = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/** Échantillons tirés au hasard pour mesurer l'exactitude à la main. */
+export const qualitySamples = pgTable(
+  'quality_samples',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    createdBy: uuid('created_by'),
+    size: smallint('size').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('quality_samples_org_id_unique').on(t.organizationId, t.id),
+    index('quality_samples_org_idx').on(t.organizationId, t.createdAt),
+  ],
+);
+
+export const qualitySampleItems = pgTable(
+  'quality_sample_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    sampleId: uuid('sample_id').notNull(),
+    prospectId: uuid('prospect_id').notNull(),
+    /** `correct`, `incorrect`, `unknown` (impossible à trancher) ; null : à contrôler. */
+    verdict: varchar('verdict', { length: 10 }),
+    checkedBy: uuid('checked_by'),
+    checkedAt: ts('checked_at'),
+  },
+  (t) => [
+    unique('quality_sample_items_unique').on(t.organizationId, t.sampleId, t.prospectId),
+    check(
+      'quality_sample_items_verdict',
+      sql`${t.verdict} is null or ${t.verdict} in ('correct', 'incorrect', 'unknown')`,
+    ),
+    foreignKey({
+      name: 'quality_sample_items_sample_fk',
+      columns: [t.organizationId, t.sampleId],
+      foreignColumns: [qualitySamples.organizationId, qualitySamples.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'quality_sample_items_prospect_fk',
+      columns: [t.organizationId, t.prospectId],
+      foreignColumns: [prospects.organizationId, prospects.id],
+    }).onDelete('cascade'),
+  ],
+);

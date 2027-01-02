@@ -31,6 +31,7 @@ import {
   LayoutTemplate,
   Table2,
   Code2,
+  BadgeCheck,
   type LucideIcon,
 } from 'lucide-react';
 import type { Action } from '@scoutra/auth';
@@ -191,6 +192,13 @@ export const SECTIONS: NavSection[] = [
         key: 'a',
       },
       {
+        id: 'quality',
+        href: '/quality',
+        label: 'quality.page.nav',
+        icon: BadgeCheck,
+        perm: ['quality:read'],
+      },
+      {
         id: 'team',
         href: '/team',
         label: 'app.nav.team',
@@ -344,7 +352,7 @@ export const SPACES: NavSpace[] = [
     label: 'ui.spaces.steer',
     hint: 'ui.spaces.steerHint',
     icon: Gauge,
-    items: [byId('analytics'), byId('team'), byId('exports')],
+    items: [byId('analytics'), byId('quality'), byId('team'), byId('exports')],
   },
   {
     id: 'org',

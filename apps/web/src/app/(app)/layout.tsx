@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     'ui',
     'v2',
     'hub',
+    'quality',
   ]);
   return (
     <I18nProvider locale={locale} messages={messages}>

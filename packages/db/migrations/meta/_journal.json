@@ -288,6 +288,13 @@
       "when": 1798882667248,
       "tag": "0040_freshness",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798882862099,
+      "tag": "0041_quality_samples",
+      "breakpoints": true
     }
   ]
 }
