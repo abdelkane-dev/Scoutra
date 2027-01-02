@@ -1,5 +1,5 @@
 {
-  "id": "28e7a4c6-447f-4cd2-9c47-0f6d5b29bf3d",
+  "id": "ac026a35-8d37-4bf5-a9a5-c48a60508f30",
   "prevId": "c579d7e3-ffcb-4150-a6fe-82a6a3335a38",
   "version": "7",
   "dialect": "postgresql",
@@ -4891,7 +4891,7 @@
         },
         "subscriptions_status_valid": {
           "name": "subscriptions_status_valid",
-          "value": "\"subscriptions\".\"status\" in ('trialing', 'active', 'past_due', 'on_hold', 'canceled')"
+          "value": "\"subscriptions\".\"status\" in ('trialing', 'active', 'past_due', 'canceled')"
         }
       },
       "isRLSEnabled": false
@@ -9359,6 +9359,160 @@
         "sync_runs_status_valid": {
           "name": "sync_runs_status_valid",
           "value": "\"sync_runs\".\"status\" in ('running', 'success', 'partial', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bounces": {
+      "name": "bounces",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prospect_id": {
+          "name": "prospect_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "contact_channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_hash": {
+          "name": "value_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reported_by": {
+          "name": "reported_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refunded_mc": {
+          "name": "refunded_mc",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "refund_status": {
+          "name": "refund_status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bounces_org_created_idx": {
+          "name": "bounces_org_created_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bounces_organization_id_organizations_id_fk": {
+          "name": "bounces_organization_id_organizations_id_fk",
+          "tableFrom": "bounces",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bounces_prospect_fk": {
+          "name": "bounces_prospect_fk",
+          "tableFrom": "bounces",
+          "tableTo": "prospects",
+          "columnsFrom": [
+            "organization_id",
+            "prospect_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "bounces_value_unique": {
+          "name": "bounces_value_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "prospect_id",
+            "channel",
+            "value_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "bounces_kind_valid": {
+          "name": "bounces_kind_valid",
+          "value": "\"bounces\".\"kind\" in ('bounce', 'wrong_number')"
+        },
+        "bounces_refund_positive": {
+          "name": "bounces_refund_positive",
+          "value": "\"bounces\".\"refunded_mc\" >= 0"
         }
       },
       "isRLSEnabled": false

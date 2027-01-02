@@ -42,6 +42,7 @@ async function main() {
     hashKey: campaignDeps.hashKey,
     baseUrl: env.BETTER_AUTH_URL ?? 'http://localhost:3000',
     env: process.env,
+    mode: env.SCOUTRA_MODE,
   });
   // Emails de notification : seulement si l'URL publique est connue et un transport possible.
   const emails =

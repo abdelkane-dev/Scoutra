@@ -96,6 +96,24 @@ export function ProspectPanel({
     detail.reload();
     acts.reload();
   };
+  const bounce = async (contactId: string) => {
+    const r = await apiSend<{ results: { status: string; credits: number }[] }>(
+      '/api/bounces',
+      'POST',
+      { contactId },
+    );
+    if (r.error) return toast(r.error.message || t('auth.errors.unknown'));
+    const first = r.data.results[0];
+    toast(
+      first?.status === 'refunded' || first?.status === 'partial'
+        ? t('quality.bounce.refunded', { credits: first.credits })
+        : first
+          ? t(`quality.bounce.status.${first.status}` as MessageKey)
+          : t('quality.bounce.none'),
+    );
+    detail.reload();
+    onChanged?.();
+  };
   const icon: Record<string, typeof Mail> = { email: Mail, phone: Phone };
   const max = d?.score
     ? Math.max(1, ...d.score.reasons.map((r) => r.max || Math.abs(r.points)))
@@ -244,9 +262,29 @@ export function ProspectPanel({
                             >
                               <I className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden />
                               <span className="min-w-0 flex-1 truncate">{c.value}</span>
-                              <span className="text-label-12 text-ink-3">
-                                {c.revealed ? c.verificationStatus : t('live.masked')}
+                              <span className="text-right text-label-12 text-ink-3">
+                                {c.revealed ? (
+                                  <>
+                                    {t(`quality.levels.${c.verification}`)}
+                                    <br />
+                                    {c.verifiedAt
+                                      ? t('quality.checkedOn', {
+                                          date: new Date(c.verifiedAt).toLocaleDateString(fmt.tag),
+                                        })
+                                      : t('quality.neverChecked')}
+                                  </>
+                                ) : (
+                                  t('live.masked')
+                                )}
                               </span>
+                              {c.revealed &&
+                              c.verification !== 'invalid' &&
+                              (c.channel === 'email' || c.channel === 'phone') &&
+                              can('prospect:write') ? (
+                                <Button size="sm" variant="ghost" onClick={() => void bounce(c.id)}>
+                                  {t(`quality.bounce.${c.channel}`)}
+                                </Button>
+                              ) : null}
                             </li>
                           );
                         })}
@@ -279,6 +317,9 @@ export function ProspectPanel({
                                   date: new Date(e.collectedAt).toLocaleDateString(fmt.tag),
                                 })}
                                 , {t(`app.legal.${e.legalBasis}` as MessageKey)}
+                                {e.license
+                                  ? `, ${t('quality.license', { license: e.license })}`
+                                  : null}
                               </span>
                               {href ? (
                                 <a

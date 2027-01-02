@@ -28,6 +28,8 @@ export interface HubDeps {
   env: Record<string, string | undefined>;
   transport?: Transport;
   boss?: () => Promise<Boss>;
+  /** Licence : un rebond signalé ne rend aucun crédit. */
+  mode?: 'saas' | 'license';
 }
 
 export const ADAPTERS: Readonly<Record<string, Adapter>> = {

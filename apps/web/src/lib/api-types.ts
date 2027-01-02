@@ -88,7 +88,7 @@ export interface ApiProspectDetail {
   channels: { channel: string; outcome: string }[];
   evidence: Record<
     string,
-    { source: string; url?: string; collectedAt: string; legalBasis: string }[]
+    { source: string; url?: string; collectedAt: string; legalBasis: string; license?: string }[]
   >;
   contacts: {
     id: string;
@@ -96,6 +96,8 @@ export interface ApiProspectDetail {
     value: string;
     revealed: boolean;
     verificationStatus: string;
+    verification: 'verified' | 'probable' | 'unverified' | 'invalid';
+    verifiedAt: string | null;
   }[];
   messages: {
     id: string;

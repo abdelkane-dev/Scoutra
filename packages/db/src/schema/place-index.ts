@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   char,
   doublePrecision,
   index,
@@ -44,6 +45,12 @@ export const indexPlaces = pgTable(
     licenses: text('licenses').array().notNull().default([]),
     datasets: text('datasets').array().notNull().default([]),
     release: varchar('release', { length: 20 }).notNull(),
+    /** Doublon d'une autre fiche (jamais montré) ; recalculé à chaque import, traçable. */
+    mergedInto: varchar('merged_into', { length: 64 }),
+    mergeScore: smallint('merge_score'),
+    mergeReasons: text('merge_reasons').array(),
+    /** Fusion défaite à la main : plus jamais refaite. */
+    mergeLocked: boolean('merge_locked').notNull().default(false),
   },
   (t) => [
     index('index_places_name_trgm_idx').using('gin', sql`${t.nameSearch} gin_trgm_ops`),

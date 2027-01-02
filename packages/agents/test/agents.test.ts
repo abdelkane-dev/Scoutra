@@ -5,6 +5,8 @@ import { evaluate } from '@scoutra/compliance';
 import { selectConnectors, type RawCandidate } from '@scoutra/connectors';
 import type { TargetSpec } from '@scoutra/core';
 import {
+  matchEstablishments,
+  nameSimilarity,
   checkContacts,
   computeBaseScore,
   dedupeKey,
@@ -581,5 +583,61 @@ describe('niveaux de vérification', () => {
       mx,
     );
     expect(r.map((c) => c.level)).toEqual(['invalid', 'invalid', 'verified', 'unverified']);
+  });
+});
+
+describe('rapprochement des établissements', () => {
+  const base = { name: 'Boulangerie du Plateau SARL', city: 'Dakar', phones: ['+221771234567'] };
+  it('même établissement malgré le nom écrit autrement', () => {
+    const m = matchEstablishments(
+      { ...base, lat: 14.6701, lon: -17.4381 },
+      { name: 'Boulangerie Plateau', phones: ['+221771234567'], lat: 14.6702, lon: -17.4381 },
+    );
+    expect(m.same).toBe(true);
+    expect(m.reasons).toContain('phone');
+  });
+  it('enseigne : même domaine et même nom, ailleurs, restent distincts', () => {
+    const a = { name: 'Chaine X', domain: 'x.sn', city: 'Dakar', lat: 14.67, lon: -17.43 };
+    const far = matchEstablishments(a, { ...a, lat: 14.75, lon: -17.3 });
+    expect(far).toMatchObject({ same: false, branch: true });
+    const other = matchEstablishments(
+      { name: 'Chaine X', domain: 'x.sn', city: 'Dakar' },
+      { name: 'Chaine X', domain: 'x.sn', city: 'Thiès' },
+    );
+    expect(other).toMatchObject({ same: false, branch: true });
+  });
+  it('voisins de nom différent : distincts', () => {
+    const m = matchEstablishments(
+      { name: 'Pharmacie Alpha', lat: 14.67, lon: -17.43 },
+      { name: 'Garage Bravo', lat: 14.67, lon: -17.43 },
+    );
+    expect(m).toMatchObject({ same: false, branch: false });
+  });
+  it('symétrique et borné', () => {
+    const place = fc.record({
+      name: fc.string({ minLength: 1, maxLength: 30 }),
+      domain: fc.option(fc.constantFrom('a.sn', 'b.sn'), { nil: undefined }),
+      city: fc.option(fc.constantFrom('Dakar', 'Thiès'), { nil: undefined }),
+      phones: fc.subarray(['1', '2']),
+    });
+    fc.assert(
+      fc.property(place, place, (a, b) => {
+        const x = matchEstablishments(a, b);
+        const y = matchEstablishments(b, a);
+        expect(x.same).toBe(y.same);
+        expect(x.score).toBeGreaterThanOrEqual(0);
+        expect(x.score).toBeLessThanOrEqual(1);
+        expect(nameSimilarity(a.name, b.name)).toBeCloseTo(nameSimilarity(b.name, a.name));
+      }),
+    );
+  });
+  it('les agences d’une franchise reçoivent chacune leur clé', () => {
+    const groups = mergeCandidates([
+      cand({ websiteDomain: 'x.sn', displayName: 'X', city: 'Dakar' }),
+      cand({ websiteDomain: 'x.sn', displayName: 'X', city: 'Thiès' }),
+      cand({ websiteDomain: 'x.sn', displayName: 'X', city: 'Dakar', sourceCode: 'osm' }),
+    ]);
+    expect(groups.map((g) => g.sources.length)).toEqual([2, 1]);
+    expect(new Set(groups.map((g) => g.key)).size).toBe(2);
   });
 });

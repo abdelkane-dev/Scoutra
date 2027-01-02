@@ -7,6 +7,7 @@ import { checkContacts, type ContactCheck, type VerifyDeps } from '@scoutra/agen
 import { allowedChannels } from '@scoutra/compliance';
 import {
   createHttpClient,
+  indexMinConfidence,
   normalizeDomain,
   readWebsite,
   rightsFor,
@@ -77,7 +78,10 @@ export async function enrichCompany(
   input: EnrichInput,
 ): Promise<EnrichResult> {
   const domain = normalizeDomain(input.domain);
-  let rows = domain ? await placesByDomain(db, domain, input.country) : [];
+  const minConfidence = Math.round(indexMinConfidence() * 1000);
+  let rows = domain
+    ? (await placesByDomain(db, domain, input.country)).filter((p) => p.confidence >= minConfidence)
+    : [];
   if (!rows.length && input.name && input.country)
     rows = await searchPlaces(
       db,
@@ -85,6 +89,7 @@ export async function enrichCompany(
         country: input.country,
         q: normalizeSearch(input.name),
         city: input.city ? normalizeSearch(input.city) : undefined,
+        minConfidence,
       },
       { limit: 1 },
     );

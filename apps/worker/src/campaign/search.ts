@@ -1,4 +1,11 @@
-import { mergeCandidates, dedupeKey, normalizePhone } from '@scoutra/agents';
+import {
+  branchSuffix,
+  establishmentOf,
+  matchEstablishments,
+  mergeCandidates,
+  normalizeName,
+  normalizePhone,
+} from '@scoutra/agents';
 import {
   ConnectorError,
   connectorByCode,
@@ -12,6 +19,7 @@ import {
   and,
   eq,
   inArray,
+  or,
   recordUsage,
   schema,
   sql,
@@ -137,6 +145,92 @@ async function insertEvidence(
   if (rows.length) await tx.insert(schema.evidence).values(rows);
 }
 
+type Found = {
+  /** Clé de la fiche (suffixée pour un autre établissement de la même enseigne). */
+  key: string;
+  prospectId?: string;
+  match?: { score: number; reasons: string[] };
+};
+
+async function exactProspect(tx: Transaction, key: string): Promise<Found> {
+  const p = schema.prospects;
+  const [row] = await tx.select({ id: p.id }).from(p).where(eq(p.dedupeKey, key));
+  return { key, prospectId: row?.id };
+}
+
+/**
+ * Fiche existante du même établissement : même clé, sinon candidates du même pays par domaine,
+ * téléphone ou nom approchant, départagées par le score de rapprochement.
+ */
+async function knownProspect(
+  deps: CampaignDeps,
+  tx: Transaction,
+  g: { key: string; primary: RawCandidate },
+): Promise<Found> {
+  const p = schema.prospects;
+  const c = g.primary;
+  const country = c.countryCode;
+  const mine = establishmentOf(c);
+  const hashes = c.phones.slice(0, 3).flatMap((n) => phoneHashes(n, deps.hashKey, country));
+  const name = (normalizeName(c.displayName) || c.displayName).slice(0, 100);
+  const rows = await tx
+    .select({
+      id: p.id,
+      key: p.dedupeKey,
+      name: p.displayName,
+      city: p.city,
+      domain: p.websiteDomain,
+      attributes: p.attributes,
+      samePhone: hashes.length
+        ? sql<boolean>`exists (select 1 from contacts k where k.prospect_id = ${p.id}
+            and k.channel = 'phone' and ${inArray(sql`k.value_hash`, hashes)})`
+        : sql<boolean>`false`,
+    })
+    .from(p)
+    .where(
+      and(
+        eq(p.countryCode, country),
+        or(
+          eq(p.dedupeKey, g.key),
+          mine.domain ? eq(p.websiteDomain, mine.domain) : undefined,
+          sql`lower(${p.displayName}) % ${name}`,
+          hashes.length
+            ? sql`${p.id} in (select k.prospect_id from contacts k
+                where k.channel = 'phone' and ${inArray(sql`k.value_hash`, hashes)})`
+            : undefined,
+        ),
+      ),
+    )
+    .limit(50);
+  const compare = (r: (typeof rows)[number]) => {
+    const a = (r.attributes ?? {}) as { lat?: number; lon?: number };
+    return matchEstablishments(
+      {
+        name: r.name,
+        city: r.city,
+        domain: r.domain,
+        phones: r.samePhone ? ['same'] : [],
+        lat: a.lat,
+        lon: a.lon,
+      },
+      { ...mine, phones: r.samePhone ? ['same'] : mine.phones },
+    );
+  };
+  let key = g.key;
+  const exact = rows.find((r) => r.key === key);
+  if (exact) {
+    if (!compare(exact).branch) return { key, prospectId: exact.id };
+    key = `${key}#${branchSuffix(mine)}`.slice(0, 500);
+    const branch = rows.find((r) => r.key === key);
+    if (branch) return { key, prospectId: branch.id };
+  }
+  for (const r of rows) {
+    const m = compare(r);
+    if (m.same) return { key, prospectId: r.id, match: m };
+  }
+  return { key };
+}
+
 /** Agent Recherche : exécute une requête d'un connecteur, insère les candidats dédoublonnés. */
 export async function handleSearch(
   deps: CampaignDeps,
@@ -214,17 +308,6 @@ export async function handleSearch(
         units: result.billableRequests,
         costMicroUsd: result.billableRequests * connector.manifest.costMicroUsdPerRequest,
       });
-    const keys = groups.map((g) => g.key);
-    const existing = keys.length
-      ? new Set(
-          (
-            await tx
-              .select({ k: schema.prospects.dedupeKey })
-              .from(schema.prospects)
-              .where(inArray(schema.prospects.dedupeKey, keys))
-          ).map((r) => r.k),
-        )
-      : new Set<string>();
     let duplicates = 0;
     for (const g of groups) {
       // Domaine en opposition : domaine normalisé de CHAQUE site du groupe et de CHAQUE email
@@ -238,10 +321,14 @@ export async function handleSearch(
         duplicates++;
         continue;
       }
+      // Rapprochement avec les fiches déjà connues (autre source, autre écriture du nom).
+      const found = isIndividualKind(g.primary.kind)
+        ? await exactProspect(tx, g.key)
+        : await knownProspect(deps, tx, g);
       // Fiche effacée à la demande d'une personne : jamais recollectée (audit H1).
       if (
         await isIdentitySuppressed(tx, deps.hashKey, {
-          dedupeKey: g.key,
+          dedupeKey: found.key,
           urls: isIndividualKind(g.primary.kind) ? g.sources.map((x) => x.sourceUrl) : [],
           personName: isIndividualKind(g.primary.kind) ? g.primary.displayName : null,
         })
@@ -249,8 +336,18 @@ export async function handleSearch(
         duplicates++;
         continue;
       }
-      if (existing.has(g.key)) {
+      if (found.prospectId) {
         duplicates++;
+        // Fusion traçable quand ce n'est pas la même clé (aucune donnée de la fiche écartée).
+        if (found.match)
+          await tx.insert(schema.prospectMerges).values({
+            organizationId: orgId,
+            keptProspectId: found.prospectId,
+            campaignId: p.campaignId,
+            sourceCode: g.primary.sourceCode,
+            score: Math.round(found.match.score * 1000),
+            reasons: found.match.reasons,
+          });
         continue;
       }
       const c = g.primary;
@@ -265,7 +362,7 @@ export async function handleSearch(
           countryCode: c.countryCode,
           city: c.city?.slice(0, 200),
           websiteDomain: c.websiteDomain,
-          dedupeKey: dedupeKey(c),
+          dedupeKey: found.key,
           ownerUserId: ctx.c.createdBy,
           sourceCodes: [...new Set(g.sources.map((s) => s.sourceCode))],
           attributes: {
@@ -274,6 +371,7 @@ export async function handleSearch(
             address: c.address ?? null,
             registryId: c.registryId ?? null,
             externalId: c.externalId ?? null,
+            ...(c.lat !== undefined && c.lon !== undefined ? { lat: c.lat, lon: c.lon } : {}),
             sourceUrl: c.sourceUrl ?? null,
             snippet: c.snippet ?? null,
             publishedAt: c.publishedAt ?? null,

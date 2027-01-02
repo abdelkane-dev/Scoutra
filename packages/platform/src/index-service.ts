@@ -4,7 +4,7 @@
  * complète (payante par l'API) ne montre que les canaux autorisés pour le pays.
  */
 import { allowedChannels } from '@scoutra/compliance';
-import { indexCategoriesFor, rightsFor } from '@scoutra/connectors';
+import { indexCategoriesFor, indexMinConfidence, rightsFor } from '@scoutra/connectors';
 import { AppError, ConcurrencySlots, isoCountrySchema, normalizeSearch } from '@scoutra/core';
 import { keyedHash, normalizeContactValue } from '@scoutra/crypto';
 import { isDomainSuppressed, phoneHashes } from '@scoutra/crm';
@@ -64,7 +64,7 @@ export function toPlaceFilters(q: IndexQuery): PlaceFilters {
     city: q.city ? normalizeSearch(q.city) || undefined : undefined,
     has: q.has as PlaceFilters['has'],
     noWebsite: q.noWebsite,
-    minConfidence: q.minConfidence ? Math.round(q.minConfidence * 1000) : undefined,
+    minConfidence: Math.round((q.minConfidence ?? indexMinConfidence()) * 1000),
   };
 }
 

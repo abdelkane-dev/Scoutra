@@ -1100,3 +1100,45 @@ La cascade essaie les fournisseurs dans l'ordre et s'arrête à la première val
 États d'une cellule : `done` (vérifiée), `probable`, `unverified`, `not_found`, `error`.
 `website.checks` (`[{ channel, value, level }]`) donne le statut de chaque coordonnée d'un
 enrichissement.
+
+### Rebond = crédit rendu
+
+- `POST /api/bounces` (action `prospect:write`, 30/min) : `{ "contactId": "uuid" }` (bouton de la
+  fiche) ou `{ "channel": "email" | "phone", "value": "…" }` (saisie manuelle, couvre aussi les
+  valeurs de tables). Réponse `{ "results": [{ "prospectId", "status", "credits" }] }` ; liste vide
+  si aucune fiche livrée ne porte la valeur. Un member ne signale que ses prospects.
+- `GET /api/bounces` (action `prospect:read`) : journal (sans aucune coordonnée) et
+  `policy { windowDays, capCredits, refundedCredits }`.
+- Règles : signalement dans les **30 jours** suivant la livraison (ou l'enrichissement de la
+  cellule) ; chaque débit rendu une seule fois ; plafond sur 30 jours glissants =
+  max(20 crédits, 15 % de la consommation) ; crédits rendus valables 90 jours ; en mode licence,
+  le rebond est enregistré sans crédit. La coordonnée passe « invalide » et rejoint la liste
+  d'opposition (motif `bounce`) : jamais recollectée.
+- `status` : `refunded`, `partial`, `capped`, `outside_window`, `not_charged`,
+  `already_refunded`, `duplicate`, `license`.
+- Outils de campagne : la connexion Lemlist, Instantly, Smartlead ou Brevo renvoie une adresse
+  `/api/hooks/<jeton>` à coller dans leurs webhooks (événements `emailsBounced`, `email_bounced`,
+  `EMAIL_BOUNCE`, `hard_bounce` ; rebonds temporaires ignorés). L'adresse signée est le secret ;
+  aucune signature de message n'est exigée, le plafond borne l'abus. Une connexion existante doit
+  être réenregistrée pour afficher l'adresse.
+- Boîtes Gmail et Outlook : non couvertes. Scoutra n'y demande que le droit d'envoi (aucune
+  lecture de boîte) ; détecter les rebonds exigerait un droit de lecture restreint.
+- Limite : les enrichissements par API ou en masse ne sont pas rattachés à une fiche, donc non
+  remboursés automatiquement.
+
+### Index de lieux : filtres et doublons
+
+- Import : lieux fermés écartés, confiance < `--min-confidence` (0,3) écartée, catégories sans
+  exploitant commercial écartées (`EXCLUDED_CATEGORIES`, extensible avec `--exclude-category`).
+- Service (recherche, aperçu, API, enrichissement) : confiance ≥ `SCOUTRA_INDEX_MIN_CONFIDENCE`
+  (0,5 par défaut) ; `minConfidence` d'une requête l'emporte. La confiance Overture mesure
+  l'existence du lieu, pas l'exactitude de ses coordonnées.
+- Doublons : approche de Splink (blocage puis score de Fellegi-Sunter), réécrite en TypeScript
+  (`@scoutra/agents`, `matching.ts`) : nom normalisé (trigrammes), téléphone E.164, domaine,
+  distance. À plus de 500 m (ou autre ville sans position), même enseigne = établissements
+  distincts. À l'import, la fiche la moins fiable est marquée `merged_into` avec score et raisons
+  (jamais servie) ; `--unmerge <id>` défait et verrouille, `--no-dedupe` désactive.
+- À la livraison : un candidat qui rapproche une fiche existante n'est pas recréé ni débité ; la
+  décision est journalisée (`prospect_merges`) quand la clé diffère.
+- Splink n'est pas utilisé (Python) : poids fixés à la main, non appris sur les données ; à
+  calibrer sur l'échantillon de contrôle.

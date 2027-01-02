@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dataScope } from '@scoutra/auth';
 import { allowedChannelsOf, canDisclose, discloseContact } from '@scoutra/agents';
-import { AppError, isIndividualKind } from '@scoutra/core';
+import { AppError, isIndividualKind, verificationLevel } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
 import { and, desc, eq, schema, withTenant, writeAudit } from '@scoutra/db';
 import {
@@ -76,6 +76,7 @@ export const GET = apiRoute(
           channel: c.channel,
           ...d,
           verificationStatus: c.verificationStatus,
+          verification: verificationLevel(c.verificationStatus),
           verifiedAt: c.verifiedAt,
           isRoleAddress: c.isRoleAddress,
           evidence: evidence.filter((e) => e.contactId === c.id).map((e) => e.id),

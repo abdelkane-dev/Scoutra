@@ -11,3 +11,4 @@ export * from './drafting';
 export * from './playbooks';
 export * from './campaign-plan';
 export * from './disclosure';
+export * from './matching';
