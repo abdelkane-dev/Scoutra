@@ -272,17 +272,39 @@ Déclarer les rôles côté client pour que les invitations `manager`, `viewer`,
 typées : `import { BETTER_AUTH_ROLES } from '@scoutra/auth/roles'` puis
 `organizationClient({ roles: BETTER_AUTH_ROLES, schema: … })`.
 
-## Paiement (abstrait)
+## Paiement par carte (Dodo Payments)
 
-`POST /api/billing/webhook` : réservé au prestataire de paiement (carte, international, **non
-encore choisi**) ; répond `404` tant qu'aucun adaptateur n'est branché
-(`apps/web/src/server/payments.ts`). Événements normalisés (`packages/billing/src/payments.ts`) :
-`subscription.activated|renewed|canceled`, `pack.purchased` (avec `eventId` et `occurredAt`),
-appliqués une seule fois par `eventId` (table `billing_events`) et dans l'ordre : un événement
-d'abonnement plus ancien que le dernier appliqué, ou une période déjà ouverte, est ignoré
-(`stale`). Octroi du forfait par période, report de 50 % un mois, packs valables 12 mois.
-L'interface n'appelle pas cette route ; le passage en caisse (`createCheckout`) sera exposé avec
-le prestataire.
+Actif seulement en mode SaaS avec `DODO_PAYMENTS_API_KEY` et `DODO_PAYMENTS_WEBHOOK_KEY`
+(`DODO_ENVIRONMENT=test` par défaut). Sinon ces trois routes répondent `404`. Adaptateur :
+`packages/billing/src/providers/dodo.ts`.
+
+- `POST /api/billing/checkout` (`billing:manage`, 2FA) : `{ "kind": "plan", "plan", "seats"?,
+  "confirmChange"? }` ou `{ "kind": "pack", "pack" }` → `{ url }` (page hébergée) ou
+  `{ changed: true }` (changement d'offre d'un abonnement payé par carte, au prorata). `409`
+  avec `reason` : `confirm_plan_change`, `already_active`, `managed_offline` (formule facturée
+  hors ligne). Rien n'est crédité par cette route.
+- `POST /api/billing/portal` (`billing:manage`, 2FA) → `{ url }` du portail client.
+- `POST /api/billing/webhook` : réservé au prestataire. Signature « Standard Webhooks »
+  (`webhook-id`, `webhook-timestamp`, `webhook-signature` ; ±5 min ; temps constant) : `400` si
+  elle est fausse, `500` si le traitement doit être réessayé.
+
+Événements normalisés (`packages/billing/src/payments.ts`), appliqués une seule fois par
+`eventId` (table `billing_events`) ; un événement d'abonnement plus ancien, d'un autre abonnement
+ou d'une période déjà ouverte est ignoré (`stale`) :
+
+| Événement | Effet |
+|---|---|
+| `subscription.activated` / `renewed` | crédits du mois (report de 50 % au renouvellement) |
+| `subscription.plan_changed` | nouvelles limites ; montée : seule la différence est créditée |
+| `subscription.past_due` | accès conservé (délai de grâce) |
+| `subscription.on_hold` | limites gratuites jusqu'à régularisation |
+| `subscription.canceled` | limites gratuites ; les crédits déjà payés expirent à leur date |
+| `subscription.contract_changed` | prolonge ou raccourcit un engagement hors ligne |
+| `pack.purchased` | crédits valables 12 mois |
+| `payment.reversed` (`refunded`) | retire les crédits du paiement ; abonnement en attente |
+| `payment.reversed` (`dispute_opened` / `won` / `lost`) | retrait / restitution / résiliation |
+
+Un remboursement partiel ou celui d'un mois antérieur ne retire rien.
 
 ## CRM : prospects (étape 3)
 

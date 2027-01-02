@@ -21,6 +21,7 @@ export {
   or,
   sql,
 } from 'drizzle-orm';
+export type { SQL } from 'drizzle-orm';
 
 /** Tables métier soumises à l'isolation par organisation (RLS). Vérifié par les tests. */
 export const TENANT_TABLES = [

@@ -8,10 +8,7 @@ import {
 } from '@scoutra/billing';
 import { AppError } from '@scoutra/core';
 import {
-  appendLedgerEntry,
-  and,
   eq,
-  gt,
   inArray,
   operatorCheckPlan,
   operatorRecord,
@@ -21,7 +18,10 @@ import {
   type Database,
   type Transaction,
 } from '@scoutra/db';
-import { applyBillingEventTx } from './billing-events';
+import { applyBillingEventTx, revokeBuckets } from './billing-events';
+
+/** Crédits de forfait (changement de formule, résiliation immédiate). */
+const planBuckets = () => inArray(schema.creditBuckets.origin, ['plan', 'rollover']);
 
 /** Ancienneté maximale d'une date de début (paiement reçu avec retard). */
 export const MAX_BACKDATE_DAYS = 31;
@@ -58,27 +58,6 @@ export interface OperatorPlanResult {
 async function current(tx: Transaction) {
   const [s] = await tx.select().from(schema.subscriptions).for('update');
   return s;
-}
-
-/** Retire les crédits de forfait encore disponibles (changement de formule, résiliation). */
-async function revokePlanCredits(tx: Transaction, orgId: string, key: string, now: Date) {
-  const b = schema.creditBuckets;
-  const open = await tx
-    .select({ id: b.id, remainingMc: b.remainingMc })
-    .from(b)
-    .where(and(inArray(b.origin, ['plan', 'rollover']), gt(b.remainingMc, 0), gt(b.expiresAt, now)))
-    .for('update');
-  for (const bucket of open) {
-    await tx.update(b).set({ remainingMc: 0 }).where(eq(b.id, bucket.id));
-    await appendLedgerEntry(tx, {
-      orgId,
-      delta: -bucket.remainingMc,
-      reason: 'expire',
-      idempotencyKey: `revoke:${key}:${bucket.id}`,
-      refType: 'credit_bucket',
-      refId: bucket.id,
-    });
-  }
 }
 
 function result(s: Awaited<ReturnType<typeof current>>, applied: boolean): OperatorPlanResult {
@@ -135,7 +114,7 @@ export async function applyOperatorPlan(
       log.plan = live.plan;
       if (when === 'now') {
         await applyBillingEventTx(tx, { ...base, type: 'subscription.canceled' });
-        await revokePlanCredits(tx, orgId, req.requestId, now);
+        await revokeBuckets(tx, orgId, planBuckets(), `revoke:${req.requestId}`);
       } else {
         await applyBillingEventTx(tx, {
           ...base,
@@ -191,7 +170,7 @@ export async function applyOperatorPlan(
         contractStart: start.toISOString(),
         contractEnd: contractEnd.toISOString(),
       });
-      if (live) await revokePlanCredits(tx, orgId, req.requestId, now);
+      if (live) await revokeBuckets(tx, orgId, planBuckets(), `revoke:${req.requestId}`);
       const outcome = await applyBillingEventTx(tx, {
         ...base,
         type: 'subscription.activated',

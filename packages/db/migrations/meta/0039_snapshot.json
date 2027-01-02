@@ -1,5 +1,5 @@
 {
-  "id": "94b6078a-e9b9-4bd9-b64a-17468aae2d42",
+  "id": "4c03e788-a8a8-4274-a6f6-d029448e5cfe",
   "prevId": "e7cd2c65-99f7-4fce-b0d0-6d2312d95c08",
   "version": "7",
   "dialect": "postgresql",
@@ -4891,7 +4891,7 @@
         },
         "subscriptions_status_valid": {
           "name": "subscriptions_status_valid",
-          "value": "\"subscriptions\".\"status\" in ('trialing', 'active', 'past_due', 'canceled')"
+          "value": "\"subscriptions\".\"status\" in ('trialing', 'active', 'past_due', 'on_hold', 'canceled')"
         }
       },
       "isRLSEnabled": false
@@ -5701,87 +5701,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.index_changes": {
-      "name": "index_changes",
-      "schema": "",
-      "columns": {
-        "place_id": {
-          "name": "place_id",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "char(2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "release": {
-          "name": "release",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "change": {
-          "name": "change",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "index_changes_country_idx": {
-          "name": "index_changes_country_idx",
-          "columns": [
-            {
-              "expression": "country_code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "release",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "change",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "index_changes_place_id_release_change_pk": {
-          "name": "index_changes_place_id_release_change_pk",
-          "columns": [
-            "place_id",
-            "release",
-            "change"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.index_exclusions": {
       "name": "index_exclusions",
       "schema": "",
@@ -6039,12 +5958,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "first_seen_release": {
-          "name": "first_seen_release",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

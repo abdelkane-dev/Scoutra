@@ -1482,6 +1482,23 @@ export const fr = {
       planName: 'Pipeline',
       perMonth: '{price} par mois',
       seats: '{n} sièges, dont {included} inclus',
+      buy: 'Acheter',
+      cardAtProvider: 'Votre carte et vos factures sont gérées par le prestataire de paiement.',
+      choose: 'Passer à {plan}',
+      manage: 'Gérer la carte et les factures',
+      confirmChange:
+        'Changer d’offre maintenant ? La différence au prorata est prélevée sur votre carte.',
+      changeSent:
+        'Changement demandé : la nouvelle offre s’affiche après confirmation du paiement.',
+      paymentState: {
+        past_due: 'Paiement refusé : mettez votre carte à jour pour garder votre formule.',
+        on_hold: 'Abonnement en attente de paiement : les limites gratuites s’appliquent.',
+      },
+      refused: {
+        managed_offline: 'Votre formule est facturée hors ligne : contactez-nous pour la changer.',
+        already_active: 'Cette formule est déjà la vôtre.',
+        no_subscription: 'Aucun abonnement payé par carte.',
+      },
       validUntil: 'Formule valable jusqu’au {date}',
       offline: 'Payée hors ligne, référence {ref}.',
       ended: 'Formule terminée le {date}.',
@@ -1496,7 +1513,6 @@ export const fr = {
       left: 'Restants',
       rolloverRule: '{pct} des crédits non utilisés sont reportés sur le mois suivant.',
       buyPacks: 'Acheter des crédits',
-      buy: 'Acheter',
       bought: 'Pack ajouté à la commande',
       packLine: '{credits} crédits',
       writing: 'Options de rédaction',
