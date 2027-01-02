@@ -374,12 +374,21 @@ export async function decideReview(
  * Un passage (worker). Ne dépasse jamais le plafond ; se met de côté si la file n'est pas
  * traitée ; en cas de quota de recherches simultanées, réessaie au passage suivant.
  */
+/**
+ * Mode licence : statut de la licence pour une organisation (pays, membres actifs). Absent en
+ * SaaS. Une licence en lecture seule ou invalide arrête les passages programmés.
+ */
+export type MissionLicenseCheck = (
+  org: { id: string; countryCode: string },
+  activeUsers: number,
+) => 'valid' | 'grace' | 'read_only' | 'invalid';
+
 export async function runMission(
-  deps: { db: Database; boss: Boss; mode: Mode },
+  deps: { db: Database; boss: Boss; mode: Mode; license?: MissionLicenseCheck },
   orgId: string,
   missionId: string,
   now = new Date(),
-): Promise<'launched' | 'skipped' | 'budget_reached' | 'none'> {
+): Promise<'launched' | 'skipped' | 'budget_reached' | 'license_read_only' | 'none'> {
   const m = schema.missions;
   const r = schema.missionRuns;
   const covered = await indexCountries(deps.db);
@@ -406,6 +415,19 @@ export async function runMission(
       .from(r)
       .where(and(eq(r.missionId, cur.id), eq(r.status, 'running')));
     if (busy?.n) return { outcome: 'none' as const };
+    // Licence expirée (au-delà de la grâce) ou invalide : lecture seule, aucun passage lancé. La
+    // mission reste active et reprend d'elle-même quand la licence est renouvelée.
+    if (deps.mode === 'license') {
+      const [o] = await tx
+        .select({ id: schema.organizations.id, countryCode: schema.organizations.countryCode })
+        .from(schema.organizations);
+      const [members] = await tx.select({ n: count() }).from(schema.members);
+      const status = o && deps.license ? deps.license(o, members?.n ?? 0) : 'invalid';
+      if (status !== 'valid' && status !== 'grace') {
+        await skip('license_read_only');
+        return { outcome: 'license_read_only' as const };
+      }
+    }
     const remaining = Math.floor(cur.creditCap - cur.consumedMc / 1000);
     if (deps.mode === 'saas' && remaining < 1) {
       await skip('budget_reached', 'budget_reached');

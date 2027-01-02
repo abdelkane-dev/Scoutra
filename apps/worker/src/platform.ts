@@ -9,6 +9,7 @@ import {
   runSync,
   runTableBatch,
   type HubDeps,
+  type MissionLicenseCheck,
 } from '@scoutra/platform';
 import {
   Deferred,
@@ -26,8 +27,9 @@ import type { CampaignDeps } from './campaign';
 export async function registerPlatformWorkers(
   deps: CampaignDeps,
   hub: HubDeps,
-  everyMs = 5000,
+  opts: { everyMs?: number; license?: MissionLicenseCheck } = {},
 ): Promise<() => void> {
+  const everyMs = opts.everyMs ?? 5000;
   const { boss, db, keyring, hashKey, mode } = deps;
   await workTenant(boss, db, connectorSyncJob, (p) =>
     runSync(hub, p.organizationId, {
@@ -59,7 +61,7 @@ export async function registerPlatformWorkers(
     return r === 'more' ? new Deferred(1) : r;
   });
   await workTenant(boss, db, missionRunJob, (p) =>
-    runMission({ db, boss, mode }, p.organizationId, p.missionId),
+    runMission({ db, boss, mode, license: opts.license }, p.organizationId, p.missionId),
   );
   await workTenant(boss, db, tableRunJob, async (p) => {
     const r = await runTableBatch(

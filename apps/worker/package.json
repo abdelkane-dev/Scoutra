@@ -28,6 +28,7 @@
     "@scoutra/crm": "workspace:*",
     "@scoutra/crypto": "workspace:*",
     "@scoutra/db": "workspace:*",
+    "@scoutra/license": "workspace:*",
     "@scoutra/platform": "workspace:*",
     "@scoutra/queue": "workspace:*",
     "zod": "^4.6.7"

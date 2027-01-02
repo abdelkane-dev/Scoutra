@@ -16,6 +16,7 @@ import { startNotificationSender } from './notifications';
 import { registerPlatformWorkers } from './platform';
 import { startRetentionPurge } from './retention';
 import { startManualRenewals } from './renewals';
+import { licenseCheckFromEnv } from './license';
 
 async function main() {
   const env = loadEnv(workerEnvSchema);
@@ -36,14 +37,18 @@ async function main() {
   const stopSequences = await registerSequenceWorker(campaignDeps);
   const stopRetention = startRetentionPurge(handle.db);
   const stopRenewals = startManualRenewals(handle.db);
-  const stopPlatform = await registerPlatformWorkers(campaignDeps, {
-    db: handle.db,
-    keyring: campaignDeps.keyring,
-    hashKey: campaignDeps.hashKey,
-    baseUrl: env.BETTER_AUTH_URL ?? 'http://localhost:3000',
-    env: process.env,
-    mode: env.SCOUTRA_MODE,
-  });
+  const stopPlatform = await registerPlatformWorkers(
+    campaignDeps,
+    {
+      db: handle.db,
+      keyring: campaignDeps.keyring,
+      hashKey: campaignDeps.hashKey,
+      baseUrl: env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+      env: process.env,
+      mode: env.SCOUTRA_MODE,
+    },
+    { license: licenseCheckFromEnv(env) },
+  );
   // Emails de notification : seulement si l'URL publique est connue et un transport possible.
   const emails =
     env.BETTER_AUTH_URL && (env.RESEND_API_KEY || env.NODE_ENV !== 'production')

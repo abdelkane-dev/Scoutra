@@ -210,6 +210,9 @@ importers:
       '@scoutra/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@scoutra/license':
+        specifier: workspace:*
+        version: link:../../packages/license
       '@scoutra/platform':
         specifier: workspace:*
         version: link:../../packages/platform
