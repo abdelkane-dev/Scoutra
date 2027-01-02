@@ -10,6 +10,7 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   lt,
   ne,
   or,
@@ -46,6 +47,8 @@ const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 function where(f: PlaceFilters): (SQL | undefined)[] {
   const t = indexPlaces;
   return [
+    // Un doublon rapproché à l'import n'est jamais montré.
+    isNull(t.mergedInto),
     f.country ? eq(t.countryCode, f.country) : undefined,
     f.q
       ? or(
@@ -113,6 +116,7 @@ export async function placesByDomain(
     .where(
       and(
         eq(indexPlaces.websiteDomain, domain),
+        isNull(indexPlaces.mergedInto),
         country ? eq(indexPlaces.countryCode, country) : undefined,
       ),
     )
@@ -145,7 +149,13 @@ export async function topCategories(db: Database | Transaction, country: string,
   const rows = await db
     .select({ category: indexPlaces.category, n })
     .from(indexPlaces)
-    .where(and(eq(indexPlaces.countryCode, country), sql`${indexPlaces.category} is not null`))
+    .where(
+      and(
+        eq(indexPlaces.countryCode, country),
+        isNull(indexPlaces.mergedInto),
+        sql`${indexPlaces.category} is not null`,
+      ),
+    )
     .groupBy(indexPlaces.category)
     .orderBy(desc(n))
     .limit(limit);
@@ -235,15 +245,19 @@ export async function upsertPlaces(db: Database, rows: PlaceInsert[]): Promise<v
   await db.insert(t).values(rows).onConflictDoUpdate({ target: t.id, set });
 }
 
-/** Fin d'import d'un pays : lignes des versions précédentes retirées, couverture enregistrée. */
+/** Lignes des versions précédentes d'un pays retirées (import complet). */
+export async function prunePlaces(db: Database, country: string, release: string): Promise<void> {
+  const t = indexPlaces;
+  await db.delete(t).where(and(eq(t.countryCode, country), ne(t.release, release)));
+}
+
+/** Fin d'import d'un pays : couverture enregistrée. */
 export async function finishImport(
   db: Database,
-  o: { country: string; release: string; origin: 'overture' | 'sample'; prune: boolean },
+  o: { country: string; release: string; origin: 'overture' | 'sample' },
 ): Promise<typeof indexImports.$inferInsert> {
   const t = indexPlaces;
   return db.transaction(async (tx) => {
-    if (o.prune)
-      await tx.delete(t).where(and(eq(t.countryCode, o.country), ne(t.release, o.release)));
     const [s] = await tx
       .select({
         places: sql<string>`count(*)`,
@@ -252,7 +266,7 @@ export async function finishImport(
         withWebsite: sql<string>`count(*) filter (where ${t.websiteDomain} is not null)`,
       })
       .from(t)
-      .where(eq(t.countryCode, o.country));
+      .where(and(eq(t.countryCode, o.country), isNull(t.mergedInto)));
     const row = {
       countryCode: o.country,
       release: o.release,
@@ -269,4 +283,76 @@ export async function finishImport(
       .onConflictDoUpdate({ target: indexImports.countryCode, set: row });
     return row;
   });
+}
+
+// ---- Rapprochement des doublons (rôle propriétaire) ------------------------------------------
+
+/** Paquets trop gros (chaîne nationale, standard partagé) : ignorés, ils ne disent rien. */
+const MAX_BLOCK = 50;
+const MAX_PAIRS = 200_000;
+
+/** Fusions recalculées à chaque import : les anciennes sont d'abord défaites (hors verrou). */
+export async function resetMerges(db: Database, country: string): Promise<void> {
+  const t = indexPlaces;
+  await db
+    .update(t)
+    .set({ mergedInto: null, mergeScore: null, mergeReasons: null })
+    .where(and(eq(t.countryCode, country), eq(t.mergeLocked, false)));
+}
+
+/**
+ * Paires à comparer (« blocage » à la Splink) : même domaine, mêmes 8 derniers chiffres de
+ * téléphone, ou nom approchant (pg_trgm) dans la même maille d'environ 500 m.
+ */
+export async function duplicatePairs(db: Database, country: string): Promise<[string, string][]> {
+  const { rows } = await db.execute<{ a: string; b: string }>(sql`
+    with p as (
+      select id, name_search, website_domain, phones, lat, lon from index_places
+       where country_code = ${country} and merged_into is null and not merge_locked
+    ),
+    keys as (
+      select 'd:' || website_domain as k, id from p where website_domain is not null
+      union
+      select 't:' || right(regexp_replace(x, '[^0-9]', '', 'g'), 8), id
+        from p, unnest(p.phones) x
+    ),
+    blocks as (select k, array_agg(id) as ids from keys group by k
+                having count(*) between 2 and ${MAX_BLOCK}),
+    grid as (
+      select id, name_search, floor(lat * 200) as y, floor(lon * 200) as x from p
+       where lat is not null and lon is not null
+    )
+    select distinct a, b from (
+      select u.id as a, v.id as b from blocks, unnest(ids) u(id), unnest(ids) v(id)
+       where u.id < v.id
+      union all
+      select g.id, o.id from grid g join grid o
+        on o.y = g.y and o.x = g.x and g.id < o.id and o.name_search % g.name_search
+    ) pairs limit ${MAX_PAIRS}`);
+  return rows.map((r) => [r.a, r.b]);
+}
+
+export async function markMerged(
+  db: Database,
+  merges: { id: string; into: string; score: number; reasons: string[] }[],
+): Promise<void> {
+  const t = indexPlaces;
+  await db.transaction(async (tx) => {
+    for (const m of merges)
+      await tx
+        .update(t)
+        .set({ mergedInto: m.into, mergeScore: m.score, mergeReasons: m.reasons })
+        .where(eq(t.id, m.id));
+  });
+}
+
+/** Défait une fusion, définitivement. */
+export async function unmergePlace(db: Database, id: string): Promise<boolean> {
+  const t = indexPlaces;
+  const rows = await db
+    .update(t)
+    .set({ mergedInto: null, mergeScore: null, mergeReasons: null, mergeLocked: true })
+    .where(eq(t.id, id))
+    .returning({ id: t.id });
+  return rows.length > 0;
 }

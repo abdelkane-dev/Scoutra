@@ -1,5 +1,5 @@
-import { dedupeKey } from '@scoutra/agents';
-import type { PlaceIndex } from '@scoutra/connectors';
+import { dedupeKey, matchEstablishments } from '@scoutra/agents';
+import { indexMinConfidence, type PlaceIndex } from '@scoutra/connectors';
 import {
   inArray,
   schema,
@@ -29,6 +29,7 @@ export function orgPlaceIndex(db: Database, orgId: string): PlaceIndex {
             q: q.q,
             categories: q.categories,
             noWebsite: q.noWebsite,
+            minConfidence: Math.round(indexMinConfidence() * 1000),
           },
           { limit: q.limit, after },
         );
@@ -42,17 +43,38 @@ export function orgPlaceIndex(db: Database, orgId: string): PlaceIndex {
             attributes: {},
           }),
         );
-        const known = new Set(
-          await withTenant(db, { orgId }, async (tx) =>
-            (
-              await tx
-                .select({ k: schema.prospects.dedupeKey })
-                .from(schema.prospects)
-                .where(inArray(schema.prospects.dedupeKey, keys))
-            ).map((r) => r.k),
-          ),
+        const known = await withTenant(db, { orgId }, (tx) =>
+          tx
+            .select({
+              key: schema.prospects.dedupeKey,
+              name: schema.prospects.displayName,
+              city: schema.prospects.city,
+              domain: schema.prospects.websiteDomain,
+              attributes: schema.prospects.attributes,
+            })
+            .from(schema.prospects)
+            .where(inArray(schema.prospects.dedupeKey, keys)),
         );
-        out.push(...rows.filter((_, i) => !known.has(keys[i]!)));
+        const byKey = new Map(known.map((k) => [k.key, k]));
+        out.push(
+          ...rows.filter((r, i) => {
+            const k = byKey.get(keys[i]!);
+            if (!k) return true;
+            // Même domaine mais autre adresse : un autre établissement de l'enseigne.
+            const a = (k.attributes ?? {}) as { lat?: number; lon?: number; externalId?: string };
+            if (a.externalId === `overture:${r.id}`) return false;
+            return matchEstablishments(
+              { name: k.name, city: k.city, domain: k.domain, lat: a.lat, lon: a.lon },
+              {
+                name: r.name,
+                city: r.city,
+                domain: r.websiteDomain,
+                lat: r.lat,
+                lon: r.lon,
+              },
+            ).branch;
+          }),
+        );
         const last = rows[rows.length - 1]!;
         after = { confidence: last.confidence, id: last.id };
         if (rows.length < q.limit) break;

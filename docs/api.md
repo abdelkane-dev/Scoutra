@@ -1103,3 +1103,20 @@ enrichissement.
   lecture de boîte) ; détecter les rebonds exigerait un droit de lecture restreint.
 - Limite : les enrichissements par API ou en masse ne sont pas rattachés à une fiche, donc non
   remboursés automatiquement.
+
+### Index de lieux : filtres et doublons
+
+- Import : lieux fermés écartés, confiance < `--min-confidence` (0,3) écartée, catégories sans
+  exploitant commercial écartées (`EXCLUDED_CATEGORIES`, extensible avec `--exclude-category`).
+- Service (recherche, aperçu, API, enrichissement) : confiance ≥ `SCOUTRA_INDEX_MIN_CONFIDENCE`
+  (0,5 par défaut) ; `minConfidence` d'une requête l'emporte. La confiance Overture mesure
+  l'existence du lieu, pas l'exactitude de ses coordonnées.
+- Doublons : approche de Splink (blocage puis score de Fellegi-Sunter), réécrite en TypeScript
+  (`@scoutra/agents`, `matching.ts`) : nom normalisé (trigrammes), téléphone E.164, domaine,
+  distance. À plus de 500 m (ou autre ville sans position), même enseigne = établissements
+  distincts. À l'import, la fiche la moins fiable est marquée `merged_into` avec score et raisons
+  (jamais servie) ; `--unmerge <id>` défait et verrouille, `--no-dedupe` désactive.
+- À la livraison : un candidat qui rapproche une fiche existante n'est pas recréé ni débité ; la
+  décision est journalisée (`prospect_merges`) quand la clé diffère.
+- Splink n'est pas utilisé (Python) : poids fixés à la main, non appris sur les données ; à
+  calibrer sur l'échantillon de contrôle.

@@ -8,8 +8,10 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
+import { matchEstablishments, normalizePhone } from '@scoutra/agents';
 import { loadEnv, migrateEnvSchema } from '@scoutra/config';
 import {
+  EXCLUDED_CATEGORIES,
   applyExclusions,
   indexExclusionHash,
   normalizeExclusion,
@@ -17,12 +19,19 @@ import {
 } from '@scoutra/connectors';
 import {
   createDb,
+  duplicatePairs,
   excludeFromIndex,
   excludedHashes,
   finishImport,
+  markMerged,
+  placesByIds,
+  prunePlaces,
+  resetMerges,
+  unmergePlace,
   upsertPlaces,
   type Database,
   type PlaceInsert,
+  type PlaceRow,
 } from '@scoutra/db';
 
 export interface ImportOptions {
@@ -30,6 +39,9 @@ export interface ImportOptions {
   release: string;
   origin?: 'overture' | 'sample';
   prune?: boolean;
+  /** Rapprochement des doublons (oui par défaut). */
+  dedupe?: boolean;
+  excludeCategories?: ReadonlySet<string>;
   minConfidence?: number;
 }
 
@@ -38,6 +50,50 @@ export interface ImportReport {
   imported: number;
   skipped: Record<string, number>;
   coverage: Awaited<ReturnType<typeof finishImport>>;
+  /** Fiches marquées comme doublons (rapprochement probabiliste). */
+  merged: number;
+}
+
+/** Regroupe les paires reconnues ; la fiche la plus fiable de chaque groupe est conservée. */
+export async function dedupeCountry(db: Database, country: string): Promise<number> {
+  await resetMerges(db, country);
+  const pairs = await duplicatePairs(db, country);
+  const ids = [...new Set(pairs.flat())];
+  const places = new Map<string, PlaceRow>();
+  for (let i = 0; i < ids.length; i += 1000)
+    for (const p of await placesByIds(db, ids.slice(i, i + 1000))) places.set(p.id, p);
+  const features = (p: PlaceRow) => ({
+    name: p.name,
+    city: p.city,
+    domain: p.websiteDomain,
+    phones: p.phones.map((n) => normalizePhone(n, p.countryCode)),
+    lat: p.lat,
+    lon: p.lon,
+  });
+  const rank = (p: PlaceRow) => p.confidence * 10 + Math.min(p.emails.length + p.phones.length, 9);
+  // Meilleures fiches d'abord : une fiche absorbée ne sert jamais de référence (pas de chaîne).
+  const matches = pairs
+    .flatMap(([x, y]) => {
+      const a = places.get(x);
+      const b = places.get(y);
+      if (!a || !b) return [];
+      const m = matchEstablishments(features(a), features(b));
+      if (!m.same) return [];
+      const [keep, drop] = rank(a) >= rank(b) ? [a, b] : [b, a];
+      return [{ keep, drop, m }];
+    })
+    .sort((x, y) => rank(y.keep) - rank(x.keep) || x.keep.id.localeCompare(y.keep.id));
+  const dropped = new Map<string, { id: string; into: string; score: number; reasons: string[] }>();
+  for (const { keep, drop, m } of matches)
+    if (!dropped.has(keep.id) && !dropped.has(drop.id))
+      dropped.set(drop.id, {
+        id: drop.id,
+        into: keep.id,
+        score: Math.round(m.score * 1000),
+        reasons: m.reasons,
+      });
+  await markMerged(db, [...dropped.values()]);
+  return dropped.size;
 }
 
 const BATCH = 500;
@@ -80,6 +136,10 @@ export async function importPlaces(
       skip(r.skip);
       continue;
     }
+    if (r.place.category && (o.excludeCategories ?? EXCLUDED_CATEGORIES).has(r.place.category)) {
+      skip('excluded_category');
+      continue;
+    }
     if (r.place.confidence < (o.minConfidence ?? 0) * 1000) {
       skip('low_confidence');
       continue;
@@ -94,13 +154,15 @@ export async function importPlaces(
   }
   await flush();
   if (imported === 0) throw new Error('aucune ligne importée : rien n’est retiré ni enregistré');
+  // Les versions périmées sont retirées AVANT le rapprochement, les compteurs calculés après.
+  if (o.prune ?? true) await prunePlaces(db, o.country, o.release);
+  const merged = o.dedupe === false ? 0 : await dedupeCountry(db, o.country);
   const coverage = await finishImport(db, {
     country: o.country,
     release: o.release,
     origin: o.origin ?? 'overture',
-    prune: o.prune ?? true,
   });
-  return { read, imported, skipped, coverage };
+  return { read, imported, skipped, coverage, merged };
 }
 
 async function main() {
@@ -112,6 +174,9 @@ async function main() {
       sample: { type: 'boolean', default: false },
       'no-prune': { type: 'boolean', default: false },
       'min-confidence': { type: 'string', default: '0.3' },
+      'exclude-category': { type: 'string', multiple: true },
+      'no-dedupe': { type: 'boolean', default: false },
+      unmerge: { type: 'string', multiple: true },
       exclude: { type: 'string', multiple: true },
     },
   });
@@ -129,6 +194,11 @@ async function main() {
       );
       if (!values.file) return;
     }
+    if (values.unmerge?.length) {
+      for (const id of values.unmerge) await unmergePlace(handle.db, id);
+      console.info(`[index] ${values.unmerge.length} fusion(s) défaite(s)`);
+      if (!values.file) return;
+    }
     const country = values.country?.toUpperCase();
     if (!values.file || !country || !/^[A-Z]{2}$/.test(country) || !values.release)
       throw new Error('usage : --file <ndjson> --country <CC> --release <aaaa-mm-jj.n>');
@@ -141,6 +211,8 @@ async function main() {
         origin: values.sample ? 'sample' : 'overture',
         prune: !values['no-prune'],
         minConfidence: Number(values['min-confidence']) || 0,
+        dedupe: !values['no-dedupe'],
+        excludeCategories: new Set([...EXCLUDED_CATEGORIES, ...(values['exclude-category'] ?? [])]),
       },
     );
     console.info(JSON.stringify(report, null, 2));

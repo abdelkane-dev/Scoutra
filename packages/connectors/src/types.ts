@@ -83,6 +83,9 @@ export interface RawCandidate {
   countryCode: IsoCountry;
   city?: string;
   address?: string;
+  /** Position, si la source la donne (distingue les établissements d'une enseigne). */
+  lat?: number;
+  lon?: number;
   websiteDomain?: string;
   /** Coordonnées PROFESSIONNELLES publiées par l'entité elle-même (standard, contact@). */
   phones: string[];
@@ -144,6 +147,8 @@ export interface PlaceIndex {
       phones: string[];
       emails: string[];
       confidence: number;
+      lat?: number | null;
+      lon?: number | null;
       licenses: string[];
     }[]
   >;

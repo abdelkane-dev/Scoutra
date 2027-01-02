@@ -7,6 +7,8 @@ import {
   foreignKey,
   index,
   pgTable,
+  smallint,
+  text,
   timestamp,
   unique,
   uuid,
@@ -49,6 +51,30 @@ export const bounces = pgTable(
     foreignKey({
       name: 'bounces_prospect_fk',
       columns: [t.organizationId, t.prospectId],
+      foreignColumns: [prospects.organizationId, prospects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Doublons écartés à la livraison (rapprochement probabiliste), pour pouvoir les expliquer. */
+export const prospectMerges = pgTable(
+  'prospect_merges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: orgId(),
+    keptProspectId: uuid('kept_prospect_id').notNull(),
+    campaignId: uuid('campaign_id'),
+    sourceCode: varchar('source_code', { length: 100 }).notNull(),
+    /** Probabilité estimée, en millièmes. */
+    score: smallint('score').notNull(),
+    reasons: text('reasons').array().notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('prospect_merges_org_idx').on(t.organizationId, t.createdAt),
+    foreignKey({
+      name: 'prospect_merges_prospect_fk',
+      columns: [t.organizationId, t.keptProspectId],
       foreignColumns: [prospects.organizationId, prospects.id],
     }).onDelete('cascade'),
   ],

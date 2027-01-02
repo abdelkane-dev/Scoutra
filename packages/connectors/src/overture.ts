@@ -61,6 +61,44 @@ const uniq = (a: string[], max: number) => [...new Set(a)].slice(0, max);
 const EMAIL = /^[^\s@<>",;]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 const PHONE = /^\+?[0-9][0-9 ().-]{5,24}$/;
 
+/**
+ * Catégories écartées à l'import : lieux sans exploitant commercial à prospecter (mobilier urbain,
+ * nature, monuments). Liste extensible avec `--exclude-category`.
+ */
+export const EXCLUDED_CATEGORIES: ReadonlySet<string> = new Set([
+  'atm',
+  'bus_stop',
+  'parking',
+  'parking_lot',
+  'public_toilet',
+  'public_restroom',
+  'post_box',
+  'drinking_water',
+  'electric_vehicle_charging_station',
+  'landmark_and_historical_building',
+  'monument',
+  'park',
+  'cemetery',
+  'bridge',
+  'lake',
+  'river',
+  'mountain',
+  'beach',
+  'forest',
+  'public_plaza',
+]);
+
+/**
+ * Seuil de confiance Overture appliqué quand le résultat est SERVI (recherche, aperçu,
+ * enrichissement), entre 0 et 1 : `SCOUTRA_INDEX_MIN_CONFIDENCE`, 0,5 par défaut. La confiance
+ * Overture mesure l'existence du lieu, pas l'exactitude de ses coordonnées.
+ */
+export function indexMinConfidence(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.SCOUTRA_INDEX_MIN_CONFIDENCE?.trim();
+  const v = raw ? Number(raw) : Number.NaN;
+  return v >= 0 && v <= 1 ? v : 0.5;
+}
+
 /** Motif d'exclusion d'une ligne (compté dans le rapport d'import). */
 export type SkipReason = 'invalid' | 'no_name' | 'no_country' | 'other_country' | 'closed';
 

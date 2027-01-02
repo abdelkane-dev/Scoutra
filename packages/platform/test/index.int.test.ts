@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { indexCountries, schema, searchPlaces, withTenant } from '@scoutra/db';
+import {
+  indexCountries,
+  placesByIds,
+  schema,
+  searchPlaces,
+  unmergePlace,
+  withTenant,
+} from '@scoutra/db';
 import { addSuppression } from '@scoutra/crm';
 import { importPlaces } from '../../../apps/worker/src/index-import';
 import { orgPlaceIndex } from '../../../apps/worker/src/campaign/place-index';
@@ -48,6 +55,45 @@ describe.skipIf(!info.available)('index de lieux : import, recherche, opposition
     expect((await importPlaces(h.migrator.db, lines(60), o)).coverage.places).toBe(60);
     expect(await indexCountries(h.app.db)).toContain('GN');
     await expect(h.app.db.delete(schema.indexPlaces)).rejects.toThrow();
+  });
+
+  it('doublons rapprochés (traçables, défaisables), enseignes conservées, catégories écartées', async () => {
+    const at = (id: string, name: string, lat: number, o: Record<string, unknown> = {}) =>
+      line(0, {
+        id,
+        names: { primary: name },
+        addresses: [{ locality: 'Bamako', country: 'ML' }],
+        bbox: { xmin: -8, ymin: lat },
+        websites: ['https://enseigne.example.org'],
+        emails: [],
+        phones: ['+22370000001'],
+        confidence: 0.9,
+        ...o,
+      });
+    const rows = [
+      at('ml-1', 'Boulangerie du Fleuve', 12.65),
+      at('ml-2', 'BOULANGERIE DU FLEUVE SARL', 12.6501, { confidence: 0.6 }),
+      at('ml-3', 'Boulangerie du Fleuve', 12.7),
+      at('ml-4', 'Distributeur', 12.65, { taxonomy: { primary: 'atm' } }),
+    ];
+    const source = async function* () {
+      yield* rows;
+    };
+    const o = { country: 'ML', release: 'r1', origin: 'sample' as const };
+    const report = await importPlaces(h.migrator.db, source(), o);
+    expect(report).toMatchObject({ merged: 1, skipped: { excluded_category: 1 } });
+    expect(report.coverage.places).toBe(2);
+    const ids = async () =>
+      (await searchPlaces(h.app.db, { country: 'ML' }, { limit: 10 })).map((r) => r.id).sort();
+    expect(await ids()).toEqual(['ml-1', 'ml-3']);
+    const [dup] = await placesByIds(h.app.db, ['ml-2']);
+    expect(dup).toMatchObject({
+      mergedInto: 'ml-1',
+      mergeReasons: expect.arrayContaining(['phone']),
+    });
+    expect(await unmergePlace(h.migrator.db, 'ml-2')).toBe(true);
+    await importPlaces(h.migrator.db, source(), o);
+    expect(await ids()).toEqual(['ml-1', 'ml-2', 'ml-3']);
   });
 
   it('texte, métier, ville, filtres et curseur', async () => {
