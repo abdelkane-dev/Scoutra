@@ -5,6 +5,10 @@ export const qualityFr = {
     unverified: 'Non vérifié',
     invalid: 'Invalide',
   },
+  indexChange: {
+    new: 'Nouveau dans l’index ({release})',
+    closed: 'Signalé fermé ({release})',
+  },
   checkedOn: 'vérifié le {date}',
   neverChecked: 'jamais vérifié',
   license: 'licence {license}',

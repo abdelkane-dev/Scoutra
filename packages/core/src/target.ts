@@ -12,6 +12,8 @@ export const SIGNAL_KEYS = [
   'public_request',
   'new_location',
   'no_website',
+  /** Apparu dans la dernière version mensuelle de l'index : pas forcément une ouverture. */
+  'new_listing',
   'outdated_website',
   'recent_reviews',
   'public_tender',

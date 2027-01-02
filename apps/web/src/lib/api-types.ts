@@ -85,6 +85,7 @@ export interface ApiProspectDetail {
       params?: Record<string, string>;
     }[];
   } | null;
+  indexChange: { change: 'new' | 'closed'; release: string } | null;
   channels: { channel: string; outcome: string }[];
   evidence: Record<
     string,

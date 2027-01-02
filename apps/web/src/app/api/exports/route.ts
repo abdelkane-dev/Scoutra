@@ -9,10 +9,22 @@ import {
   toCsv,
   toXlsx,
 } from '@scoutra/crm';
-import { and, desc, eq, inArray, schema, sql, withTenant, writeAudit } from '@scoutra/db';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  schema,
+  sql,
+  withTenant,
+  writeAudit,
+  type Transaction,
+} from '@scoutra/db';
+import { reverifyStale } from '@scoutra/platform';
 import { actorOf, cryptoKeys } from '@/server/campaigns';
 import { appDb } from '@/server/db';
 import { apiRoute, json } from '@/server/http';
+import { platformDeps } from '@/server/platform';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,9 +76,9 @@ export const POST = apiRoute(
     const actor = actorOf(ctx);
     const { keyring } = cryptoKeys();
     const db = await appDb();
-    const file = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
-      const p = schema.prospects;
-      const rows = await tx
+    const p = schema.prospects;
+    const select = (tx: Transaction) =>
+      tx
         .select()
         .from(p)
         .where(
@@ -86,6 +98,16 @@ export const POST = apiRoute(
         )
         .orderBy(sql`${p.score} desc nulls last`)
         .limit(MAX_ROWS);
+    // Fraîcheur : revérification hors transaction (réseau) avant de sortir les coordonnées.
+    if (body.includeContacts) {
+      const ids = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) =>
+        (await select(tx)).map((r) => r.id),
+      );
+      const { verify } = await platformDeps();
+      await reverifyStale(db, { orgId: ctx.orgId, keyring, verify: verify!, prospectIds: ids });
+    }
+    const file = await withTenant(db, { orgId: ctx.orgId, userId: ctx.user.id }, async (tx) => {
+      const rows = await select(tx);
       const names = await memberNames(tx);
       // Droits des sources : chaque champ exporté a une preuve d'une source exportable.
       const { items, restricted } = await outputProspects(tx, rows, {
@@ -106,6 +128,10 @@ export const POST = apiRoute(
         'owner',
         'email',
         'phone',
+        'email_verification',
+        'email_checked_at',
+        'phone_verification',
+        'phone_checked_at',
         'sources',
         'delivered_at',
         'licenses',
@@ -122,6 +148,10 @@ export const POST = apiRoute(
         r.ownerUserId ? (names.get(r.ownerUserId)?.name ?? '') : '',
         r.contacts.find((c) => c.channel === 'email')?.value ?? '',
         r.contacts.find((c) => c.channel === 'phone')?.value ?? '',
+        r.contacts.find((c) => c.channel === 'email')?.verification ?? '',
+        r.contacts.find((c) => c.channel === 'email')?.verifiedAt ?? '',
+        r.contacts.find((c) => c.channel === 'phone')?.verification ?? '',
+        r.contacts.find((c) => c.channel === 'phone')?.verifiedAt ?? '',
         r.sources.join(' '),
         r.deliveredAt,
         r.attributions.join(' | '),

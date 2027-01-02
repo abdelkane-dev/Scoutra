@@ -52,7 +52,7 @@ describe('lecture d’un lieu Overture', () => {
       parseOvertureRecord({ ...record, properties: { ...p, ...props } }, { country: 'SN' });
     expect(parseOvertureRecord(record, { country: 'CI' })).toEqual({ skip: 'other_country' });
     expect(skip({ names: null })).toEqual({ skip: 'no_name' });
-    expect(skip({ operating_status: 'permanently_closed' })).toEqual({ skip: 'closed' });
+    expect(skip({ operating_status: 'permanently_closed' })).toMatchObject({ skip: 'closed' });
     expect(parseOvertureRecord('x')).toEqual({ skip: 'invalid' });
   });
 

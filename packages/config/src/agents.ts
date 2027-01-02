@@ -38,6 +38,7 @@ export const agentsEnvSchema = z.object({
   SCOUTRA_REACHER_URL: z.url().optional(),
   /** Seuil de confiance des fiches servies par l'index (lu aussi par les connecteurs). */
   SCOUTRA_INDEX_MIN_CONFIDENCE: z.coerce.number().min(0).max(1).optional(),
+  SCOUTRA_REVERIFY_DAYS: z.coerce.number().int().min(0).max(3650).optional(),
 });
 export type AgentsEnv = z.infer<typeof agentsEnvSchema>;
 

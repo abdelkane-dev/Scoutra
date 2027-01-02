@@ -3,7 +3,7 @@ import { dataScope } from '@scoutra/auth';
 import { allowedChannelsOf, canDisclose, discloseContact } from '@scoutra/agents';
 import { AppError, isIndividualKind, verificationLevel } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret } from '@scoutra/crypto';
-import { and, desc, eq, schema, withTenant, writeAudit } from '@scoutra/db';
+import { and, desc, eq, placeChanges, schema, withTenant, writeAudit } from '@scoutra/db';
 import {
   eraseProspects,
   listStages,
@@ -50,6 +50,12 @@ export const GET = apiRoute(
         .orderBy(desc(schema.messages.createdAt));
       const stages = await listStages(tx, ctx.orgId);
       const allowed = allowedChannelsOf(pr.channelDecisions);
+      const externalId = (pr.attributes as { externalId?: unknown } | null)?.externalId;
+      const placeId =
+        typeof externalId === 'string' && externalId.startsWith('overture:')
+          ? externalId.slice('overture:'.length)
+          : null;
+      const change = placeId ? (await placeChanges(tx, [placeId])).get(placeId) : undefined;
       const contactViews = contacts.map((c) => {
         // Déchiffrement seulement si la coordonnée peut être montrée (minimisation).
         let value: string | null = null;
@@ -126,6 +132,8 @@ export const GET = apiRoute(
           deliveredAt: pr.deliveredAt,
           createdAt: pr.createdAt,
         },
+        /** Changement observé entre deux versions mensuelles de l'index. */
+        indexChange: change ?? null,
         score: { value: pr.score, reasons: pr.scoreReasons },
         channels: pr.channelDecisions,
         evidence: byField,

@@ -1120,3 +1120,19 @@ enrichissement.
   décision est journalisée (`prospect_merges`) quand la clé diffère.
 - Splink n'est pas utilisé (Python) : poids fixés à la main, non appris sur les données ; à
   calibrer sur l'échantillon de contrôle.
+
+### Fraîcheur, changements et provenance
+
+- Chaque coordonnée expose `verificationStatus`, `verification` (niveau) et `verifiedAt`, affichés
+  sur la fiche et exportés (`email_verification`, `email_checked_at`, …).
+- À l'export CSV/XLSX, les coordonnées vérifiées il y a plus de `SCOUTRA_REVERIFY_DAYS` jours
+  (90 par défaut) sont revérifiées (100 par export, 45 s au plus). Sans test SMTP, rien n'est
+  rétrogradé et la date affichée reste celle de la dernière vraie vérification.
+- Import mensuel : la comparaison de deux imports complets d'un pays alimente `index_changes`
+  (`new`, `closed`). Un lieu neuf donne le signal `new_listing` (« nouveau dans l'index », pas
+  forcément une ouverture : un fournisseur ajouté à Overture crée aussi des nouveaux). Un lieu
+  annoncé fermé est retiré de l'index ; la fiche déjà livrée affiche `indexChange`.
+- Provenance par champ : `evidence` sur la fiche (`source`, `url`, `collectedAt`, `legalBasis`,
+  `license`) pour nom, ville, adresse, catégorie, site, registre, signaux et coordonnées ; l'API
+  publique, les webhooks et le MCP renvoient `provenance: [{ field, source, url, collectedAt,
+  license }]`, limitée aux sources redistribuables.

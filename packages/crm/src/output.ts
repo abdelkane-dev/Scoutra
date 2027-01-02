@@ -5,6 +5,7 @@
  */
 import { allowedChannelsOf, canDisclose } from '@scoutra/agents';
 import { canOutput, rightsFor, type OutputChannel } from '@scoutra/connectors';
+import { verificationLevel, type VerificationLevel } from '@scoutra/core';
 import { decryptSecret, type EncryptedSecret, type Keyring } from '@scoutra/crypto';
 import { inArray, schema, type Transaction } from '@scoutra/db';
 
@@ -16,12 +17,27 @@ export interface OutputEvidence {
   fieldPath: string;
   sourceCode: string;
   contactId: string | null;
+  sourceUrl?: string | null;
+  collectedAt?: Date | null;
+  sourceLicense?: string | null;
+}
+
+/** D'où vient un champ : source, URL, date de collecte, licence. */
+export interface FieldProvenance {
+  field: string;
+  source: string;
+  url: string | null;
+  collectedAt: string | null;
+  license: string | null;
 }
 
 export interface OutputContact {
   channel: 'email' | 'phone';
   value: string;
   verificationStatus: string;
+  verification: VerificationLevel;
+  /** Date de la dernière vérification (null : jamais). */
+  verifiedAt: string | null;
   source: string;
 }
 
@@ -42,6 +58,7 @@ export interface OutputProspect {
   signals: string[];
   sources: string[];
   attributions: string[];
+  provenance: FieldProvenance[];
   deliveredAt: string | null;
   createdAt: string;
 }
@@ -50,6 +67,7 @@ export interface ContactInput {
   id: string;
   channel: string;
   status: string;
+  verifiedAt?: Date | null;
   /** Déchiffrement paresseux : appelé seulement si la coordonnée peut sortir. */
   value: () => string | null;
 }
@@ -73,6 +91,7 @@ export function projectProspect(
     .every((e) => canOutput(e.sourceCode, channel));
   const channels = allowedChannelsOf(p.channelDecisions);
   const out: OutputContact[] = [];
+  const shown = new Set<string>();
   for (const c of contacts) {
     if (c.channel !== 'email' && c.channel !== 'phone') continue;
     if (c.status === 'invalid' || c.status === 'disposable') continue;
@@ -81,7 +100,16 @@ export function projectProspect(
     if (!canDisclose({ channel: c.channel, delivered: !!p.deliveredAt, allowedChannels: channels }))
       continue;
     const value = c.value();
-    if (value) out.push({ channel: c.channel, value, verificationStatus: c.status, source });
+    if (value) shown.add(c.id);
+    if (value)
+      out.push({
+        channel: c.channel,
+        value,
+        verificationStatus: c.status,
+        verification: verificationLevel(c.status),
+        verifiedAt: c.verifiedAt?.toISOString() ?? null,
+        source,
+      });
   }
   const sources = [...new Set(allowed.map((e) => e.sourceCode))].sort();
   return {
@@ -109,6 +137,16 @@ export function projectProspect(
     attributions: [
       ...new Set(sources.map((s) => rightsFor(s).attribution).filter((a): a is string => !!a)),
     ],
+    // Champs visibles seulement, et seulement les sources qui autorisent ce canal.
+    provenance: allowed
+      .filter((e) => !e.contactId || shown.has(e.contactId))
+      .map((e) => ({
+        field: e.fieldPath,
+        source: e.sourceCode,
+        url: e.sourceUrl ?? null,
+        collectedAt: e.collectedAt?.toISOString() ?? null,
+        license: e.sourceLicense ?? null,
+      })),
     deliveredAt: p.deliveredAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
   };
@@ -140,6 +178,9 @@ export async function outputProspects(
       contactId: e.contactId,
       fieldPath: e.fieldPath,
       sourceCode: e.sourceCode,
+      sourceUrl: e.sourceUrl,
+      collectedAt: e.collectedAt,
+      sourceLicense: e.sourceLicense,
     })
     .from(e)
     .where(inArray(e.prospectId, ids));
@@ -159,6 +200,7 @@ export async function outputProspects(
         id: c.id,
         channel: c.channel,
         status: c.verificationStatus,
+        verifiedAt: c.verifiedAt,
         value: () => {
           try {
             return decryptSecret(

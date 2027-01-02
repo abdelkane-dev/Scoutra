@@ -18,7 +18,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
-import { indexExclusions, indexImports, indexPlaces } from './schema';
+import { indexChanges, indexExclusions, indexImports, indexPlaces } from './schema';
 
 export type PlaceRow = typeof indexPlaces.$inferSelect;
 export type PlaceInsert = typeof indexPlaces.$inferInsert;
@@ -355,4 +355,60 @@ export async function unmergePlace(db: Database, id: string): Promise<boolean> {
     .where(eq(t.id, id))
     .returning({ id: t.id });
   return rows.length > 0;
+}
+
+/** Version du dernier import complet d'un pays (pour repérer les changements). */
+export async function importedRelease(db: Database, country: string): Promise<string | null> {
+  const [row] = await db.select().from(indexImports).where(eq(indexImports.countryCode, country));
+  return row?.release ?? null;
+}
+
+/** Lieux annoncés fermés : signalés puis retirés de l'index. */
+export async function recordClosed(
+  db: Database,
+  country: string,
+  release: string,
+  ids: string[],
+): Promise<number> {
+  const t = indexPlaces;
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const known = await db
+      .delete(t)
+      .where(and(eq(t.countryCode, country), inArray(t.id, ids.slice(i, i + 1000))))
+      .returning({ id: t.id });
+    if (known.length)
+      await db
+        .insert(indexChanges)
+        .values(
+          known.map((k) => ({ placeId: k.id, countryCode: country, release, change: 'closed' })),
+        )
+        .onConflictDoNothing();
+    n += known.length;
+  }
+  return n;
+}
+
+/** Lieux absents de la version précédente. */
+export async function recordNew(db: Database, country: string, release: string): Promise<number> {
+  const r = await db.execute(sql`
+    insert into index_changes (place_id, country_code, release, change)
+    select id, country_code, ${release}, 'new' from index_places
+     where country_code = ${country} and first_seen_release = ${release} and merged_into is null
+    on conflict do nothing`);
+  return r.rowCount ?? 0;
+}
+
+/** Dernier changement connu de chaque lieu demandé. */
+export async function placeChanges(
+  db: Database | Transaction,
+  ids: string[],
+): Promise<Map<string, { change: 'new' | 'closed'; release: string }>> {
+  const t = indexChanges;
+  const rows = ids.length
+    ? await db.select().from(t).where(inArray(t.placeId, ids)).orderBy(asc(t.createdAt))
+    : [];
+  return new Map(
+    rows.map((r) => [r.placeId, { change: r.change as 'new' | 'closed', release: r.release }]),
+  );
 }

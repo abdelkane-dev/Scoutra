@@ -156,6 +156,15 @@ export function ProspectPanel({
                   </p>
                 ) : null}
               </div>
+              {d.indexChange ? (
+                <p className="mt-2">
+                  <Badge tone="outline">
+                    {t(`quality.indexChange.${d.indexChange.change}`, {
+                      release: d.indexChange.release,
+                    })}
+                  </Badge>
+                </p>
+              ) : null}
               {can('prospect:write') ? (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <div className="grid gap-1">

@@ -148,6 +148,7 @@ export interface PlaceIndex {
       emails: string[];
       confidence: number;
       lat?: number | null;
+      newListing?: boolean;
       lon?: number | null;
       licenses: string[];
     }[]

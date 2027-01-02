@@ -52,6 +52,7 @@ const SIGNAL_STRENGTH: Partial<Record<SignalKey, number>> = {
   product_launch: 6,
   recent_reviews: 4,
   no_website: 5,
+  new_listing: 3,
   outdated_website: 5,
   insolvency: 6,
   event_participation: 5,

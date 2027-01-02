@@ -133,6 +133,9 @@ async function insertEvidence(
     };
     rows.push({ ...base, fieldPath: 'display_name', snippet: s.snippet?.slice(0, 500) });
     if (s.websiteDomain) rows.push({ ...base, fieldPath: 'website_domain' });
+    if (s.city) rows.push({ ...base, fieldPath: 'city' });
+    if (s.address) rows.push({ ...base, fieldPath: 'attributes.address' });
+    if (s.category) rows.push({ ...base, fieldPath: 'attributes.category' });
     if (s.registryId) rows.push({ ...base, fieldPath: 'attributes.registry_id' });
     for (const sig of s.signals)
       rows.push({

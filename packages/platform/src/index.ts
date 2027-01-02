@@ -1,6 +1,7 @@
 export * from './index-service';
 export * from './rewrap';
 export * from './verify';
+export * from './reverify';
 export * from './billing';
 export * from './enrich';
 export * from './bulk';

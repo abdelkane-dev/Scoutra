@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createKeyring, encryptSecret, keyedHash } from '@scoutra/crypto';
 import { listBounces, reportBounce, type BounceContext } from '@scoutra/crm';
 import { eq, grantCredits, schema, walletBalanceMc, withTenant } from '@scoutra/db';
-import { bouncedEmails, handleInbound, hookToken, sealAuth, type HubDeps } from '../src';
+import {
+  bouncedEmails,
+  handleInbound,
+  hookToken,
+  reverifyStale,
+  sealAuth,
+  type HubDeps,
+} from '../src';
 import { handles, seedOrgAndOwner } from '../../db/test/helpers';
 
 const info = inject('db');
@@ -197,5 +204,60 @@ describe.skipIf(!info.available)('rebond = crédit rendu', () => {
     expect(journal.filter((b) => b.prospectId === d.prospectId)).toEqual([
       expect.objectContaining({ source: 'connector:lemlist', status: 'license' }),
     ]);
+  });
+});
+
+describe.skipIf(!info.available)('fraîcheur : revérification avant export', () => {
+  it('revérifie les coordonnées anciennes sans rétrograder sur une réponse inconnue', async () => {
+    const h = handles(info);
+    const O = await seedOrgAndOwner(h.auth, 'fresh', 'SN');
+    const keyring = createKeyring(1, { 1: randomBytes(32).toString('base64') });
+    const old = new Date(Date.now() - 200 * DAY);
+    const T = <R>(fn: Parameters<typeof withTenant<R>>[2]) => withTenant(h.app.db, O, fn);
+    const id = await T(async (tx) => {
+      const [p] = await tx
+        .insert(schema.prospects)
+        .values({
+          organizationId: O.orgId,
+          kind: 'company',
+          prospectingModel: 'b2b',
+          displayName: 'Ancien',
+          countryCode: 'SN',
+          dedupeKey: 'ancien',
+        })
+        .returning();
+      await tx.insert(schema.contacts).values({
+        organizationId: O.orgId,
+        prospectId: p!.id,
+        channel: 'email',
+        valueEncrypted: encryptSecret(
+          'a@ancien.sn',
+          { orgId: O.orgId, purpose: 'contact:email' },
+          keyring,
+        ),
+        valueHash: 'h'.repeat(64),
+        verificationStatus: 'valid',
+        verifiedAt: old,
+      });
+      return p!.id;
+    });
+    const contact = () => T(async (tx) => (await tx.select().from(schema.contacts))[0]!);
+    const run = (reacher?: 'invalid') =>
+      reverifyStale(h.app.db, {
+        orgId: O.orgId,
+        keyring,
+        prospectIds: [id],
+        maxAgeDays: 90,
+        verify: {
+          resolveMx: async () => ['mx'],
+          ...(reacher ? { reacher: async () => reacher } : {}),
+        },
+      });
+    expect(await run()).toMatchObject({ checked: 1, changed: 0 });
+    expect(await contact()).toMatchObject({ verificationStatus: 'valid', verifiedAt: old });
+    expect(await run('invalid')).toMatchObject({ checked: 1, changed: 1 });
+    expect((await contact()).verificationStatus).toBe('invalid');
+    expect(await run('invalid')).toMatchObject({ checked: 0 });
+    await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
   });
 });

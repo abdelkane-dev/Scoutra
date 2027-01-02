@@ -6,6 +6,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -51,6 +52,8 @@ export const indexPlaces = pgTable(
     mergeReasons: text('merge_reasons').array(),
     /** Fusion défaite à la main : plus jamais refaite. */
     mergeLocked: boolean('merge_locked').notNull().default(false),
+    /** Première version où le lieu est apparu (inconnue pour les imports antérieurs). */
+    firstSeenRelease: varchar('first_seen_release', { length: 20 }),
   },
   (t) => [
     index('index_places_name_trgm_idx').using('gin', sql`${t.nameSearch} gin_trgm_ops`),
@@ -83,3 +86,19 @@ export const indexExclusions = pgTable('index_exclusions', {
   valueHash: char('value_hash', { length: 64 }).primaryKey(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Changements entre deux versions mensuelles d'un pays : lieux apparus ou annoncés fermés. */
+export const indexChanges = pgTable(
+  'index_changes',
+  {
+    placeId: varchar('place_id', { length: 64 }).notNull(),
+    countryCode: char('country_code', { length: 2 }).notNull(),
+    release: varchar('release', { length: 20 }).notNull(),
+    change: varchar('change', { length: 10 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.placeId, t.release, t.change] }),
+    index('index_changes_country_idx').on(t.countryCode, t.release, t.change),
+  ],
+);

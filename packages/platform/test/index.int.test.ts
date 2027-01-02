@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   indexCountries,
+  placeChanges,
   placesByIds,
   schema,
   searchPlaces,
@@ -149,5 +150,50 @@ describe.skipIf(!info.available)('index de lieux : import, recherche, opposition
     const second = await index.search({ country: 'GN', limit: 10 });
     expect(second).toHaveLength(10);
     expect(second.map((p) => p.id).filter((id) => first.some((f) => f.id === id))).toEqual([]);
+  });
+});
+
+describe.skipIf(!info.available)('versions mensuelles : nouveaux et fermés', () => {
+  let h: ReturnType<typeof handles>;
+  beforeAll(() => {
+    h = handles(info);
+  });
+  afterAll(async () => {
+    await Promise.all([h.app.close(), h.auth.close(), h.migrator.close()]);
+  });
+
+  it('comparaison d’imports complets ; premier import sans « nouveau »', async () => {
+    const at = (id: string, o: Record<string, unknown> = {}) =>
+      line(1, {
+        id,
+        names: { primary: `Lieu ${id}` },
+        addresses: [{ locality: 'Conakry', country: 'SL' }],
+        phones: [],
+        websites: [],
+        emails: [],
+        confidence: 0.9,
+        ...o,
+      });
+    const run = async (release: string, rows: string[]) => {
+      const source = async function* () {
+        yield* rows;
+      };
+      return importPlaces(h.migrator.db, source(), { country: 'SL', release, origin: 'sample' });
+    };
+    expect(await run('2026-11', [at('sl-a'), at('sl-b')])).toMatchObject({ added: 0, closed: 0 });
+    const next = await run('2026-12', [
+      at('sl-a'),
+      at('sl-b', { operating_status: 'permanently_closed' }),
+      at('sl-c'),
+    ]);
+    expect(next).toMatchObject({ added: 1, closed: 1 });
+    const changes = await placeChanges(h.app.db, ['sl-a', 'sl-b', 'sl-c']);
+    expect([...changes].map(([id, c]) => `${id}:${c.change}`).sort()).toEqual([
+      'sl-b:closed',
+      'sl-c:new',
+    ]);
+    const org = await seedOrgAndOwner(h.auth, 'changes');
+    const found = await orgPlaceIndex(h.app.db, org.orgId).search({ country: 'SL', limit: 10 });
+    expect(found.filter((p) => p.newListing).map((p) => p.id)).toEqual(['sl-c']);
   });
 });

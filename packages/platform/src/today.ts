@@ -21,6 +21,7 @@ const SIGNAL_WEIGHT: Partial<Record<SignalKey, number>> = {
   hiring: 0.7,
   new_domain: 0.6,
   no_website: 0.5,
+  new_listing: 0.5,
   outdated_website: 0.4,
 };
 
@@ -33,6 +34,7 @@ const SIGNAL_LABEL: Record<string, { fr: string; en: string }> = {
   hiring: { fr: 'Recrute', en: 'Hiring' },
   new_domain: { fr: 'Nouveau domaine', en: 'New domain' },
   no_website: { fr: 'Pas de site web', en: 'No website' },
+  new_listing: { fr: 'Nouveau dans l’index', en: 'New in the index' },
   outdated_website: { fr: 'Site vieillissant', en: 'Outdated website' },
 };
 

@@ -10,6 +10,7 @@ export const SIGNAL_KEYS = [
   'public_request',
   'new_location',
   'no_website',
+  'new_listing',
   'outdated_website',
   'recent_reviews',
   'public_tender',

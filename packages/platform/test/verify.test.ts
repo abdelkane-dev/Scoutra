@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reverifyDays } from '../src/reverify';
 import { readReacher, verifyDepsFrom } from '../src/verify';
 
 describe('lecture de Reacher', () => {
@@ -21,5 +22,14 @@ describe('lecture de Reacher', () => {
     await deps.resolveMx('a.com');
     expect(calls).toBe(1);
     expect(deps.reacher).toBeUndefined();
+  });
+});
+
+describe('âge de revérification', () => {
+  it('90 jours par défaut, 0 désactive, valeur invalide ignorée', () => {
+    expect(reverifyDays({})).toBe(90);
+    expect(reverifyDays({ SCOUTRA_REVERIFY_DAYS: '0' })).toBe(0);
+    expect(reverifyDays({ SCOUTRA_REVERIFY_DAYS: '30' })).toBe(30);
+    expect(reverifyDays({ SCOUTRA_REVERIFY_DAYS: '-1' })).toBe(90);
   });
 });

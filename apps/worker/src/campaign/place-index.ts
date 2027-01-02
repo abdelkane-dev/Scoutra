@@ -2,6 +2,7 @@ import { dedupeKey, matchEstablishments } from '@scoutra/agents';
 import { indexMinConfidence, type PlaceIndex } from '@scoutra/connectors';
 import {
   inArray,
+  placeChanges,
   schema,
   searchPlaces,
   withTenant,
@@ -79,7 +80,12 @@ export function orgPlaceIndex(db: Database, orgId: string): PlaceIndex {
         after = { confidence: last.confidence, id: last.id };
         if (rows.length < q.limit) break;
       }
-      return out.slice(0, q.limit);
+      const page = out.slice(0, q.limit);
+      const changes = await placeChanges(
+        db,
+        page.map((p) => p.id),
+      );
+      return page.map((p) => ({ ...p, newListing: changes.get(p.id)?.change === 'new' }));
     },
   };
 }

@@ -54,7 +54,10 @@ export const scoutraIndexConnector: SourceConnector = {
       phones: p.phones,
       emails: p.emails,
       category: p.category ?? undefined,
-      signals: p.websiteDomain ? [] : [{ key: 'no_website' }],
+      signals: [
+        ...(p.websiteDomain ? [] : [{ key: 'no_website' as const }]),
+        ...(p.newListing ? [{ key: 'new_listing' as const }] : []),
+      ],
       attributes: {
         confidence: p.confidence / 1000,
         license: p.licenses.join(', '),

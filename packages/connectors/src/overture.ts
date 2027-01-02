@@ -105,7 +105,7 @@ export type SkipReason = 'invalid' | 'no_name' | 'no_country' | 'other_country' 
 export function parseOvertureRecord(
   raw: unknown,
   opts: { country?: string } = {},
-): { place: IndexPlaceRecord } | { skip: SkipReason } {
+): { place: IndexPlaceRecord } | { skip: SkipReason; id?: string } {
   const feature = raw as { type?: unknown; properties?: object; geometry?: unknown } | null;
   const isFeature = feature?.type === 'Feature';
   const r = placeSchema.safeParse(
@@ -122,7 +122,7 @@ export function parseOvertureRecord(
   const country = a?.country?.toUpperCase();
   if (!country || !/^[A-Z]{2}$/.test(country)) return { skip: 'no_country' };
   if (opts.country && country !== opts.country) return { skip: 'other_country' };
-  if (p.operating_status && /closed/i.test(p.operating_status)) return { skip: 'closed' };
+  if (p.operating_status && /closed/i.test(p.operating_status)) return { skip: 'closed', id: p.id };
   const category = clip(p.taxonomy?.primary ?? p.categories?.primary ?? p.basic_category, 80);
   const categories = uniq(
     [

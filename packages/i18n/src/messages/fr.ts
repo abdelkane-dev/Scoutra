@@ -1035,6 +1035,7 @@ export const fr = {
       public_request: 'Demande publique',
       new_location: 'Nouvel établissement',
       no_website: 'Pas de site web',
+      new_listing: 'Nouveau dans l’index (pas forcément une ouverture)',
       outdated_website: 'Site daté',
       recent_reviews: 'Avis récents',
       public_tender: 'Appel d’offres',

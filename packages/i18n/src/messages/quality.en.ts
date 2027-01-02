@@ -7,6 +7,10 @@ export const qualityEn: typeof qualityFr = {
     unverified: 'Unverified',
     invalid: 'Invalid',
   },
+  indexChange: {
+    new: 'New in the index ({release})',
+    closed: 'Reported closed ({release})',
+  },
   checkedOn: 'checked on {date}',
   neverChecked: 'never checked',
   license: 'license {license}',

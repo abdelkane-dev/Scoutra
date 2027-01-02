@@ -1022,6 +1022,7 @@ export const en: Messages = {
       public_request: 'Public request',
       new_location: 'New location',
       no_website: 'No website',
+      new_listing: 'New in the index (not necessarily just opened)',
       outdated_website: 'Outdated website',
       recent_reviews: 'Recent reviews',
       public_tender: 'Public tender',

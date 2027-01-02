@@ -23,9 +23,12 @@ import {
   excludeFromIndex,
   excludedHashes,
   finishImport,
+  importedRelease,
   markMerged,
   placesByIds,
   prunePlaces,
+  recordClosed,
+  recordNew,
   resetMerges,
   unmergePlace,
   upsertPlaces,
@@ -52,6 +55,9 @@ export interface ImportReport {
   coverage: Awaited<ReturnType<typeof finishImport>>;
   /** Fiches marquées comme doublons (rapprochement probabiliste). */
   merged: number;
+  /** Lieux apparus depuis la version précédente, et lieux annoncés fermés. */
+  added: number;
+  closed: number;
 }
 
 /** Regroupe les paires reconnues ; la fiche la plus fiable de chaque groupe est conservée. */
@@ -105,6 +111,8 @@ export async function importPlaces(
   o: ImportOptions,
 ): Promise<ImportReport> {
   const excluded = await excludedHashes(db);
+  const previous = await importedRelease(db, o.country);
+  const closed: string[] = [];
   const skipped: Record<string, number> = {};
   const skip = (r: string) => (skipped[r] = (skipped[r] ?? 0) + 1);
   const batch = new Map<string, PlaceInsert>();
@@ -133,6 +141,7 @@ export async function importPlaces(
     }
     const r = parseOvertureRecord(value, { country: o.country });
     if ('skip' in r) {
+      if (r.skip === 'closed' && r.id) closed.push(r.id);
       skip(r.skip);
       continue;
     }
@@ -149,20 +158,28 @@ export async function importPlaces(
       skip('excluded');
       continue;
     }
-    batch.set(place.id, { ...place, release: o.release });
+    // `firstSeenRelease` n'est écrit qu'à l'insertion : une mise à jour le laisse intact.
+    batch.set(place.id, { ...place, release: o.release, firstSeenRelease: o.release });
     if (batch.size >= BATCH) await flush();
   }
   await flush();
   if (imported === 0) throw new Error('aucune ligne importée : rien n’est retiré ni enregistré');
+  // Fermetures : signalées et retirées, même lors d'un import partiel.
+  const gone = await recordClosed(db, o.country, o.release, closed);
   // Les versions périmées sont retirées AVANT le rapprochement, les compteurs calculés après.
   if (o.prune ?? true) await prunePlaces(db, o.country, o.release);
   const merged = o.dedupe === false ? 0 : await dedupeCountry(db, o.country);
+  // « Nouveau » n'a de sens qu'entre deux imports complets de versions différentes.
+  const added =
+    (o.prune ?? true) && previous && previous !== o.release
+      ? await recordNew(db, o.country, o.release)
+      : 0;
   const coverage = await finishImport(db, {
     country: o.country,
     release: o.release,
     origin: o.origin ?? 'overture',
   });
-  return { read, imported, skipped, coverage, merged };
+  return { read, imported, skipped, coverage, merged, added, closed: gone };
 }
 
 async function main() {
